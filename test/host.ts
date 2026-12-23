@@ -14,6 +14,7 @@ export const fail = { start: false };
     boxes.set(name, b);
     mkdirSync(join(b.root, 'home/.local/bin'), { recursive: true });
     for (const a of ['claude', 'codex']) { writeFileSync(join(b.root, 'home/.local/bin', a), `#!/bin/bash\nprintf '\\e[1;33m${a} (stand-in)\\e[0m\\nSign in with your own account.\\n> '\nread x; echo "you said: $x"\n`); chmodSync(join(b.root, 'home/.local/bin', a), 0o755); }
+    writeFileSync(join(b.root, 'home/.bash_profile'), 'export PATH="$HOME/.local/bin:$PATH"\n');
     const [d, w] = [port++, port++];
     const env = { ...process.env, NODE_OPTIONS: '', DESK_TOKEN: token, BROWSER_TOKEN: token, BROWSER_PROFILE: join(b.root, '.profile') };
     b.run = [spawn('python3', ['worker/desk.py', String(d), join(b.root, 'home')], { env, stdio: 'ignore' }), spawn('python3', ['worker/browser.py', String(w), process.env.CHROME!], { env, stdio: 'ignore' })];
