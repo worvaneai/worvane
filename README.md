@@ -18,6 +18,9 @@ Tests: `CHROME=<path to chromium> npm test`. They use a local browser, a local t
 | `OPENROUTER_API_KEY` | yes | AI and web search |
 | `APP_SECRET` | yes, for apps | Any long random text. Encrypts the access to users' apps. Never change it later |
 | `SITE_URL` | yes, for Telegram and Discord | Public address, such as https://worvane.com |
+| `OPEN` | to open | `yes` opens the site to everyone. Until then only people with the link below get in |
+| `DOOR` | until it is open | A random text of 16 letters or more. The link is `SITE_URL/in/DOOR` |
+| `SITES_URL` | for public sites | A second address, such as https://worvane-sites.vercel.app, where sites made by Builder live |
 | `STARTER_CREDIT_USD` | no | Credit for a new account, 0 when absent |
 | `FREE_TASKS_DAY` | no | New accounts per day that get one free task ($0.08 of balance), 25 when absent, 0 for none. Not given while `STARTER_CREDIT_USD` is set |
 | `CONTACT_EMAIL`, `CONTACT_X` | no | Shown on the Help page |
