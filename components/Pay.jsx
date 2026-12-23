@@ -86,7 +86,7 @@ export function TakeMoney({ load, balance }) {
   const waits = r.list.some((p) => p.status === 'waiting');
   const field = { width: '100%', height: 46, boxSizing: 'border-box', border: '1px solid var(--bd)', borderRadius: 4, background: 'var(--bg)', color: 'var(--tx)', fontSize: 16, padding: '0 13px' };
   return <div style={{ borderTop: '1px solid var(--ln)', marginTop: 24, paddingTop: 20 }}>
-    {!open ? !waits && r.most >= r.least && <button className="b btn gh" onClick={() => setOpen(true)}>Withdraw</button>
+    {!open ? !waits && r.most >= r.least && <><button className="b btn gh" onClick={() => setOpen(true)}>Withdraw</button>{r.recent && <p style={{ ...NOTE, marginTop: 12 }}>Changed your mind? For 14 days after you add money you can cancel that payment here and get back what you did not use.</p>}</>
       : <form onSubmit={(e) => { e.preventDefault(); act('POST', { usd: Number(usd), chain, address }); }} style={{ display: 'grid', gap: 12 }}>
         <div style={{ fontSize: 20, fontWeight: 500 }}>Withdraw</div>
         <p style={{ ...NOTE, fontSize: 16 }}>Up to ${most}, sent in USDC within 7 days. Money sent to a wrong address cannot be brought back.</p>

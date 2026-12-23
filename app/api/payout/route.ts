@@ -1,10 +1,11 @@
 import { mustUser } from '@/lib/auth';
 import { body, limit, route, str } from '@/lib/http';
-import { OUT_MIN, askPayout, canTake, myPayouts, returnPayout } from '@/lib/payout';
+import { askPayout, canTake, leastOut, myPayouts, returnPayout } from '@/lib/payout';
 
 export const GET = route(async () => {
   const u = await mustUser();
-  return { most: await canTake(u.id), least: OUT_MIN, list: await myPayouts(u.id) };
+  const most = await canTake(u.id);
+  return { most, ...(await leastOut(u.id, most)), list: await myPayouts(u.id) };
 });
 export const POST = route(async (req) => {
   const u = await mustUser();

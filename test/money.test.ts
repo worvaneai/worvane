@@ -6,7 +6,7 @@ import { q, tx } from '../lib/db';
 import { APPS, appList, appOpen } from '../lib/apps';
 import { addMoney } from '../lib/money';
 import { telegramApp, telegramSecret, tendTelegram } from '../lib/notify';
-import { askPayout, canTake, myPayouts, returnPayout, sentPayout } from '../lib/payout';
+import { askPayout, canTake, leastOut, myPayouts, returnPayout, sentPayout } from '../lib/payout';
 import { setup } from '../lib/setup';
 import { dailyCap, overview, startTask } from '../lib/tasks';
 import { payClosed } from '../lib/where';
@@ -25,6 +25,12 @@ test('money that was paid in and not used can go out, free credit cannot', async
   await (await startTask(me, 'writer', 'Write')).work(); assert.equal(await canTake(me), 20_000_000); await tx((t) => addMoney(t, me, -8_000_000, 'x', 'x' + me)); assert.equal(await canTake(me), 12_020_000);
   await assert.rejects(askPayout(me, 4.99, 'base', W), /least/); await assert.rejects(askPayout(me, 12.03, 'base', W), /up to \$12\.02/); for (const bad of [NaN, -5, Infinity]) await assert.rejects(askPayout(me, bad, 'base', W), /least/);
   await askPayout(me, 12.02, 'base', W.toLowerCase()); assert.equal(await bal(), 0); assert.equal(await canTake(me), 0); assert.equal((await myPayouts(me))[0].address, W);
+});
+test('less than $5 can go out for 14 days after a payment, when it is all that is left', async () => {
+  const p = await person(); await tx((t) => addMoney(t, p, 5_000_000, 'Added', 'pay:late' + p)); await tx((t) => addMoney(t, p, -2_004_000, 'x', 'y' + p));
+  assert.deepEqual(await leastOut(p, await canTake(p)), { recent: true, least: 2_990_000 }); await assert.rejects(askPayout(p, 1, 'base', W), /least you can withdraw is \$2\.99/);
+  await q(`update ledger set at = now() - interval '15 days' where user_id = $1`, [p]); assert.deepEqual(await leastOut(p, await canTake(p)), { recent: false, least: 5_000_000 }); await assert.rejects(askPayout(p, 2.99, 'base', W), /is \$5/);
+  await q(`update ledger set at = now() - interval '13 days' where user_id = $1`, [p]); await askPayout(p, 2.99, 'base', W); assert.equal(await canTake(p), 6_000); assert.equal((await leastOut(p, 6_000)).least, 5_000_000);
 });
 test('wrong addresses are refused', async () => {
   for (const [c, a] of [['base', S], ['base', W.slice(0, -1)], ['base', W.replace('19E7', '19e7')], ['solana', W], ['solana', 'So11111111111111111111111111111111111111112x'], ['ethereum', W]] as const) await assert.rejects(askPayout(me, 5, c, a), /address|Choose/, a);

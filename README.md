@@ -16,7 +16,7 @@ Tests: `CHROME=<path to chromium> npm test`. They use a local browser, a local t
 |---|---|---|
 | `DATABASE_URL` | yes | Postgres. Tables are made on first use |
 | `OPENROUTER_API_KEY` | yes | AI and web search |
-| `APP_SECRET` | yes, for apps | Any long random text. Encrypts the access to users' apps. Never change it later |
+| `APP_SECRET` | no | Encrypts the access to users' apps. Without it the key is worked out from `PAY_KEY_EVM`. Once set, never change it |
 | `SITE_URL` | yes, for Telegram and Discord | Public address, such as https://worvane.com |
 | `OPEN` | to open | `yes` opens the site to everyone. Until then only people with the link below get in |
 | `DOOR` | until it is open | A random text of 16 letters or more. The link is `SITE_URL/in/DOOR` |

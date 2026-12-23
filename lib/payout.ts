@@ -18,6 +18,13 @@ export async function canTake(userId: string, t: Q = q) {
   const [r] = await t(`select coalesce(sum(micros), 0)::float8 as balance, coalesce(sum(micros) filter (where ref like 'pay:%' or ref like 'out:%' or ref like 'outback:%'), 0)::float8 as paid from ledger where user_id = $1`, [userId]);
   return Math.max(0, Math.floor(Math.min(r.balance, r.paid)));
 }
+const cents = (micros: number) => Math.floor(micros / 10_000) * 10_000;
+/** The least someone may take out. For 14 days after a payment it may be less than $5, when it is all that is left:
+    consumers in Europe can cancel a payment in that time, whatever the amount. */
+export async function leastOut(userId: string, most: number, t: Q = q) {
+  const recent = !!(await t(`select 1 from ledger where user_id = $1 and ref like 'pay:%' and at > now() - interval '14 days' limit 1`, [userId])).length;
+  return { recent, least: recent && cents(most) > 0 ? Math.min(OUT_MIN, cents(most)) : OUT_MIN };
+}
 export const myPayouts = (userId: string) => q('select id, micros::float8 as micros, chain, address, status, tx, note, at from payouts where user_id = $1 order by at desc limit 10', [userId]);
 
 function place(chain: string, to: string) {
@@ -38,7 +45,8 @@ function place(chain: string, to: string) {
 
 export async function askPayout(userId: string, usd: number, chain: string, to: string) {
   const micros = Math.round(usd * 100) * 10_000;
-  if (!Number.isFinite(micros) || micros < OUT_MIN) throw new Say('The least you can withdraw is $5.');
+  const few = (least: number) => new Say(`The least you can withdraw is $${least < OUT_MIN ? (least / 1e6).toFixed(2) : 5}.`);
+  if (!Number.isFinite(micros) || micros <= 0) throw few(OUT_MIN);
   to = place(chain, to);
   const id = newId();
   // A wallet that was only just added says nothing about who is asking.
@@ -47,6 +55,8 @@ export async function askPayout(userId: string, usd: number, chain: string, to: 
     await t('select id from users where id = $1 for update', [userId]);
     if ((await t(`select 1 from payouts where user_id = $1 and status = 'waiting'`, [userId])).length) throw new Say('One withdrawal is already on its way. Wait for it, or cancel it first.');
     const most = await canTake(userId, t);
+    const { least } = await leastOut(userId, most, t);
+    if (micros < least) throw few(least);
     if (micros > most) throw new Say(`You can withdraw up to $${(Math.floor(most / 10_000) / 100).toFixed(2)}.`);
     await t(`insert into payouts (id, user_id, micros, chain, address, known) values ($1, $2, $3, $4, $5, $6)`, [id, userId, micros, chain, to, known]);
     await addMoney(t, userId, -micros, 'Withdrawal', 'out:' + id);

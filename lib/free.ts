@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { q, type Q } from './db';
 import { addMoney } from './money';
+import { markKey } from './secret';
 
 /** Enough for one task by any worker except Builder and Studio. */
 export const FREE = 80_000;
@@ -9,7 +10,7 @@ const perDay = () => Math.max(0, Math.floor(Number(process.env.FREE_TASKS_DAY ??
 const PER_NET = 2;
 
 /** A mark that says "had one already" and does not show who. It stays when the account is deleted. */
-const mark = (s: string) => createHmac('sha256', 'worvane free ' + (process.env.APP_SECRET ?? '')).update(s).digest('base64url').slice(0, 32);
+const mark = (s: string) => createHmac('sha256', markKey()).update(s).digest('base64url').slice(0, 32);
 /** a.b+x@gmail.com and ab@gmail.com are one person. */
 const same = (kind: string, value: string) => {
   const [name, host] = value.toLowerCase().split('@');
