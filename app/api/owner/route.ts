@@ -3,6 +3,7 @@ import { setup } from '@/lib/setup';
 import { dailyCap } from '@/lib/tasks';
 import { closedIn } from '@/lib/where';
 import { balance } from '@/worker/topup';
+import { REASONS } from '@/lib/reports';
 import { blockSite, publicUrl } from '@/lib/sites';
 import { isOwner, mustUser } from '@/lib/auth';
 import { evmReady } from '@/lib/chain';
@@ -33,8 +34,9 @@ export const GET = route(async () => {
     q(`select (select coalesce(sum(cost_usd), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as cost`),
   ]);
   const [n] = await q(`select value from settings where key = 'notice'`);
-  const sites = await q('select s.id, s.title, s.slug, s.blocked, s.updated_at as at, u.name from sites s join users u on u.id = s.user_id where s.live is not null or s.blocked is not null order by s.updated_at desc limit 50');
-  return { ...s, sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet, credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
+  const sites = await q('select s.id, s.title, s.slug, s.blocked, s.updated_at as at, u.name from sites s join users u on u.id = s.user_id where s.live is not null or s.blocked is not null order by exists (select 1 from reports r where r.site_id = s.id and r.done_at is null) desc, s.updated_at desc limit 50');
+  const reports = await q('select id, site_id as site, reason, text, contact, at from reports where done_at is null order by at desc limit 200');
+  return { ...s, sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: reports.filter((r) => r.site === x.id).slice(0, 5).map((r) => ({ ...r, reason: REASONS[r.reason as keyof typeof REASONS] })) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet, credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
 });
 /** Answers a question, or takes a solved problem off the list. */
 export const POST = route(async (req) => {
@@ -51,6 +53,8 @@ export const POST = route(async (req) => {
     return { ok: true };
   }
   if (b.site) {
+    await q('update reports set done_at = now() where site_id = $1 and done_at is null', [str(b.site, 40)]);
+    if (b.fine === true) return { ok: true };
     await blockSite(str(b.site, 40), b.why === null ? null : str(b.why, 200) || 'It was taken down because it is against our terms.');
     return { ok: true };
   }

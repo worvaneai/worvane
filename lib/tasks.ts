@@ -357,7 +357,7 @@ async function performStudio(userId: string, taskId: string, runId: string, x: E
     const [last] = given.length ? [] : await q('select name, data from files where task_id = $1 and made order by at desc limit 1', [taskId]);
     const from = given.length ? given : last && PICTURE.test(last.name) ? [last] : [];
     const r = await shoot({
-      ask: run.ask, shot, past: past.slice(-3).map((p) => p.o as string), from: from.map((f) => Buffer.from(f.data)),
+      ask: run.ask, shot, own: !!given.length, past: past.slice(-3).map((p) => p.o as string), from: from.map((f) => Buffer.from(f.data)),
       onStep(s) { steps[s.n] = { ...s, text: s.text.slice(0, 300) }; save(); },
       onFile: keep(userId, taskId, runId, new Set(), 0, 40_000_000).onFile,
     });

@@ -2,6 +2,7 @@ import { Output, generateText } from 'ai';
 import { z } from 'zod';
 import type { StepNote } from '../worker/worker';
 import { fileName, parts } from './engine';
+import { label } from './label';
 import type { Shot } from './workers';
 
 const API = 'https://openrouter.ai/api/v1';
@@ -91,6 +92,8 @@ export interface StudioJob {
   past: string[];
   /** The user's own pictures for this order, or else the last one Studio made here. */
   from: Buffer[];
+  /** Those pictures are the user's own, so what comes out is not made by AI alone. */
+  own?: boolean;
   onStep(s: StepNote): void;
   onFile(name: string, data: Buffer): Promise<void>;
 }
@@ -130,7 +133,7 @@ export async function shoot(o: StudioJob): Promise<{ answer: string; error?: str
     usd += made.usd;
     const kind = kindOf(made.data);
     if (!kind || (kind.ext === 'mp4') !== video) throw new Error('Studio got the wrong kind of file.');
-    await o.onFile(`${fileName(plan.name.replace(/\.\w{2,4}$/, '')) || 'Studio'}.${kind.ext}`, made.data);
+    await o.onFile(`${fileName(plan.name.replace(/\.\w{2,4}$/, '')) || 'Studio'}.${kind.ext}`, label(made.data, o.own ? 'edited' : 'made'));
     return { answer: video ? `Your ${o.shot.seconds}-second video is ready.` : 'Your picture is ready.', usd, order };
   } catch (e) {
     if (e instanceof Declined) return { answer: '', declined: 'The model that makes it declined this one. Try to describe it another way.', usd };
