@@ -2,6 +2,7 @@ import { Legal } from '@/components/Legal';
 import { legal, reach } from '@/lib/legal';
 
 export const metadata = { title: 'Privacy policy', description: 'What Worvane keeps about you, why, for how long, and who else sees it.', alternates: { canonical: '/privacy' } };
+export const viewport = { themeColor: '#F2F4F4' };
 export default function Page() {
   const l = legal();
   return <Legal title="Privacy policy" parts={[

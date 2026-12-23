@@ -4,8 +4,8 @@ import { AMOUNTS, CHAINS, COINS } from '@/lib/coins';
 import { api } from './bits';
 import { payWith, watchWallets } from './wallets';
 
-const NOTE = { fontSize: 15, color: '#A2ABBA' };
-const pick = (on) => ({ border: `1.5px solid ${on ? '#F0B48C' : '#2B323E'}`, background: on ? '#1E232C' : 'transparent', color: '#FFFFFF', borderRadius: 12, fontWeight: 500, cursor: 'pointer' });
+const NOTE = { fontSize: 15, color: 'var(--mu)' };
+const pick = (on) => ({ border: 0, boxShadow: on ? 'inset 0 0 0 2px var(--hot)' : 'none', background: on ? 'var(--up)' : 'var(--pan)', color: 'var(--tx)', borderRadius: 14, fontWeight: 520, cursor: 'pointer' });
 export function AddMoney({ load }) {
   const [chains, setChains] = useState(null);
   const [closed, setClosed] = useState(false);
@@ -47,15 +47,15 @@ export function AddMoney({ load }) {
   if (state === 'paid') return <div role="status"><div style={{ fontSize: 20, fontWeight: 500 }}>${o.usd} is on your balance</div><button className="b btn gh" onClick={() => { setO(null); setState(''); setTx(''); }} style={{ marginTop: 14 }}>Add more</button></div>;
   if (o) {
     const mine = wallets.filter((w) => w.kind === (o.chain === 'solana' ? 'sol' : 'eth'));
-    const line = (k, label, v, big) => <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderTop: '1px solid #222833' }}><span style={{ flex: 1, minWidth: 0 }}><span style={{ ...NOTE, display: 'block' }}>{label}</span><span style={{ display: 'block', overflowWrap: 'anywhere', fontSize: big ? 21 : 16, fontWeight: big ? 500 : 400, fontVariantNumeric: 'tabular-nums' }}>{v}</span></span><button className="b btn gh" onClick={() => copy(k, k === 'amount' ? o.amount : v)} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>{copied === k ? 'Copied' : 'Copy'}</button></div>;
+    const line = (k, label, v, big) => <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderTop: '1px solid var(--ln)' }}><span style={{ flex: 1, minWidth: 0 }}><span style={{ ...NOTE, display: 'block' }}>{label}</span><span style={{ display: 'block', overflowWrap: 'anywhere', fontSize: big ? 21 : 16, fontWeight: big ? 500 : 400, fontVariantNumeric: 'tabular-nums' }}>{v}</span></span><button className="b btn gh" onClick={() => copy(k, k === 'amount' ? o.amount : v)} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>{copied === k ? 'Copied' : 'Copy'}</button></div>;
     return <div ref={top}>
       {state === 'seen' ? <div role="status" style={{ marginBottom: 14 }}><div style={{ fontSize: 20, fontWeight: 500 }}>Payment found</div><p style={{ ...NOTE, fontSize: 16 }}>Waiting for {CHAINS[o.chain].name} to confirm it. You can leave this page.</p></div>
         : <div style={{ marginBottom: 14 }}><div style={{ fontSize: 20, fontWeight: 500 }}>Send ${o.usd} in {o.coin} on {CHAINS[o.chain].name}</div><p style={{ ...NOTE, fontSize: 16 }}>Send this exact amount, down to the last digit. The price holds for 30 minutes.</p></div>}
       {state !== 'seen' && <>
-        <div style={{ display: 'grid', gap: 9, marginBottom: 14 }}>{mine.map((w) => <button key={w.key} className="b btn" disabled={!!busy} onClick={() => act('wallet', async () => settle(await payWith(w, o, api)))} style={{ height: 50, fontSize: 17, borderRadius: 12 }}><img src={w.icon} alt="" width="24" height="24" style={{ borderRadius: 6 }} />{busy === 'wallet' ? 'Check your wallet' : `Pay with ${w.name}`}</button>)}</div>
+        <div style={{ display: 'grid', gap: 9, marginBottom: 14 }}>{mine.map((w) => <button key={w.key} className="b btn" disabled={!!busy} onClick={() => act('wallet', async () => settle(await payWith(w, o, api)))} style={{ height: 50, fontSize: 17 }}><img src={w.icon} alt="" width="24" height="24" style={{ borderRadius: 6 }} />{busy === 'wallet' ? 'Check your wallet' : `Pay with ${w.name}`}</button>)}</div>
         {line('amount', 'Amount', `${o.amount} ${o.coin}`, true)}{line('to', `Address on ${CHAINS[o.chain].name}`, o.address)}
-        <form onSubmit={(e) => { e.preventDefault(); act('tx', async () => settle(await api('pay/' + o.id, 'POST', { tx }))); }} style={{ borderTop: '1px solid #222833', paddingTop: 14 }}><label htmlFor="tx" style={{ display: 'block' }}>Sent it by hand? Paste the transaction</label><div style={{ display: 'flex', gap: 9, marginTop: 8 }}><input id="tx" value={tx} onChange={(e) => setTx(e.target.value)} autoComplete="off" placeholder={o.chain === 'solana' ? 'Signature or link' : '0x... or link'} style={{ flex: 1, minWidth: 0, height: 44, boxSizing: 'border-box', border: '1px solid #38414F', borderRadius: 10, background: '#0B0E13', color: '#FFFFFF', fontSize: 16, padding: '0 13px' }} /><button className="b btn gh" type="submit" disabled={!tx.trim() || !!busy} style={{ height: 44 }}>Check</button></div></form>
-        <button className="b" onClick={() => { setO(null); setErr(''); }} style={{ border: 0, background: 'transparent', color: '#FFFFFF', fontSize: 16, padding: '14px 0 0', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Choose another amount or coin</button>
+        <form onSubmit={(e) => { e.preventDefault(); act('tx', async () => settle(await api('pay/' + o.id, 'POST', { tx }))); }} style={{ borderTop: '1px solid var(--ln)', paddingTop: 14 }}><label htmlFor="tx" style={{ display: 'block' }}>Sent it by hand? Paste the transaction</label><div style={{ display: 'flex', gap: 9, marginTop: 8 }}><input id="tx" value={tx} onChange={(e) => setTx(e.target.value)} autoComplete="off" placeholder={o.chain === 'solana' ? 'Signature or link' : '0x... or link'} style={{ flex: 1, minWidth: 0, height: 44, boxSizing: 'border-box', border: '1px solid var(--bd)', borderRadius: 12, background: 'var(--bg)', color: 'var(--tx)', fontSize: 16, padding: '0 13px' }} /><button className="b btn gh" type="submit" disabled={!tx.trim() || !!busy} style={{ height: 44 }}>Check</button></div></form>
+        <button className="b" onClick={() => { setO(null); setErr(''); }} style={{ border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 16, padding: '14px 0 0', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Choose another amount or coin</button>
       </>}
       {err && <p className="err" role="alert" style={{ marginTop: 12 }}>{err}</p>}
     </div>;
@@ -63,8 +63,8 @@ export function AddMoney({ load }) {
   return <>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>{AMOUNTS.map((v) => <button key={v} className="b" aria-pressed={v === usd} onClick={() => setUsd(v)} style={{ ...pick(v === usd), height: 60, fontSize: 22 }}>${v}</button>)}</div>
     <div style={{ display: 'grid', gridTemplateColumns: `repeat(${coins.length}, minmax(0, 1fr))`, gap: 10, marginTop: 10 }}>{coins.map((c) => <button key={c} className="b" aria-pressed={c === coin} onClick={() => setCoin(c)} style={{ ...pick(c === coin), height: 74, fontSize: 15, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }}><img src={`/a/${c.toLowerCase()}.svg`} alt="" width="26" height="26" />{c}</button>)}</div>
-    {nets.length > 1 && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14 }}><span style={{ ...NOTE, flexBasis: '100%' }}>Network</span>{nets.map((n) => <button key={n} className="b" aria-pressed={n === chain} onClick={() => setChain(n)} style={{ ...pick(n === chain), height: 38, padding: '0 13px', borderRadius: 9, fontSize: 15 }}>{CHAINS[n].name}</button>)}</div>}
-    <button className="b btn" disabled={!!busy} onClick={() => act('order', async () => { setO(await api('pay', 'POST', { usd, coin, chain })); setState('open'); })} style={{ width: '100%', height: 50, marginTop: 18, borderRadius: 12, fontSize: 17 }}>{busy ? 'Getting the price' : `Add $${usd} with ${coin}`}</button>
+    {nets.length > 1 && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14 }}><span style={{ ...NOTE, flexBasis: '100%' }}>Network</span>{nets.map((n) => <button key={n} className="b" aria-pressed={n === chain} onClick={() => setChain(n)} style={{ ...pick(n === chain), height: 38, padding: '0 13px', borderRadius: 99, fontSize: 15 }}>{CHAINS[n].name}</button>)}</div>}
+    <button className="b btn" disabled={!!busy} onClick={() => act('order', async () => { setO(await api('pay', 'POST', { usd, coin, chain })); setState('open'); })} style={{ width: '100%', height: 50, marginTop: 18, fontSize: 17 }}>{busy ? 'Getting the price' : `Add $${usd} with ${coin}`}</button>
     {err && <p className="err" role="alert" style={{ marginTop: 10 }}>{err}</p>}
   </>;
 }
@@ -84,14 +84,14 @@ export function TakeMoney({ load, balance }) {
   const act = async (m, b) => { setErr(''); setBusy(true); try { await api('payout', m, b); setOpen(false); setUsd(''); setAddress(''); await pull(); load(); } catch (e) { setErr(e.message); } setBusy(false); };
   const most = (Math.floor(r.most / 10_000) / 100).toFixed(2);
   const waits = r.list.some((p) => p.status === 'waiting');
-  const field = { width: '100%', height: 46, boxSizing: 'border-box', border: '1px solid #38414F', borderRadius: 10, background: '#0B0E13', color: '#FFFFFF', fontSize: 16, padding: '0 13px' };
-  return <div style={{ borderTop: '1px solid #222833', marginTop: 24, paddingTop: 20 }}>
+  const field = { width: '100%', height: 46, boxSizing: 'border-box', border: '1px solid var(--bd)', borderRadius: 12, background: 'var(--bg)', color: 'var(--tx)', fontSize: 16, padding: '0 13px' };
+  return <div style={{ borderTop: '1px solid var(--ln)', marginTop: 24, paddingTop: 20 }}>
     {!open ? !waits && r.most >= r.least && <button className="b btn gh" onClick={() => setOpen(true)}>Withdraw</button>
       : <form onSubmit={(e) => { e.preventDefault(); act('POST', { usd: Number(usd), chain, address }); }} style={{ display: 'grid', gap: 12 }}>
         <div style={{ fontSize: 20, fontWeight: 500 }}>Withdraw</div>
         <p style={{ ...NOTE, fontSize: 16 }}>Up to ${most}, sent in USDC within 7 days. Money sent to a wrong address cannot be brought back.</p>
         <div><label htmlFor="ou" style={{ display: 'block', marginBottom: 6 }}>Amount in dollars</label><input id="ou" inputMode="decimal" autoComplete="off" placeholder={most} value={usd} onChange={(e) => setUsd(e.target.value)} style={field} /></div>
-        <div style={{ display: 'flex', gap: 8 }}>{[['base', 'Base'], ['solana', 'Solana']].map(([k, n]) => <button key={k} type="button" className="b" aria-pressed={k === chain} onClick={() => setChain(k)} style={{ ...pick(k === chain), height: 40, padding: '0 15px', borderRadius: 9, fontSize: 15 }}>{n}</button>)}</div>
+        <div style={{ display: 'flex', gap: 8 }}>{[['base', 'Base'], ['solana', 'Solana']].map(([k, n]) => <button key={k} type="button" className="b" aria-pressed={k === chain} onClick={() => setChain(k)} style={{ ...pick(k === chain), height: 40, padding: '0 15px', borderRadius: 99, fontSize: 15 }}>{n}</button>)}</div>
         <div><label htmlFor="oa" style={{ display: 'block', marginBottom: 6 }}>Your wallet on {chain === 'base' ? 'Base' : 'Solana'}</label><input id="oa" autoComplete="off" spellCheck={false} value={address} onChange={(e) => setAddress(e.target.value)} style={field} /></div>
         <div style={{ display: 'flex', gap: 9 }}><button className="b btn" type="submit" disabled={busy || !Number(usd) || !address.trim()}>{busy ? 'One moment' : 'Ask for it'}</button><button className="b btn gh" type="button" onClick={() => { setOpen(false); setErr(''); }}>Never mind</button></div></form>}
     {err && <p className="err" role="alert" style={{ marginTop: 10 }}>{err}</p>}
@@ -110,10 +110,10 @@ export function WalletMaker() {
     setW({ PAY_KEY_EVM: [k, privateKeyToAccount(k).address], PAY_KEY_SOL: [base58.encode(new Uint8Array([...seed, ...pub])), base58.encode(pub)] });
   };
   const copy = (k, v) => navigator.clipboard?.writeText(v).then(() => { setCopied(k); setTimeout(setCopied, 1600, ''); }, () => {});
-  return <><h2 style={{ marginTop: 30 }}>Server wallet</h2><div className="card" style={{ padding: '16px 20px' }}>
+  return <><h2 style={{ marginTop: 52 }}>Server wallet</h2><div className="card" style={{ padding: '16px 20px' }}>
     <p>A small wallet of its own that takes payments in. It is made in this browser and is not saved here or sent to Worvane. Keep little in it: everything above $15 goes on to your treasury.</p>
     {!w ? <button className="b btn" onClick={make} style={{ marginTop: 14 }}>Make one</button> : <>
-      {Object.entries(w).map(([k, [secret, address]]) => <div key={k} style={{ borderTop: '1px solid #222833', marginTop: 14, paddingTop: 14 }}><div style={{ fontWeight: 500 }}>{k}</div><p style={{ ...NOTE, overflowWrap: 'anywhere' }}>Address {address}</p><button className="b btn gh" onClick={() => copy(k, secret)} style={{ height: 40, fontSize: 15, marginTop: 8 }}>{copied === k ? 'Copied' : 'Copy the key'}</button></div>)}
+      {Object.entries(w).map(([k, [secret, address]]) => <div key={k} style={{ borderTop: '1px solid var(--ln)', marginTop: 14, paddingTop: 14 }}><div style={{ fontWeight: 500 }}>{k}</div><p style={{ ...NOTE, overflowWrap: 'anywhere' }}>Address {address}</p><button className="b btn gh" onClick={() => copy(k, secret)} style={{ height: 40, fontSize: 15, marginTop: 8 }}>{copied === k ? 'Copied' : 'Copy the key'}</button></div>)}
       <p className="err" style={{ marginTop: 16 }}>Paste each key into Vercel under its name, marked Sensitive, before you leave this page. After that nobody can show them again. Never send them to anyone, also not in a chat.</p><button className="b btn gh" onClick={() => setW(null)} style={{ marginTop: 12 }}>Done, forget them</button></>}
   </div></>;
 }

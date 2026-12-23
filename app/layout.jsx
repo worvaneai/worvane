@@ -7,14 +7,13 @@ export const metadata = {
   openGraph: { type: 'website', siteName: 'Worvane', title: 'Hire AI workers by the task', description: 'No subscription. From $0.02 a task, with a cloud computer included.' },
   twitter: { card: 'summary_large_image' },
 };
-export const viewport = { themeColor: '#0B0E13', width: 'device-width', initialScale: 1 };
+export const viewport = { themeColor: '#12151B', width: 'device-width', initialScale: 1 };
 
 export default function Layout({ children }) {
   return (
     <html lang="en">
       <head>
-        <link rel="preload" href="/fonts/newsreader.woff2" as="font" type="font/woff2" crossOrigin="" />
-        <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href="/fonts/hanken.woff2" as="font" type="font/woff2" crossOrigin="" />
       </head>
       <body>{children}</body>
     </html>

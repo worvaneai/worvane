@@ -1,19 +1,19 @@
 import Link from 'next/link';
-import { Mark } from './bits';
+import { Bar } from './Bar';
+import { Scene } from './Scene';
 
-const b = { display: 'inline-flex', alignItems: 'center', boxSizing: 'border-box', height: 48, padding: '0 22px', borderRadius: 11, border: 0, font: 'inherit', fontSize: 16, fontWeight: 500, textDecoration: 'none', cursor: 'pointer' };
 /** A page that could not be shown: what happened, and the ways on. */
 export const Lost = ({ title, text, retry }) => (
-  <main style={{ minHeight: '100dvh', boxSizing: 'border-box', maxWidth: 1080, margin: '0 auto', padding: '22px 24px 72px', display: 'flex', flexDirection: 'column', fontSize: 17, lineHeight: 1.6 }}>
-    <Link href="/" style={{ display: 'inline-flex', alignSelf: 'flex-start', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 19, fontWeight: 600, color: '#FFFFFF', textDecoration: 'none' }}><Mark size={22} />Worvane</Link>
-    <div style={{ margin: 'auto 0', maxWidth: 560, padding: '48px 0' }}>
-      <h1 style={{ fontFamily: 'Newsreader, Georgia, serif', fontWeight: 400, letterSpacing: '-0.024em', fontSize: 'clamp(40px, 7vw, 64px)', lineHeight: 1.06, margin: '0 0 16px', color: '#FFFFFF', textWrap: 'balance' }}>{title}</h1>
-      <p style={{ margin: '0 0 30px', color: '#C3CAD5', textWrap: 'pretty' }}>{text}</p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        {retry
-          ? <button onClick={retry} style={{ ...b, background: '#F6F3F0', color: '#11151C' }}>Try again</button>
-          : <Link href="/app" style={{ ...b, background: '#F6F3F0', color: '#11151C' }}>Open your workers</Link>}
-        <Link href="/help" style={{ ...b, border: '1px solid #38414F', color: '#ECEEF2' }}>Get help</Link>
+  <main style={{ position: 'relative', minHeight: '100dvh', overflow: 'hidden', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
+    <Scene style={{ '--b': '-24%', '--w': 'max(100%,1300px,164vh)', '--wp': 'max(100%,82vh)' }} />
+    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', flex: 1 }}><Bar />
+      <div style={{ textAlign: 'center', padding: 'clamp(64px,13vh,150px) 20px 48px', fontSize: 20, lineHeight: 1.4 }}>
+        <h1 style={{ fontWeight: 480, letterSpacing: '-.042em', fontSize: 'clamp(42px, 7.4vw, 112px)', lineHeight: 1, margin: '0 auto 22px', maxWidth: '11em', textWrap: 'balance' }}>{title}</h1>
+        <p style={{ margin: '0 auto 34px', maxWidth: 560, textWrap: 'balance' }}>{text}</p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
+          {retry ? <button className="pill" onClick={retry} style={{ height: 56 }}>Try again</button> : <Link className="pill" href="/app" style={{ height: 56 }}>Open your workers</Link>}
+          <Link className="pill q" href="/help" style={{ height: 56, background: 'rgba(58,64,78,.9)' }}>Get help</Link>
+        </div>
       </div>
     </div>
   </main>

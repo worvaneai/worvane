@@ -2,7 +2,7 @@
 
 const TILES = ['M46 46H6A40 40 0 0 1 46 6Z', 'M50 50H90A40 40 0 0 1 50 90Z', 'M46 50V90A40 40 0 0 1 6 50Z'];
 /** The logo, which is also the sign for what a worker is doing: it turns while working and opens when done. */
-export const Mark = ({ size = 18, done, turn, color = '#FFFFFF' }) => (
+export const Mark = ({ size = 18, done, turn, color = '#F1F1EF' }) => (
   <svg width={size} height={size} viewBox="0 0 96 96" fill={color} aria-hidden="true" style={{ flex: 'none', display: 'block' }}>
     <g className={turn ? 'trn' : undefined}>
       {TILES.map((d) => <path key={d} d={d} />)}

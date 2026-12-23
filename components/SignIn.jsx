@@ -9,27 +9,22 @@ import { walletApps, walletSignIn, watchWallets } from './wallets';
 
 const CSS = `
 button,input{font-family:inherit}p,h1{margin:0}p{text-wrap:pretty}a{color:inherit}
-:focus-visible{outline:2px solid #F0B48C;outline-offset:2px}
-.sc{position:absolute;top:0;left:50%;transform:translateX(-50%)}.ph{display:none!important}
-.rot{position:absolute;height:auto;will-change:transform;animation:spin 8s linear infinite}
-@keyframes spin{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
-.trn{animation:trn 1.5s cubic-bezier(.6,0,.2,1) infinite;transform-origin:48px 48px}@keyframes trn{0%,10%{transform:rotate(0)}90%,100%{transform:rotate(360deg)}}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
 .b{transition:opacity .18s,background .18s,border-color .18s}.b:hover{opacity:.87}
-.two{display:grid;grid-template-columns:minmax(520px,.72fr) minmax(0,1fr);min-height:100vh;min-height:100dvh}
-.pic{position:relative;overflow:hidden}.pic .sc{left:42%;width:max(100%,1440px,144vh)!important}
-.frm{display:flex;flex-direction:column;padding:30px 40px 34px;box-sizing:border-box}
-.in{width:100%;max-width:400px;margin:auto;padding:36px 0}
-.in h1{font-family:Newsreader,Georgia,serif;font-weight:400;letter-spacing:-.024em;text-wrap:balance;font-size:clamp(38px,3.4vw,48px);line-height:1.08;color:#fff}
-.sub{color:#A2ABBA;font-size:17px;margin-top:12px}
-.opt{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;height:64px;padding:0 18px;border:1px solid #323A47;border-radius:13px;background:#151A22;color:#fff;font-size:17px;font-weight:500;cursor:pointer;text-decoration:none}
-.main{width:100%;height:52px;border:0;border-radius:13px;font-size:17px;font-weight:500;cursor:pointer;background:#F6F3F0;color:#11151C}
+.two{position:relative;min-height:100vh;min-height:100dvh;background:var(--bg);overflow:hidden}
+.pic{position:absolute;inset:0 0 0 34%;--w:max(118%,1250px,178vh);--b:-12%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 46%);mask-image:linear-gradient(90deg,transparent,#000 46%)}
+.frm{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:14px 32px 28px;box-sizing:border-box;width:min(100%,640px)}
+.in{width:100%;max-width:410px;margin:auto 0;padding:36px 0;margin-left:clamp(0px,5.5vw,110px)}
+.in h1{font-weight:480;letter-spacing:-.034em;text-wrap:balance;font-size:clamp(38px,3.7vw,54px);line-height:1.04;color:var(--tx)}
+.sub{color:var(--mu);font-size:17px;margin-top:12px}
+.opt{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;height:60px;padding:0 22px 0 16px;border:0;border-radius:99px;background:rgba(255,255,255,.1);color:var(--tx);font-size:17px;font-weight:520;cursor:pointer;text-decoration:none}
+.main{width:100%;height:56px;border:0;border-radius:99px;font-size:17px;font-weight:560;cursor:pointer;background:var(--hot);color:var(--ink)}
 .lbl{display:block;font-size:16px;font-weight:500;margin-bottom:8px}
-.fld{display:block;width:100%;box-sizing:border-box;height:52px;border:1px solid #38414F;border-radius:13px;background:#11151C;color:#fff;font-size:17px;padding:0 16px}
-.lnk{border:0;background:transparent;padding:10px 0;color:#fff;font-size:16px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#6B7585;cursor:pointer}
-.alert{color:#F0B48C;font-size:15px;min-height:23px;margin-top:8px}
-input::placeholder{color:#97A1B0;opacity:1}
-@media (max-width:900px){.two{grid-template-columns:minmax(0,1fr);min-height:0}.pic{height:204px;order:-1}.pic .sc{left:calc(50% - 250px);top:-345px;width:1440px!important}.pic::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,28,44,.72),rgba(22,28,44,.18) 48%,rgba(11,14,19,0) 70%,#0B0E13 100%)}.frm{padding:0 20px 30px}.in{margin:0 auto;padding:30px 0 34px}.top{position:absolute;top:20px;left:20px;z-index:3}}
-@media (prefers-reduced-motion:reduce){.rot,.trn{animation:none}}
+.fld{display:block;width:100%;box-sizing:border-box;height:56px;border:1px solid var(--bd);border-radius:14px;background:var(--bg);color:var(--tx);font-size:17px;padding:0 16px}
+.lnk{border:0;background:transparent;padding:10px 0;color:var(--tx);font-size:16px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#6B7585;cursor:pointer}
+.alert{color:var(--hot);font-size:15px;min-height:23px;margin-top:8px}
+input::placeholder{color:var(--mu);opacity:1}
+@media (max-width:900px){.pic{inset:0 0 auto;height:250px;--wp:max(100%,440px);--tp:-150px;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}.frm{padding:11px 20px 28px;width:100%}.in{margin:0 auto;padding:150px 0 34px}}
 `;
 const KINDS = Object.entries(WORKERS).map(([id, w]) => [id, w.name, w.does]);
 
@@ -70,13 +65,13 @@ export function SignIn({ email: mail, google, setup }) {
   const chooseW = KINDS.find((w) => w[0] === first)[1];
 
   return (
-    <main style={{ background: '#0B0E13', fontSize: 16, lineHeight: 1.5, position: 'relative' }}>
+    <main style={{ fontSize: 16, lineHeight: 1.5, position: 'relative' }}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <div className="two">
         <div className="frm">
-          <Link className="top" href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, alignSelf: 'flex-start', fontSize: 19, fontWeight: 600, color: '#FFFFFF', textDecoration: 'none' }}><Mark size={22} />Worvane</Link>
+          <Link className="top" href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 11, alignSelf: 'flex-start', minHeight: 44, fontSize: 20, fontWeight: 560, letterSpacing: '-.01em', color: 'var(--tx)', textDecoration: 'none' }}><Mark size={24} />Worvane</Link>
           <div className="in">
-            <div style={{ marginBottom: 22 }}><Mark size={46} turn={!!wait} /></div>
+            {wait && <div style={{ marginBottom: 24 }}><Mark size={46} turn /></div>}
             {wait && <><h1 role="status">{wait}</h1><p className="sub">This takes a moment.</p></>}
 
             {!wait && step === 'start' && <>
@@ -86,11 +81,11 @@ export function SignIn({ email: mail, google, setup }) {
                 {google && <a className="b opt" href="/api/connect?app=login"><Google />Continue with Google</a>}
                 {list.map((w) => <button key={w.key} className="b opt" onClick={run('Waiting for your wallet', async () => entered(await walletSignIn(w, api)))}><img src={w.icon} alt="" width="30" height="30" style={{ borderRadius: 7 }} />{w.name}</button>)}
                 {!list.length && phone.map((a) => <a key={a.name} className="b opt" href={a.href}><img src={a.icon} alt="" width="30" height="30" />{a.name}</a>)}
-                {!list.length && !phone.length && wallets && <div style={{ border: '1px solid #2B323E', borderRadius: 13, padding: '16px 18px', color: '#C3CAD5' }}>No wallet found in this browser. Add <a href="https://metamask.io/download" target="_blank" rel="noopener noreferrer">MetaMask</a> or <a href="https://phantom.com/download" target="_blank" rel="noopener noreferrer">Phantom</a>, then reload this page.</div>}
+                {!list.length && !phone.length && wallets && <div style={{ background: 'var(--pan)', borderRadius: 14, padding: '18px 20px', color: 'var(--sf)' }}>No wallet found in this browser. Add <a href="https://metamask.io/download" target="_blank" rel="noopener noreferrer">MetaMask</a> or <a href="https://phantom.com/download" target="_blank" rel="noopener noreferrer">Phantom</a>, then reload this page.</div>}
               </div>
               <p className="sub" style={{ fontSize: 15 }}>You sign a short message to prove the wallet is yours. It costs nothing and moves no funds.</p>
               {mail && <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14, color: '#A2ABBA', fontSize: 15, margin: '20px 0' }}><span style={{ flex: 1, height: 1, background: '#2B323E' }} />or<span style={{ flex: 1, height: 1, background: '#2B323E' }} /></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, color: 'var(--mu)', fontSize: 15, margin: '20px 0' }}><span style={{ flex: 1, height: 1, background: 'var(--ln)' }} />or<span style={{ flex: 1, height: 1, background: 'var(--ln)' }} /></div>
                 <form noValidate onSubmit={run('Sending your code', async () => { await api('auth/email', 'POST', { email }); setCode(''); setStep('code'); })}>
                   <label className="lbl" htmlFor="em">Email</label>
                   <input id="em" className="fld" type="email" autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -105,7 +100,7 @@ export function SignIn({ email: mail, google, setup }) {
               <form style={{ marginTop: 26 }} onSubmit={run('Checking your code', async () => entered(await api('auth/email', 'POST', { email, code })))}>
                 <label className="lbl" htmlFor="cd">Six-digit code</label>
                 <input id="cd" className="fld" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} style={{ height: 64, fontSize: 28, letterSpacing: '0.3em', fontVariantNumeric: 'tabular-nums' }} />
-                <button className="b main" type="submit" disabled={code.length < 6} style={{ marginTop: 14, ...(code.length < 6 && { background: '#39424F', color: '#C3CAD5' }) }}>Continue</button>
+                <button className="b main" type="submit" disabled={code.length < 6} style={{ marginTop: 14, ...(code.length < 6 && { background: 'var(--off)', color: 'var(--sf)' }) }}>Continue</button>
               </form>
               <p className="alert" role="alert">{err}</p>
               <button className="lnk" onClick={() => { setErr(''); setStep('start'); }}>Use another email</button>
@@ -115,17 +110,17 @@ export function SignIn({ email: mail, google, setup }) {
               <h1>Pick your first worker</h1><p className="sub">You can use all five later.</p>
               <label className="lbl" htmlFor="nm" style={{ marginTop: 24 }}>Your name</label>
               <input id="nm" className="fld" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-              <div style={{ border: '1px solid #2B323E', borderRadius: 14, overflow: 'hidden', marginTop: 16 }}>
-                {KINDS.map(([id, n, t], i) => <button key={id} type="button" className="b" aria-pressed={first === id} onClick={() => setFirst(id)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 64, padding: '8px 16px', border: 0, boxShadow: i ? 'inset 0 1px 0 #222833' : 'none', background: first === id ? '#1E232C' : '#11151C', color: '#FFFFFF', fontSize: 16, textAlign: 'left', cursor: 'pointer' }}>
-                  <span style={{ flex: 1, lineHeight: 1.35 }}><span style={{ display: 'block', fontWeight: 500 }}>{n}</span><span style={{ display: 'block', color: '#A2ABBA', fontSize: 15 }}>{t}</span></span>
-                  <span style={{ color: '#F0B48C', opacity: first === id ? 1 : 0 }}><Ic d={P.ok} size={20} w={2.2} /></span>
+              <div style={{ marginTop: 22, borderBottom: '1px solid var(--ln)' }}>
+                {KINDS.map(([id, n, t], i) => <button key={id} type="button" className="b" aria-pressed={first === id} onClick={() => setFirst(id)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 66, padding: '9px 0', border: 0, borderTop: '1px solid var(--ln)', background: 'transparent', color: 'var(--tx)', fontSize: 16, textAlign: 'left', cursor: 'pointer' }}>
+                  <span style={{ flex: 1, lineHeight: 1.35 }}><span style={{ display: 'block', fontWeight: 500 }}>{n}</span><span style={{ display: 'block', color: 'var(--mu)', fontSize: 15 }}>{t}</span></span>
+                  <span style={{ color: 'var(--hot)', opacity: first === id ? 1 : 0 }}><Ic d={P.ok} size={20} w={2.2} /></span>
                 </button>)}
               </div>
               <p className="alert" role="alert">{err}</p>
               <button className="b main" type="submit">Continue with {chooseW}</button>
             </form>}
           </div>
-          <p style={{ color: '#97A1B0', fontSize: 15 }}>By continuing you accept the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy policy</Link>.</p>
+          <p style={{ color: 'var(--mu)', fontSize: 15 }}>By continuing you accept the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy policy</Link>.</p>
         </div>
         <div className="pic" aria-hidden="true"><Scene /></div>
       </div>

@@ -2,6 +2,7 @@ import { Legal } from '@/components/Legal';
 import { legal, reach } from '@/lib/legal';
 
 export const metadata = { title: 'Terms', description: 'What you can expect from Worvane, what it costs, and the rules for using it.', alternates: { canonical: '/terms' } };
+export const viewport = { themeColor: '#F2F4F4' };
 export default function Page() {
   const l = legal();
   return <Legal title="Terms" parts={[
