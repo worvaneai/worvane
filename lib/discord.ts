@@ -83,7 +83,7 @@ export async function fromDiscord(sign: string, at: string, body: string): Promi
 type Button = { label: string; url: string } | { label: string; id: string; no?: boolean };
 /** A message of ours. Nothing in it can call out to other people. */
 export const card = (text: string, buttons: Button[] = []) => ({
-  embeds: [{ description: text || ' ', color: 0xd98653 }],
+  embeds: [{ description: text || ' ', color: 0xf0b48c }],
   components: buttons.length ? [{ type: 1, components: buttons.map((b) => ('url' in b ? { type: 2, style: 5, label: b.label, url: b.url } : { type: 2, style: b.no ? 2 : 3, label: b.label, custom_id: b.id })) }] : [],
   allowed_mentions: { parse: [] },
 });
