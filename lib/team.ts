@@ -27,7 +27,10 @@ Use only the workers that the request needs, at least two. At most: two research
 - A launch, a brand, an event or a product usually needs all four: one researcher, one writer, two or three pictures, one builder.
 - Add a video only when the user asks for one, or for a launch, a film or something for social media.
 - Leave the researcher out when nothing has to be found out. Leave the builder out when the user wants no page.
-- When pictures go into a site, make the first one wide, for the first screen.
+- One part of studio is one picture, never a series. Two are enough unless the user asks for more. When pictures go into a site, make the first one wide, for the first screen.
+- Several pictures and the video belong together: every studio job names the same light, colors and style, and describes the same product the same way.
+- A video is one unbroken shot of four seconds: one thing happens, no cuts, no words in it.
+- Words that have to be in a picture, such as on a poster, stand in quotes in its job, only with facts from the request.
 When one worker alone can do all of it, return exactly one part.
 Each job is a full instruction that makes sense alone: names, limits, places, prices and tone from the request are repeated in it. Do not add facts about the user's business that the request does not give. Do not plan work that was not asked for or does not serve the request.`;
 
