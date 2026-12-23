@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { attachDatabasePool } from '@vercel/functions';
 
 export type Row = Record<string, any>;
@@ -53,6 +54,19 @@ create table if not exists reports (id text primary key, site_id text not null r
 create table if not exists memory (id text primary key, user_id text not null references users(id) on delete cascade, line text not null, at timestamptz not null default now());
 `;
 
+/** Sets the tables up once per change of the schema. Doing it on every start would wait for tables that others are writing to, and they for us. */
+export async function setUp(db: Db) {
+  const mark = createHash('sha256').update(SCHEMA).digest('hex').slice(0, 20);
+  const done = () => db.q(`select 1 from settings where key = 'schema' and value = $1`, [mark]).then((r) => r.length > 0, () => false);
+  if (await done()) return;
+  await db.tx(async (q) => {
+    await q('select pg_advisory_xact_lock(727001)');
+    const [t] = await q(`select to_regclass('settings') is not null as there`);
+    if (t.there && (await q(`select 1 from settings where key = 'schema' and value = $1`, [mark])).length) return;
+    await q(SCHEMA);
+    await q(`insert into settings (key, value) values ('schema', $1) on conflict (key) do update set value = excluded.value`, [mark]);
+  });
+}
 async function connect(): Promise<Db> {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (url) {
@@ -76,11 +90,7 @@ async function connect(): Promise<Db> {
         }
       },
     };
-    // One instance at a time sets the tables up.
-    await db.tx(async (q) => {
-      await q('select pg_advisory_xact_lock(727001)');
-      await q(SCHEMA);
-    });
+    await setUp(db);
     return db;
   }
   if (process.env.VERCEL) throw new Error('DATABASE_URL is not set in this project.');
