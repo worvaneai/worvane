@@ -1,0 +1,11 @@
+import { Legal } from '@/components/Legal';
+
+export const metadata = { title: 'Terms' };
+export default () => <Legal title="Terms" parts={[
+  ['What you get', 'You describe a task and a Worvane worker does it on its own cloud computer. The price is shown before you start and covers the computer and the AI.'],
+  ['What you pay', 'Each task takes its price from your balance when it starts. A watched page takes its price once a day while it is on. If a worker cannot finish a task, the price goes back to your balance. Your balance does not expire.'],
+  ['Check what matters', 'Workers use AI and read public web pages. They can be wrong or out of date. Check prices, dates and rules at the source before you act on them. An answer is not legal, medical or financial advice.'],
+  ['What is not allowed', 'Do not use Worvane to break the law, get into accounts or systems that are not yours, send spam, harass anyone, or overload a website. We may stop a task or close an account that does this.'],
+  ['Your account', 'You sign in with a wallet or an email address. Keep it safe, since whoever controls it can use your balance. We never ask for a recovery phrase or a private key.'],
+  ['Changes', 'Worvane is new and will change. When these terms change, the date at the top changes too.'],
+]} />;

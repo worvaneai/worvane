@@ -1,0 +1,79 @@
+import { attachDatabasePool } from '@vercel/functions';
+
+export type Row = Record<string, any>;
+export type Q = (sql: string, params?: unknown[]) => Promise<Row[]>;
+interface Db {
+  q: Q;
+  tx<T>(fn: (q: Q) => Promise<T>): Promise<T>;
+}
+
+/** Money is kept in micro-dollars, 1,000,000 to the dollar, and only ever added to the ledger. */
+const SCHEMA = `
+create table if not exists users (id text primary key, name text not null default '', first_worker text, created_at timestamptz not null default now());
+create table if not exists identities (kind text not null, value text not null, user_id text not null references users(id) on delete cascade, primary key (kind, value));
+create table if not exists sessions (hash text primary key, user_id text not null references users(id) on delete cascade, expires_at timestamptz not null);
+create table if not exists proofs (id text primary key, kind text not null, value text not null, secret text not null, tries int not null default 0, expires_at timestamptz not null);
+create table if not exists limits (key text primary key, n int not null, until timestamptz not null);
+create table if not exists tasks (id text primary key, user_id text not null references users(id) on delete cascade, worker text not null, title text not null, status text not null, unread boolean not null default false, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create index if not exists tasks_user on tasks (user_id, updated_at desc);
+create table if not exists runs (id text primary key, task_id text not null references tasks(id) on delete cascade, ask text not null, status text not null, steps jsonb not null default '[]', answer text not null default '', error text, price bigint not null default 0, cost_usd float8 not null default 0, created_at timestamptz not null default now(), done_at timestamptz);
+create index if not exists runs_task on runs (task_id, created_at);
+create index if not exists runs_open on runs (created_at) where status = 'working';
+create table if not exists frames (run_id text not null references runs(id) on delete cascade, n int not null, url text not null, jpg bytea not null, at timestamptz not null default now(), primary key (run_id, n));
+create table if not exists watches (task_id text primary key references tasks(id) on delete cascade, watch jsonb not null, seen jsonb, every_min int not null default 120, is_on boolean not null default true, next_at timestamptz not null, paid_until timestamptz not null, locked_until timestamptz, fails int not null default 0);
+create index if not exists watches_due on watches (next_at) where is_on;
+create table if not exists checks (id bigint generated always as identity primary key, task_id text not null references tasks(id) on delete cascade, at timestamptz not null default now(), status text not null, message text not null, alert boolean not null default false, cost_usd float8 not null default 0);
+create index if not exists checks_task on checks (task_id, id desc);
+create table if not exists ledger (id bigint generated always as identity primary key, user_id text not null references users(id) on delete cascade, micros bigint not null, label text not null, ref text not null unique, at timestamptz not null default now());
+create index if not exists ledger_user on ledger (user_id, id desc);
+create table if not exists memory (id text primary key, user_id text not null references users(id) on delete cascade, line text not null, at timestamptz not null default now());
+`;
+
+async function connect(): Promise<Db> {
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  if (url) {
+    const { Pool } = await import('pg');
+    const pool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 5000 });
+    attachDatabasePool(pool);
+    const db: Db = {
+      q: async (sql, params) => (await pool.query(sql, params as any[])).rows,
+      async tx(fn) {
+        const c = await pool.connect();
+        try {
+          await c.query('begin');
+          const out = await fn(async (sql, params) => (await c.query(sql, params as any[])).rows);
+          await c.query('commit');
+          return out;
+        } catch (e) {
+          await c.query('rollback').catch(() => {});
+          throw e;
+        } finally {
+          c.release();
+        }
+      },
+    };
+    // One instance at a time sets the tables up.
+    await db.tx(async (q) => {
+      await q('select pg_advisory_xact_lock(727001)');
+      await q(SCHEMA);
+    });
+    return db;
+  }
+  if (process.env.VERCEL) throw new Error('DATABASE_URL is not set in this project.');
+  // On a laptop and in tests: a small Postgres that runs inside this process.
+  const { PGlite } = await import('@electric-sql/pglite');
+  const lite = new PGlite(process.env.PGLITE_DIR || undefined);
+  await lite.exec(SCHEMA);
+  return {
+    q: async (sql, params) => (await lite.query(sql, params as any[])).rows as Row[],
+    tx: (fn) => lite.transaction((t) => fn(async (sql, params) => (await t.query(sql, params as any[])).rows as Row[])) as any,
+  };
+}
+
+const g = globalThis as unknown as { __worvaneDb?: Promise<Db> };
+export const db = () => (g.__worvaneDb ??= connect().catch((e) => {
+  g.__worvaneDb = undefined;
+  throw e;
+}));
+export const q: Q = async (sql, params) => (await db()).q(sql, params);
+export const tx = async <T>(fn: (q: Q) => Promise<T>) => (await db()).tx(fn);
