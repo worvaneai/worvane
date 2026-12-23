@@ -47,6 +47,27 @@ export function readShot(v: unknown): Shot {
   return { kind, shape, fine, seconds: fine ? 8 : o.seconds === 4 || o.seconds === 8 ? o.seconds : 6 };
 }
 export const shotMicros = (s: Shot) => (s.kind === 'picture' ? WORKERS.studio.micros : s.fine ? 1_900_000 : s.seconds * 100_000);
+/** A team: several workers on one request, one after the other, each with what the ones before made. In this order. */
+export const TEAM = ['researcher', 'writer', 'studio', 'builder'] as const;
+export type Member = (typeof TEAM)[number];
+export interface TeamPart { who: Member; title: string; job: string; /** What Studio makes. */ shot?: Shot; /** Studio starts from the user's own pictures. */ photo?: boolean }
+const MOST_OF: Record<Member, number> = { researcher: 2, writer: 2, studio: 4, builder: 1 };
+export const partMicros = (p: Pick<TeamPart, 'who' | 'shot'>) => (p.who === 'studio' ? shotMicros(readShot(p.shot)) : WORKERS[p.who].micros);
+export const teamMicros = (l: Pick<TeamPart, 'who' | 'shot'>[]) => l.reduce((n, p) => n + partMicros(p), 0);
+/** A plan as the browser sends it back, or as a model wrote it. What does not fit is left out. */
+export function readTeam(v: unknown): TeamPart[] {
+  const n: Record<string, number> = {};
+  const text = (x: unknown, most: number) => (typeof x === 'string' ? x.replace(/\0/g, '').trim().slice(0, most) : '');
+  let videos = 0;
+  return (Array.isArray(v) ? v : []).slice(0, 20).flatMap((x: any): TeamPart[] => {
+    const who = x?.who as Member, title = text(x?.title, 90).replace(/\s+/g, ' '), job = text(x?.job, 2500);
+    if (!TEAM.includes(who) || !title || !job || (n[who] = (n[who] ?? 0) + 1) > MOST_OF[who]) return [];
+    if (who !== 'studio') return [{ who, title, job }];
+    const shot = readShot(x.shot);
+    if (shot.kind === 'video' && ++videos > 1) return [];
+    return [{ who, title, job, shot, ...(x.photo === true && { photo: true }) }];
+  }).sort((a, b) => TEAM.indexOf(a.who) - TEAM.indexOf(b.who));
+}
 /** These two are asked for one at a time, never on a schedule. */
 export const canRepeat = (id: string) => id !== 'monitor' && id !== 'builder' && id !== 'studio';
 export const canBeBig = (id: string) => ['researcher', 'analyst', 'writer'].includes(id) || id.startsWith('my:');

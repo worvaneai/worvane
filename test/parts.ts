@@ -27,7 +27,7 @@ export const call = (toolName: string, input: object) => ({ content: [{ type: 't
 export const say = (text: string) => ({ content: [{ type: 'text' as const, text }], finishReason: { unified: 'stop' as const, raw: undefined }, usage, warnings: [] });
 
 /** What the model answers next, per kind of question. */
-export const script = { work: [] as any[], plan: {} as any, read: [] as any[], learn: [] as string[], route: 'researcher', parts: [] as { title: string; job: string }[], page: 'page', asks: [] as string[], tools: [] as string[] };
+export const script = { work: [] as any[], plan: {} as any, read: [] as any[], learn: [] as string[], route: 'researcher', parts: [] as { title: string; job: string }[], page: 'page', team: {} as any, last: undefined as any, asks: [] as string[], tools: [] as string[] };
 /** What the studio was asked for, and what it hands back. */
 export const studio: any[] = [];
 export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -40,6 +40,8 @@ const model = new MockLanguageModelV4({
     if (/remember about its user/.test(sys)) return say(JSON.stringify({ lines: script.learn })) as any;
     if (/set up a page monitor/.test(sys)) return say(JSON.stringify(script.plan)) as any;
     if (/read one value from a page/.test(sys)) return say(JSON.stringify(script.read.shift())) as any;
+    if (/plan the work of a small team/.test(sys)) { script.asks.push(user); return say(JSON.stringify(script.team)) as any; }
+    if (/A small team has finished/.test(sys)) { script.asks.push(sys + '\n' + user); if (script.last instanceof Error) throw script.last; return say(JSON.stringify(script.last ?? { answer: 'It is all there.', next: [] })) as any; }
     if (/You plan the work of/.test(sys)) { script.asks.push(sys + '\n' + user); return say(JSON.stringify({ parts: script.parts })) as any; }
     if (/prepare one order for a studio/.test(sys)) { script.asks.push(sys + '\n' + user); return say(JSON.stringify(made.order ?? { allowed: true, why: '', order: 'An order for: ' + user.split('The user asks:\n').at(-1)!.slice(0, 200), name: 'Mug on stone' })) as any; }
     if (/check a small website/.test(sys)) { script.asks.push(sys + '\n' + user); return say(JSON.stringify(made.review ?? { ok: true, why: '' })) as any; }

@@ -1,5 +1,6 @@
 import { Output, generateText } from 'ai';
 import { randomBytes } from 'node:crypto';
+import sharp from 'sharp';
 import { z } from 'zod';
 import { alarm } from './alarm';
 import { user } from './auth';
@@ -17,22 +18,24 @@ export const wide = () => sitesUrl().includes('//*.');
 export const publicUrl = (slug: string) => (!sitesUrl() ? null : wide() ? sitesUrl().replace('*', slug) + '/' : `${sitesUrl()}/s/${slug}/`);
 const KEEP = 8;
 
-const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml', txt: 'text/plain; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', json: 'application/json', svg: 'image/svg+xml', txt: 'text/plain; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4' };
+/** How the first page looks, kept with each version. It is no part of the site itself. */
+export const LOOK = '.look.jpg';
 
-const fresh = (title: string) => (title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 29).replace(/-[^-]*$|-+$/, (m) => (title.length > 28 ? '' : m)).replace(/^-+|-+$/g, '').slice(0, 28) || 'site') + '-' + randomBytes(3).toString('hex');
+export const fresh = (title: string) => (title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 29).replace(/-[^-]*$|-+$/, (m) => (title.length > 28 ? '' : m)).replace(/^-+|-+$/g, '').slice(0, 28) || 'site') + '-' + randomBytes(3).toString('hex');
 
 /** The files of the version that is on show, or of the public one. */
 export async function filesOf(siteId: string, version: number): Promise<Site> {
-  return new Map((await q('select path, data from site_files where site_id = $1 and version = $2 order by path', [siteId, version])).map((f) => [f.path as string, Buffer.from(f.data)]));
+  return new Map((await q('select path, data from site_files where site_id = $1 and version = $2 and path <> $3 order by path', [siteId, version, LOOK])).map((f) => [f.path as string, Buffer.from(f.data)]));
 }
 export const siteOf = async (taskId: string) => (await q('select * from sites where task_id = $1', [taskId]))[0];
 
 /** Keeps a new version and shows it. Old ones go, except the public one. */
-export async function saveSite(userId: string, taskId: string, title: string, files: Site) {
+export async function saveSite(userId: string, taskId: string, title: string, files: Site, shot?: Buffer) {
   return tx(async (t: Q) => {
     const [s] = await t(`insert into sites (id, user_id, task_id, slug, token, title, version, top) values ($1, $2, $3, $4, $5, $6, 1, 1)
       on conflict (task_id) do update set version = sites.top + 1, top = sites.top + 1, updated_at = now() returning id, version, live`, [newId(), userId, taskId, fresh(title), newId(24), title]);
-    for (const [path, data] of files) await t('insert into site_files (site_id, version, path, data) values ($1, $2, $3, $4)', [s.id, s.version, path, data]);
+    for (const [path, data] of shot ? [...files, [LOOK, await sharp(shot).resize(1280, 800, { fit: 'cover', position: 'top' }).jpeg({ quality: 78 }).toBuffer()] as const] : files) await t('insert into site_files (site_id, version, path, data) values ($1, $2, $3, $4)', [s.id, s.version, path, data]);
     await t('delete from site_files where site_id = $1 and version <= $2 and version is distinct from $3', [s.id, s.version - KEEP, s.live]);
     return { id: s.id as string, version: s.version as number, live: s.live as number | null };
   });
@@ -139,16 +142,27 @@ export async function serve(path: string[], req: Request): Promise<Response> {
   let data: Buffer = Buffer.from(f.data);
   const alone = !mine && wide();
   // A preview was not checked by anyone, so a link to it is worth nothing to others: it opens inside the dashboard, or for its owner.
-  if (mine && !type.startsWith('image/') && !/\.(css|js|json)$/i.test(at) && req.headers.get('sec-fetch-dest') !== 'iframe' && (await user())?.id !== s.user_id) return lost('This is a private preview. Its owner has to sign in first.');
+  if (mine && !/^(image|video)\//.test(type) && !/\.(css|js|json)$/i.test(at) && req.headers.get('sec-fetch-dest') !== 'iframe' && (await user())?.id !== s.user_id) return lost('This is a private preview. Its owner has to sign in first.');
   if (type.startsWith('text/html')) {
     let t = data.toString('utf8');
     if (!alone) t = /<head[^>]*>/i.test(t) ? t.replace(/<head[^>]*>/i, (m) => m + SHIM) : SHIM + t;
     if (!mine) t = /<\/body>/i.test(t) ? t.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => badge(name) + '</body>') : t + badge(name);
     data = Buffer.from(t);
   }
+  // Phones play a video only when they can ask for pieces of it.
+  const r = type === 'video/mp4' ? /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') ?? '') : null, all = data.length;
+  let part: string | undefined;
+  if (r && (r[1] || r[2])) {
+    const from = r[1] ? Number(r[1]) : Math.max(0, all - Number(r[2])), to = Math.min(all - 1, r[1] && r[2] ? Number(r[2]) : Infinity);
+    if (from >= all || to < from) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${all}` } });
+    part = `bytes ${from}-${to}/${all}`;
+    data = data.subarray(from, to + 1);
+  }
   return new Response(new Uint8Array(data), {
+    status: part ? 206 : 200,
     headers: {
       'content-type': type,
+      ...(type === 'video/mp4' && { 'accept-ranges': 'bytes' }), ...(part && { 'content-range': part }),
       // Without its own subdomain a site is a stranger even to its own address: no cookies, no storage, no calls to Worvane.
       'content-security-policy': `${alone ? '' : 'sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads; '}${RULES}; frame-ancestors ${mine ? "'self'" : "'none'"}`,
       'access-control-allow-origin': '*',

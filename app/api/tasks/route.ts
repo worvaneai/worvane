@@ -2,7 +2,7 @@ import { after } from 'next/server';
 import { mustUser } from '@/lib/auth';
 import { Say, body, limit, route, str, zone } from '@/lib/http';
 import { startTask } from '@/lib/tasks';
-import { readShot, readSpec } from '@/lib/workers';
+import { readShot, readSpec, readTeam } from '@/lib/workers';
 
 export const maxDuration = 800;
 
@@ -15,7 +15,8 @@ export const POST = route(async (req) => {
   const ask = str(b.ask, 6000);
   if (ask.length < 4) throw new Say('Say what you need in a few words.');
   await limit(`task:${u.id}`, 30, 3600);
-  const { id, work } = await startTask(u.id, worker, ask, { files: ids(b.files), spec: readSpec(b.repeat), tz: zone(b.tz ?? u.tz), big: b.big === true, shot: b.shot ? readShot(b.shot) : undefined });
+  const team = worker === 'team' ? { title: str(b.title, 80), parts: readTeam(b.parts) } : undefined;
+  const { id, work } = await startTask(u.id, worker, ask, { files: ids(b.files), spec: readSpec(b.repeat), tz: zone(b.tz ?? u.tz), big: b.big === true, shot: b.shot ? readShot(b.shot) : undefined, team });
   after(work);
   return { id };
 });

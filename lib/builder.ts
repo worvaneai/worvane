@@ -52,16 +52,20 @@ export interface BuildJob {
   /** Pictures the user added, already part of the site under assets/. */
   pictures: string[];
   maxUsd: number;
+  /** How long it may take in all, in milliseconds. */
+  ms?: number;
   onStep(s: StepNote): void;
 }
 
-export async function build(o: BuildJob): Promise<{ answer: string; error?: string; usd: number; site: Site; changed: boolean }> {
+export async function build(o: BuildJob): Promise<{ answer: string; error?: string; usd: number; site: Site; changed: boolean; /** The first page as the last look saw it, a JPEG. */ shot?: Buffer }> {
   const p = parts();
   const site: Site = new Map(o.site);
   const began = Date.now();
-  let changed = false, n = 0, looks = 0, usd = 0;
+  const ms = Math.min(640_000, o.ms ?? 640_000);
+  let changed = false, n = 0, looks = 0, usd = 0, shot: Buffer | undefined;
   let box: Promise<Computer> | undefined;
-  const size = () => [...site.values()].reduce((a, b) => a + b.length, 0);
+  // Studio's video counts apart: it is one file with its own limit.
+  const size = () => [...site].reduce((a, [path, b]) => a + (path.endsWith('.mp4') ? 0 : b.length), 0);
   if (size() > MOST.all) return { answer: '', error: 'pictures', usd, site, changed };
   const put = (path: string, text: string) => {
     if (!PATH.test(path)) throw new Error('Use a simple path such as index.html or pages/menu.html, ending in html, css, js, json, svg or txt.');
@@ -95,7 +99,9 @@ export async function build(o: BuildJob): Promise<{ answer: string; error?: stri
     await c.put!([...[...site].map(([name, data]) => ({ name: 'site/' + name, data })), { name: '.look.py', data: readFileSync(join(process.cwd(), 'worker', 'look.py')) }, { name: '.rules', data: Buffer.from(RULES) }, { name: '.allow', data: Buffer.from(JSON.stringify(ALLOW)) }]);
     const r = await c.sh!('python', ['.look.py'], 100_000);
     if (r.code !== 0) throw new Error('The site could not be opened. ' + r.out.trim().split('\n').at(-1)?.slice(0, 200));
-    return JSON.parse(r.out.trim().split('\n').at(-1)!) as { found: string[]; shots: string[] };
+    const saw = JSON.parse(r.out.trim().split('\n').at(-1)!) as { found: string[]; shots: string[] };
+    if (saw.shots[0]) shot = Buffer.from(saw.shots[0], 'base64');
+    return saw;
   };
   const tools: ToolSet = {
     write_file: tool({ description: 'Write a whole file. An older one with the same path is replaced.', inputSchema: z.object({ path: z.string(), content: z.string() }), execute: ({ path, content }) => step('write_file', path, () => { put(path, content); return `Written, ${content.length} characters.`; }) }),
@@ -144,10 +150,10 @@ export async function build(o: BuildJob): Promise<{ answer: string; error?: stri
       maxRetries: 1,
       tools,
       onStepFinish: (s: any) => { usd += Number(s.providerMetadata?.openrouter?.usage?.cost ?? aiCost('anthropic/claude-sonnet-5.6', s.usage.inputTokens, s.usage.outputTokens)); },
-      stopWhen: [isStepCount(24), () => usd > o.maxUsd || Date.now() - began > 480_000],
+      stopWhen: [isStepCount(24), () => usd > o.maxUsd || Date.now() - began > ms - 160_000],
       // The server itself is stopped after 800 seconds, and there has to be time for a last look.
-      abortSignal: AbortSignal.timeout(640_000),
-    }).catch((e) => { if (Date.now() - began < 630_000) throw e; return { text: '' }; });
+      abortSignal: AbortSignal.timeout(ms),
+    }).catch((e) => { if (Date.now() - began < ms - 10_000) throw e; return { text: '' }; });
     answer = r.text.trim();
     if (changed && !site.has('index.html')) error = 'Builder left no first page.';
     // It ran out of steps, time or money. What is there can still be good: a last look decides.
@@ -163,5 +169,5 @@ export async function build(o: BuildJob): Promise<{ answer: string; error?: stri
     error = String(e).slice(0, 400);
   }
   if (box) await box.then((c) => c.close()).then((u) => { usd += computerCost(u.cpuMs, Math.max(60_000, u.ms)); }).catch(() => {});
-  return { answer, error, usd, site, changed };
+  return { answer, error, usd, site, changed, shot };
 }
