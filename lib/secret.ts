@@ -2,7 +2,8 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 
 /** Access to a user's apps is stored encrypted. The key is only in the project settings. */
 const key = () => {
-  const s = process.env.APP_SECRET ?? (process.env.VERCEL ? undefined : 'only for a laptop');
+  // While the door is closed, the secret address of the database stands in. Before opening, APP_SECRET has to be set.
+  const s = process.env.APP_SECRET || (!process.env.VERCEL ? 'only for a laptop' : process.env.OPEN !== 'yes' ? process.env.DATABASE_URL : undefined);
   if (!s) throw new Error('APP_SECRET is not set in this project.');
   return createHash('sha256').update('worvane apps ' + s).digest();
 };
