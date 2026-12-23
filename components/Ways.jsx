@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from './bits';
+import { Google, api } from './bits';
 import { walletSignIn, watchWallets } from './wallets';
 
 const NAME = { eth: 'Ethereum wallet', sol: 'Solana wallet', email: 'Email' };
@@ -42,7 +42,7 @@ export function Ways({ load }) {
     {!wait && !open && <button className="b btn gh" onClick={() => { setOpen(true); setErr(''); setNote(''); }} style={{ marginTop: 14 }}>Add another way</button>}
     {!wait && open && <div style={{ marginTop: 16, display: 'grid', gap: 10 }}>
       {!sent && (wallets ?? []).map((w) => <button key={w.key} className="b btn gh" style={{ justifyContent: 'flex-start', gap: 12, height: 52 }} onClick={run('Waiting for your wallet', () => walletSignIn(w, api, true), 'Added. You can sign in with that wallet now.')}><img src={w.icon} alt="" width="24" height="24" style={{ borderRadius: 6 }} />{w.name}</button>)}
-      {!sent && a.google && <a className="b btn gh" style={{ justifyContent: 'flex-start', gap: 12, height: 52 }} href="/api/connect?app=login&add=1">Google</a>}
+      {!sent && a.google && <a className="b btn gh" style={{ justifyContent: 'flex-start', gap: 12, height: 52 }} href="/api/connect?app=login&add=1"><Google size={24} />Google</a>}
       {a.email && !sent && <form noValidate onSubmit={run('Sending your code', async () => { await api('auth/email', 'POST', { email, add: true }); setSent(true); })} style={{ display: 'flex', gap: 9 }}><input className="in" type="email" aria-label="Email" autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} /><button className="b btn" type="submit" disabled={!email.trim()} style={{ height: 48, borderRadius: 12 }}>Send code</button></form>}
       {sent && <form onSubmit={run('Checking your code', () => api('auth/email', 'POST', { email, code, add: true }), 'Added. You can sign in with that email now.')}><label htmlFor="wc" style={{ display: 'block', marginBottom: 7 }}>Code sent to {email.trim()}</label><div style={{ display: 'flex', gap: 9 }}><input id="wc" className="in" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} /><button className="b btn" type="submit" disabled={code.length < 6} style={{ height: 48, borderRadius: 12 }}>Add</button></div></form>}
       {!free && wallets && <p className="mu">There is no wallet in this browser to add. Open this page in a browser that has one.</p>}
