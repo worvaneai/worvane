@@ -215,6 +215,8 @@ function Home({ d, load, go, ready }) {
   const big = size && canBeBig(w);
   const box = useRef(null);
   const f = useFiles();
+  // What was typed on the front page is still there after signing in.
+  useEffect(() => { try { const a = JSON.parse(sessionStorage.getItem('ask') ?? 'null'); sessionStorage.removeItem('ask'); if (a && WORKERS[a.w]) { setW(a.w); setAsk(String(a.text ?? '').slice(0, 6000)); } } catch {} }, []);
   useEffect(() => { const k = new URLSearchParams(location.search).get('worker'); if (k && (WORKERS[k] || k.startsWith('my:'))) { setW(k); box.current?.focus(); } }, []);
   const k = workerOf(d, w);
   const ok = ask.trim().length > 3 && !sending && !f.wait;

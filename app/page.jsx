@@ -1,9 +1,10 @@
-import { Home } from '@/components/Home';
+import { Front } from '@/components/Front';
 import { user } from '@/lib/auth';
 import { freeLeft } from '@/lib/free';
 
 export const metadata = { alternates: { canonical: '/' } };
+export const viewport = { themeColor: '#12151B' };
 export default async function Page() {
   const u = await user();
-  return <Home signedIn={!!u} free={!u && (await freeLeft()) > 0} />;
+  return <Front signedIn={!!u} free={!u && (await freeLeft()) > 0} />;
 }
