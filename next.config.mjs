@@ -12,7 +12,9 @@ export default {
   serverExternalPackages: ['@electric-sql/pglite', 'pg', '@vercel/sandbox'],
   outputFileTracingIncludes: { '/api/**': ['./worker/*.py'] },
   headers: async () => [
-    { source: '/((?!s/).*)', headers },
+    { source: '/((?!s/|made/).*)', headers },
+    // Pages that Builder made, shown inside the front page.
+    { source: '/made/:path*', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Content-Security-Policy', value: "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'" }] },
     // A user's file can never run as a page of this site.
     { source: '/api/files/:id', headers: [{ key: 'Content-Security-Policy', value: "sandbox; default-src 'none'; frame-ancestors 'none'" }] },
     { source: '/a/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },

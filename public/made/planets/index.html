@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-s="3">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nine questions about space</title>
+<style>*{box-sizing:border-box}html,body{height:100%;margin:0}body{overflow:hidden;transition:background .9s,color .9s}button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;letter-spacing:inherit}h1,p,ul{margin:0;padding:0;font-weight:inherit;list-style:none}
+[data-s="0"] *{font-family:"Times New Roman",Times,serif!important;letter-spacing:0!important}
+
+body{background:#2B2A8F;color:#fff;font:600 20px/1.3 "Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(20px,4vw,48px)}
+[data-s="0"] body,[data-s="1"] body{background:#fff;color:#111}[data-s="0"] body{display:block;padding:20px 30px}
+.p{position:absolute;border-radius:50%;transition:transform 1.1s cubic-bezier(.2,.9,.25,1.05)}.p1{width:min(78vh,56vw);aspect-ratio:1;right:-9%;top:-16%;background:#FF7A45}.p1::before,.p1::after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 62%,#F2602B 0 9%,transparent 9.4%),radial-gradient(circle at 58% 74%,#F2602B 0 5%,transparent 5.4%),radial-gradient(circle at 44% 40%,#FF9366 0 13%,transparent 13.4%)}.p1::after{background:none;box-shadow:inset 40px -30px 0 rgba(180,50,20,.35)}.p2{width:92px;aspect-ratio:1;right:48%;top:14%;background:#FFD84D}
+[data-s="0"] .p,[data-s="1"] .p,[data-s="2"] .p{transform:translate(70%,-110%) scale(.5);visibility:hidden}
+h1{position:relative;font-size:clamp(36px,min(6.2vw,11vh),88px);line-height:1;letter-spacing:-.035em;max-width:11em;font-weight:700;transition:font-size .9s cubic-bezier(.2,.8,.2,1)}[data-s="0"] h1{font-size:30px}
+.top{position:relative;font-size:18px}.as{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:26px}[data-s="0"] .as{display:block}
+.as button{min-height:78px;border-radius:22px;background:#fff;color:#2B2A8F;font-size:clamp(18px,2vw,24px);transition:background .25s,color .25s,transform .15s}.as button:active{transform:scale(.97)}.as .y{background:#46D19A;color:#06331F}.as .n{background:#FFC2B0;color:#7A1F08}[data-s="0"] .as button{display:block;min-height:0;background:#eee;border-radius:0;padding:2px 8px;margin:4px 0;font-size:16px;color:#111}[data-s="1"] .as button{background:#eee;color:#111}
+.as button:focus-visible{outline:3px solid #FFD84D;outline-offset:3px}.say{position:relative;min-height:1.4em;margin-top:16px}
+@media (max-width:640px){.as{grid-template-columns:1fr;gap:9px;margin-top:18px}.as button{min-height:54px;border-radius:17px}.p1{width:88vw;right:-34%;top:-9%}.p2{right:64%;top:9%;width:52px}h1{font-size:min(10.5vw,7.4vh)}}
+</style>
+<script>addEventListener('message',e=>{if(e.source===parent&&typeof e.data==='number')document.documentElement.dataset.s=e.data});if(location.hash==='#grow')document.documentElement.dataset.s=0</script>
+</head>
+<body>
+<div class="p p1"></div><div class="p p2"></div><p class="top"></p><div><h1></h1><div class="as"></div><p class="say" role="status"></p></div>
+<script>
+const Q=[['Which planet has the shortest day?',['Mars','Jupiter','Mercury'],1,'Jupiter turns once in about ten hours.'],['What are the rings of Saturn made of?',['Mostly ice','Fire','Metal'],0,'Billions of pieces, from dust to house size.'],['Why is Mars red?',['It is hot','Rust','Red plants'],1,'Its dust is full of iron that has rusted.'],['How long does sunlight take to reach us?',['8 minutes','A day','No time at all'],0,'About eight minutes and twenty seconds.'],['Which planet spins on its side?',['Earth','Uranus','Venus'],1,'It rolls around the sun like a ball.'],['Which planet is the biggest?',['Neptune','Saturn','Jupiter'],2,'All other planets would fit inside it.'],['Can you hear anything in space?',['Yes','No','Only music'],1,'Sound needs air, and there is none.'],['What is the closest star?',['The sun','Sirius','The moon'],0,'The sun is a star like the others, only near.'],['Where is the tallest volcano?',['On Mars','On Venus','On Earth'],0,'Olympus Mons, more than twice as high as Everest.']];
+let i=0,ok=0;const $=s=>document.querySelector(s);
+function ask(){const [q,a,r,w]=Q[i];$('.top').textContent='Question '+(i+1)+' of 9';$('h1').textContent=q;$('.say').textContent='';$('.as').replaceChildren(...a.map((t,k)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{if($('.y'))return;$('.as').children[r].className='y';if(k===r)ok++;else b.className='n';$('.say').textContent=w;setTimeout(()=>{i++;i<9?ask():end()},2300)};return b}))}
+function end(){$('.top').textContent='Done';$('h1').textContent=ok+' of 9 right.';$('.say').textContent='';const b=document.createElement('button');b.textContent='Again';b.onclick=()=>{i=ok=0;ask()};$('.as').replaceChildren(b)}
+ask()</script>
+</body>
+</html>

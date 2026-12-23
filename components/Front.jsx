@@ -6,6 +6,7 @@ import { WORKERS } from '@/lib/workers';
 import { Mark } from './bits';
 import { Blades } from './Scene';
 import { DEMO_CSS, Demo, Own } from './Demo';
+import { Bill, Film, Grow, SHOWS_CSS } from './Shows';
 
 /* The page is one night: it starts before dawn and ends in the morning, while the work gets done. */
 const CSS = `
@@ -14,7 +15,7 @@ html{scroll-behavior:smooth}body{margin:0}
 .fr .day{--bg:#F2F4F4;--tx:#1A1F28;--mu:#59616F;--ln:rgba(20,26,36,.17);--pan:#fff;color:var(--tx);background-color:var(--bg)}
 .dawn{position:relative;margin-top:clamp(60px,7vw,110px);padding:clamp(70px,8vw,130px) 0;background:linear-gradient(#12151B,#1A2030 14%,#2A3449 32%,#3E4660 48%,#4E536C 56%,#B59B9E 63%,#D8BDB1 71%,#EADACF 80%,#F1ECE8 90%,#F2F4F4)}.dawn ol{position:relative;z-index:1;list-style:none;margin:0 auto;padding:0 24px;max-width:1072px;box-sizing:border-box}.dawn li{display:grid;grid-template-columns:minmax(0,.62fr) minmax(0,1fr);align-items:baseline;gap:32px;height:clamp(150px,15vw,210px);color:#F1F1EF}.dawn li:nth-child(n+4){color:#1A1F28}.dawn time{font-size:clamp(44px,6.6vw,96px);font-weight:440;letter-spacing:-.045em;line-height:1;font-variant-numeric:tabular-nums}.dawn li p{font-size:clamp(20px,2.1vw,30px);line-height:1.28;letter-spacing:-.014em;max-width:520px}.dawn::after{content:'';position:absolute;inset:0;background:url(/a/grain.png);opacity:.6;-webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
 .nv.hid:not(:focus-within){transform:translateY(-100%)}.nv{transition:background-color .25s,color .25s,transform .3s!important}
-.dawn li:last-child{height:auto}.dawn+.day>.sec:first-child{padding-top:clamp(70px,8vw,120px)}
+.dawn li:last-child{height:auto}
 .lgs{position:relative;z-index:3;display:flex;flex-wrap:wrap;justify-content:center;gap:18px clamp(24px,3.4vw,52px);max-width:1072px;margin:clamp(48px,5vw,76px) auto 0;padding:0 24px;color:var(--mu)}.lgs span{display:inline-flex;align-items:center;gap:11px}.lgs i{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#fff}
 .own{position:absolute;z-index:1;left:44px;top:92px;right:-2px;bottom:-2px;background:#fff;color:#1A1F28;border-radius:14px 0 0 0;padding:22px 28px;box-shadow:0 22px 60px -8px rgba(38,48,66,.42);animation:fd .4s}.oh{font-size:24px;letter-spacing:-.015em;font-weight:480;margin-bottom:14px!important}
 .fr *{box-sizing:border-box}.fr p,.fr h1,.fr h2,.fr h3,.fr ul,.fr dl,.fr dd{margin:0;padding:0}.fr ul{list-style:none}.fr a{color:inherit;text-decoration:none}.fr button,.fr input{font:inherit;color:inherit;letter-spacing:inherit}.fr p{text-wrap:pretty}
@@ -51,15 +52,9 @@ html{scroll-behavior:smooth}body{margin:0}
 .scr .win{position:absolute;left:50%;top:86px;width:min(780px,86%);transform:translateX(-50%);background:#fff;color:#1A1F28;border-radius:12px 12px 0 0;box-shadow:0 40px 90px rgba(0,0,0,.55);height:620px;outline:3px solid transparent;transition:outline-color .25s}.scr .win[data-m=true]{outline-color:#F0B48C}
 .scr .br{display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 10px 0 24px;border-bottom:1px solid #E2E5E9;color:#59616F;font-size:16px}
 .fl{display:block;color:#59616F;font-size:16px;margin-top:22px}.fr .fl input{display:block;width:100%;margin-top:7px;height:56px;border:0;background:#fff;border-radius:9px;box-shadow:inset 0 0 0 1px #CFD4DB;padding:0 18px;color:#1A1F28;font-size:19px;text-overflow:ellipsis}.fl[data-n=true] input,.fl input:not(:read-only):focus{outline:none!important;box-shadow:inset 0 0 0 2px #3E5F8E}
-.cap{margin-top:16px!important}.cap b,.fr dt{display:block;font-weight:580;font-size:18px;color:var(--tx)}
 .sec{padding-top:clamp(130px,14vw,220px)}
-.gr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:50px 32px;margin-top:44px}
-.sw{width:46px;height:44px;border:0;padding:0;background:none;cursor:pointer;display:flex;align-items:center}.sw i{display:block;width:46px;height:28px;border-radius:99px;background:#A9B1BB;position:relative;transition:background .2s}.sw i::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}.sw[aria-checked=true] i{background:#3E5F8E}.sw[aria-checked=true] i::after{transform:translateX(18px)}
 #app{scroll-margin-top:92px}#workers,#price{scroll-margin-top:-40px}#watch{scroll-margin-top:130px}
-.tl{position:relative;height:340px;border-radius:12px;overflow:hidden;color:#1A1F28}.tl::after,.tall::after{content:'';position:absolute;inset:0;background:url(/a/grain.png);pointer-events:none}
-.fog{background:#DDE1E1}.blu{background:#C9D6DC}.slt{background:#2C333E;color:#F1F1EF}.snd{background:#E6D9CE}
-.crd{position:absolute;z-index:1;background:#fff;border-radius:14px;box-shadow:0 22px 60px -8px rgba(38,48,66,.42)}
-.spl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;align-items:stretch}.tall{position:relative;height:600px;border-radius:12px;overflow:hidden;background:#CBD3DA url(/a/morning.webp) 72% 50%/auto 135%}.spl>div:last-child{display:flex;flex-direction:column;justify-content:space-between;padding-left:18px}
+.tall::after{content:'';position:absolute;inset:0;background:url(/a/grain.png);pointer-events:none}.spl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;align-items:stretch}.tall{position:relative;height:600px;border-radius:12px;overflow:hidden;background:#CBD3DA url(/a/morning.webp) 72% 50%/auto 135%}.spl>div:last-child{display:flex;flex-direction:column;justify-content:space-between;padding-left:18px}
 .nm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:clamp(50px,6vw,90px)}.nm b{display:block;font-weight:440;font-size:clamp(38px,4.4vw,64px);letter-spacing:-.035em;line-height:1.05}.nm p{color:var(--mu);margin-top:8px}
 .end{position:relative;margin-top:clamp(130px,14vw,220px);height:max(720px,92svh);max-height:1000px;color:#1A1F28;text-align:center;overflow:hidden;padding-top:clamp(90px,15svh,160px)}.end::before{content:'';position:absolute;inset:0 0 auto;height:240px;background:linear-gradient(#F2F4F4,rgba(242,244,244,0))}.end>*{position:relative}.end .im{position:absolute;inset:0}.end .im>div{position:absolute;left:50%;bottom:0;width:max(100%,calc(max(720px,92svh)*2.5043));aspect-ratio:2880/1150;transform:translateX(-50%);background:url(/a/morning.webp) center/100% 100%}.end::before{z-index:1}.end h2,.end h2+div{z-index:2}.end h2{font-size:clamp(44px,7vw,108px);line-height:1;letter-spacing:-.04em}
 .ft{display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:32px;padding-block:64px 72px;font-size:16px}.lk{display:grid;align-content:start}.lk>*{min-height:36px;display:flex;align-items:center}.lk span{color:var(--mu)}
@@ -69,7 +64,7 @@ html{scroll-behavior:smooth}body{margin:0}
 .go{flex-direction:column;align-items:center}.go .in{width:100%;max-width:440px}.go .pl.o{display:none}
 .team{display:block;padding:120px 20px 0}.pan{display:none}.ac .bd{transition:none}.ac .bd>div>p{padding-right:0;padding-bottom:22px}.bx{display:block;background:var(--pan);border-radius:12px;padding:22px 20px 12px;margin-bottom:26px;font-size:16px}.bx .ti{font-size:23px}.rw{column-gap:12px;min-height:54px}.rw.f{grid-template-columns:78px 52px 1fr}.rw.f>:nth-child(4),.rw.a>:nth-child(3){display:none}.rw.a{grid-template-columns:96px 1fr;min-height:54px}.rw.n{grid-template-columns:52px 1fr;min-height:62px;padding:8px 0}.ac li[data-on=true]::before{left:-14px}.pan{height:540px;padding:28px 0 0 24px;-webkit-mask-image:linear-gradient(90deg,#000 86%,transparent),linear-gradient(#000 80%,transparent);mask-image:linear-gradient(90deg,#000 86%,transparent),linear-gradient(#000 80%,transparent)}.pan .ct{width:520px}.ti{font-size:27px}
 .pr{display:grid;grid-template-columns:1fr 1fr;gap:30px 20px}.dawn li{grid-template-columns:minmax(0,1fr);gap:10px;align-content:start;height:178px}.dawn ol{padding:0 20px}.own{left:22px;top:36px;padding:18px 20px}.lgs{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:20px 10px;font-size:16px}.lgs span{flex-direction:column;gap:7px}#watch{scroll-margin-top:100px}.lk>*{min-height:44px}.scr{height:540px;margin-inline:-8px;background-size:auto 150%}.scr .win{top:44px;width:calc(100% - 32px)}.scr .br .u{display:none}
-.gr{grid-template-columns:minmax(0,1fr);gap:42px}.spl{grid-template-columns:minmax(0,1fr)}.tall{height:440px}.spl>div:last-child{padding-left:0}.nm{grid-template-columns:1fr 1fr;row-gap:40px}.end{height:680px}.end .im>div{width:max(100%,652px);aspect-ratio:1200/1150;background-image:url(/a/morning-p.webp)}.end .im>div{width:max(100%,710px)}.ft{grid-template-columns:1fr 1fr}.ft>div:first-child{grid-column:1/-1}}
+.spl{grid-template-columns:minmax(0,1fr)}.tall{height:440px}.spl>div:last-child{padding-left:0}.nm{grid-template-columns:1fr 1fr;row-gap:40px}.end{height:680px}.end .im>div{width:max(100%,652px);aspect-ratio:1200/1150;background-image:url(/a/morning-p.webp)}.end .im>div{width:max(100%,710px)}.ft{grid-template-columns:1fr 1fr}.ft>div:first-child{grid-column:1/-1}}
 @media (max-width:520px){.hero .sb br{display:none}}
 @media (prefers-reduced-motion:reduce){.pan .ct{animation:none}.nv,.ac .bd,.sw i,.sw i::after{transition:none}html{scroll-behavior:auto}}
 `;
@@ -144,17 +139,12 @@ function Screen() {
 
 const NIGHT = [['23:41', 'You ask for a venue, then close the laptop.'], ['23:52', 'Researcher has read fourteen pages and has three that fit.'], ['02:10', 'Web Monitor sees the Tokyo fare drop to $588 and writes to you.'], ['05:30', 'Assistant finds an hour with Dana. It waits for your yes.'], ['07:00', 'You wake up. Everything is there.']];
 
-const MORE = [['Your files and sign-ins stay', 'Switch on a cloud computer of your own. What you save there is still there tomorrow. It costs $0.12 an hour while it is on, plus $0.17 per processor hour at work.'], ['Claude Code and Codex are installed', 'Open one and sign in with your own account. Leave it working and come back later.'], ['Your apps, when you allow it', 'Calendar, Sheets, Notion and GitHub. Connect one, choose who may use it, and switch it off any time.'], ['A worker of your own', 'Describe a job in plain words and choose what it may use. It is ready at once, for $0.08 a task.']];
+const MORE = [['Your files and sign-ins stay', 'Switch on a cloud computer of your own. What you save there is still there tomorrow. It costs $0.12 an hour while it is on, plus $0.17 per processor hour at work.'], ['Claude Code and Codex are installed', 'Open one and sign in with your own account. Leave it working and come back later.'], ['Your apps, when you allow it', 'Calendar, Sheets, Notion and GitHub. Connect one, choose who may use it, and switch it off any time.'], ['Big jobs are split and finished', 'For $0.50 a large task is cut into parts and worked through for up to half an hour, even with the page closed.'], ['A worker of your own', 'Describe a job in plain words and choose what it may use. It is ready at once, for $0.08 a task.']];
 function Accordion({ items, at, set }) {
   const tap = useRef(null);
   // What was pressed stays under the finger when a taller part above it closes.
   useLayoutEffect(() => { if (!tap.current) return; const { el, y } = tap.current; tap.current = null; const d = el.getBoundingClientRect().top - y; if (innerWidth <= 900 && Math.abs(d) > 1) scrollBy({ top: d, behavior: 'instant' }); }, [at]);
   return <ul className="ac">{items.map(([t, d, r, x], i) => <li key={t} data-on={i === at}><button onClick={(e) => { tap.current = { el: e.currentTarget, y: e.currentTarget.getBoundingClientRect().top }; set(i === at && innerWidth <= 900 ? -1 : i); }} aria-expanded={i === at}><span>{t}</span>{r && <span>{r}</span>}</button><div className="bd"><div><p>{d}</p>{x && <div className="bx">{x}</div>}</div></div></li>)}</ul>;
-}
-
-function Times() {
-  const [on, set] = useState([1, 1, 1, 0]);
-  return [['Morning summary', 'Every day at 07:00'], ['Price watch', 'Every two hours'], ['Weekly report', 'Fridays at 16:00'], ['Rent search', 'Mondays at 09:00']].map(([a, b], i) => <div key={a} style={{ display: 'grid', gridTemplateColumns: '1fr 150px', alignItems: 'center', minHeight: 64, borderTop: i ? '1px solid #E2E5E9' : 0 }}><span style={{ lineHeight: 1.3 }}><span style={{ display: 'block', fontWeight: 560 }}>{a}</span><span style={{ color: '#59616F', fontSize: 16 }}>{on[i] ? b : 'Switched off'}</span></span><button className="sw" role="switch" aria-checked={!!on[i]} aria-label={a} onClick={() => set(on.map((v, j) => (j === i ? 1 - v : v)))}><i /></button></div>);
 }
 
 export function Front({ signedIn, free }) {
@@ -165,11 +155,10 @@ export function Front({ signedIn, free }) {
   const [day, setDay] = useState(false);
   const [up, setUp] = useState(true);
   const [hid, setHid] = useState(false);
-  const [yes, setYes] = useState('');
   const [menu, setMenu] = useState(false);
   const turn = useRef(null);
   useEffect(() => {
-    const f = () => { const { top, bottom, height } = turn.current.getBoundingClientRect(); setUp(scrollY < 40); setHid(top < 60 && bottom > 160); setDay(bottom < height * 0.42); };
+    const f = () => { const { top, bottom, height } = turn.current.getBoundingClientRect(); setUp(scrollY < 40); const over = [...document.querySelectorAll('.grw,.film')].some((e) => { const r = e.getBoundingClientRect(); return r.top < 60 && r.bottom > 160; }); setHid(over || (top < 60 && bottom > 160)); setDay(bottom < height * 0.42); };
     f(); addEventListener('scroll', f, { passive: true }); addEventListener('resize', f);
     return () => { removeEventListener('scroll', f); removeEventListener('resize', f); };
   }, []);
@@ -177,7 +166,7 @@ export function Front({ signedIn, free }) {
   const shut = () => setMenu(false);
   const door = signedIn ? '/app' : '/sign-in';
   const start = (e) => { e.preventDefault(); const t = text.trim(); if (t) try { sessionStorage.setItem('ask', JSON.stringify({ w: guess(t), text: t })); } catch {} go.push(door); };
-  return <div className="fr"><style dangerouslySetInnerHTML={{ __html: CSS + DEMO_CSS }} />
+  return <div className="fr"><style dangerouslySetInnerHTML={{ __html: CSS + DEMO_CSS + SHOWS_CSS }} />
     {menu && <button className="shb" aria-label="Close menu" tabIndex={-1} onClick={shut} />}
     <header className={'nv' + (up && !menu ? ' up' : '') + (hid && !menu ? ' hid' : '') + (day ? ' day' : '')}><Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 11, fontSize: 20, fontWeight: 560, letterSpacing: '-.01em', justifySelf: 'start', minHeight: 44 }}><Mark size={24} color="currentColor" />Worvane</Link>
       <nav aria-label="Main"><ul><li><a href="#workers">Workers</a></li><li><a href="#watch">How it works</a></li><li><a href="#price">Pricing</a></li><li><Link href="/help">Help</Link></li></ul></nav>
@@ -194,20 +183,14 @@ export function Front({ signedIn, free }) {
       <section className="team" id="workers"><div><h2 className="sm">Seven workers are ready now.<br /><span className="mu">Each has a price, not a plan.</span></h2><Accordion items={ORDER.map((id) => [WORKERS[id].name, WHAT[id], (id === 'studio' ? 'from ' : '') + usd(WORKERS[id].micros) + (id === 'monitor' ? ' a day' : ''), <Panel key={id} w={id} small />])} at={at} set={setAt} /></div>
         <div className="pan"><div className="ct" key={at}><Panel w={ORDER[Math.max(0, at)]} /></div></div></section>
 
+      <Grow />
+      <Film />
+
       <section className="w wat" id="watch"><h2 className="big">Watch every step,<br />or take the mouse</h2><p className="mu" style={{ textAlign: 'center', maxWidth: 560, margin: '22px auto 54px' }}>You see the worker’s screen live. Step in for a sign-in or a choice, then hand it back.</p><Screen /></section>
 
       <section className="dawn" ref={turn} aria-label="One night"><ol>{NIGHT.map(([t, p]) => <li key={t}><time>{t}</time><p>{p}</p></li>)}</ol></section>
       <div className="day">
-      <section className="w sec"><div style={{ borderTop: '1px solid var(--ln)', paddingTop: 26 }}><h2 className="mid" style={{ maxWidth: 620 }}>Ask in the evening. Read the answer over coffee.</h2></div>
-        <div className="gr">
-          <div><div className="tl fog"><div className="crd" style={{ left: '50%', top: 48, transform: 'translateX(-50%)', width: 'min(380px,88%)', padding: 26, zIndex: 1 }}><div style={{ display: 'flex', gap: 12, alignItems: 'center', fontWeight: 580, fontSize: 19 }}><img src="/a/googlecalendar.svg" alt="" width="26" height="26" />{yes === 'y' ? 'Approved' : yes === 'n' ? 'Rejected' : 'Add this event?'}</div><p style={{ margin: '12px 0 18px', color: '#59616F', minHeight: 75 }}>{yes === 'y' ? 'It is in your calendar, and Dana has the invite.' : yes === 'n' ? 'Nothing was added, and nobody was told.' : 'Contract review, Thursday from 2 pm to 4 pm. Dana Reyes gets an invite.'}</p>
-            {yes ? <button className="pl gy" style={{ height: 44 }} onClick={() => setYes('')}>Undo</button> : <div style={{ display: 'flex', gap: 8 }}><button className="pl" style={{ height: 44 }} onClick={() => setYes('y')}>Approve</button><button className="pl gy" style={{ height: 44 }} onClick={() => setYes('n')}>Reject</button></div>}</div></div>
-            <p className="cap mu"><b>It asks before it acts</b>Reading and drafting it does alone. Sending, adding and changing wait until you have seen the exact words.</p></div>
-          <div><div className="tl blu"><div className="crd" style={{ left: 44, top: 60, width: '110%', padding: '24px 26px', borderRadius: '22px 0 0 6px' }}><div style={{ display: 'flex', alignItems: 'center', gap: 11 }}><img src="/a/telegram.svg" alt="" width="26" height="26" /><span style={{ fontWeight: 580 }}>Worvane</span><span style={{ color: '#59616F', fontSize: 16 }}>02:10</span></div><p style={{ fontSize: 'clamp(21px,2vw,25px)', letterSpacing: '-.012em', lineHeight: 1.3, marginTop: 14, maxWidth: 'min(330px,64vw)' }}>Tokyo is $588 now, down from $742. You asked for anything below $600.</p></div></div>
-            <p className="cap mu"><b>It writes to you first</b>Alerts, answers and approvals reach you in Telegram or Discord, only when something needs you.</p></div>
-          <div><div className="tl slt"><div style={{ position: 'absolute', left: 'clamp(24px,6vw,44px)', top: 38, right: 0 }}><p style={{ fontSize: 24, letterSpacing: '-.015em', marginBottom: 18 }}>Five shops compared</p>{[['Prices and plans', 2], ['What buyers complain about', 2], ['Shipping and returns', 1], ['The report', 0]].map(([t, st]) => <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 16, minHeight: 56, borderTop: '1px solid rgba(255,255,255,.16)', color: st ? '#F1F1EF' : '#A9AFBA' }}><Mark size={22} done={st === 2} turn={st === 1} color={st === 1 ? '#F0B48C' : st ? '#F1F1EF' : '#7D8794'} />{t}</div>)}</div></div><p className="cap mu"><b>Big jobs are split and finished</b>For $0.50 a large task is cut into parts and worked through for up to half an hour, even with the page closed.</p></div>
-          <div><div className="tl snd"><div className="crd" style={{ left: 40, top: 44, width: '105%', padding: '10px 0 60px 28px', borderRadius: '14px 0 0 0' }}><Times /></div></div>
-            <p className="cap mu"><b>It keeps a schedule</b>Every morning, every Friday, or whenever something changes. Each run is paid from your balance.</p></div></div></section>
+      <Bill />
 
       <section className="w sec spl"><div className="tall" aria-hidden="true"><Own key={more} at={more} /></div><div><h2 className="sm" style={{ maxWidth: 380 }}>Room for longer work, <span className="mu">and for your own tools.</span></h2><Accordion items={MORE} at={more} set={setMore} /></div></section>
 
