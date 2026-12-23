@@ -16,8 +16,8 @@ before(() => { Object.assign(process.env, { TELEGRAM_BOT_TOKEN: '1:a', OWNER: '0
 after(() => { globalThis.fetch = real; console.error = log; });
 beforeEach(async () => { await q('delete from freed'); await q('delete from faults'); told.length = 0; process.env.FREE_TASKS_DAY = '4'; });
 
-test('the free task covers one task by any worker, once', async () => {
-  assert.ok(Object.values(WORKERS).every((w) => w.micros <= FREE));
+test('the free task covers one task by any worker except Builder and Studio, once', async () => {
+  assert.ok(Object.entries(WORKERS).every(([id, w]) => w.micros <= FREE || id === 'builder' || id === 'studio'));
   const a = await free('0x1', '1.1.1.1'); assert.equal(a.got, true); assert.equal((await overview(a.id)).balance, FREE); assert.equal(await paidOnce(a.id), false);
   await (await startTask(a.id, 'researcher', 'Compare')).work(); assert.equal((await overview(a.id)).balance, 0); await assert.rejects(startTask(a.id, 'monitor', 'watch shop.com'), /too low/);
   await q('delete from users where id = $1', [a.id]); assert.equal((await free('0x1', '9.9.9.9')).got, false, 'a new account with the same wallet gets nothing');

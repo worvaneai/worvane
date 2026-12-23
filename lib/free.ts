@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { q, type Q } from './db';
 import { addMoney } from './money';
 
-/** Enough for one task by any worker. */
+/** Enough for one task by any worker except Builder and Studio. */
 export const FREE = 80_000;
 export const FREE_LABEL = 'First task, on us';
 const perDay = () => Math.max(0, Math.floor(Number(process.env.FREE_TASKS_DAY ?? 25)) || 0);

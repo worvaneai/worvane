@@ -3,6 +3,7 @@ import { setup } from '@/lib/setup';
 import { dailyCap } from '@/lib/tasks';
 import { closedIn } from '@/lib/where';
 import { balance } from '@/worker/topup';
+import { blockSite, publicUrl } from '@/lib/sites';
 import { isOwner, mustUser } from '@/lib/auth';
 import { evmReady } from '@/lib/chain';
 import { q } from '@/lib/db';
@@ -32,7 +33,8 @@ export const GET = route(async () => {
     q(`select (select coalesce(sum(cost_usd), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as cost`),
   ]);
   const [n] = await q(`select value from settings where key = 'notice'`);
-  return { ...s, notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet, credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
+  const sites = await q('select s.id, s.title, s.slug, s.blocked, s.updated_at as at, u.name from sites s join users u on u.id = s.user_id where s.live is not null or s.blocked is not null order by s.updated_at desc limit 50');
+  return { ...s, sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet, credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
 });
 /** Answers a question, or takes a solved problem off the list. */
 export const POST = route(async (req) => {
@@ -46,6 +48,10 @@ export const POST = route(async (req) => {
   if (b.payout) {
     const id = str(b.payout, 40);
     await (b.back ? returnPayout(id, null, str(b.note, 300) || null) : sentPayout(id, str(b.tx, 200)));
+    return { ok: true };
+  }
+  if (b.site) {
+    await blockSite(str(b.site, 40), b.why === null ? null : str(b.why, 200) || 'It was taken down because it is against our terms.');
     return { ok: true };
   }
   if (b.notice !== undefined) {

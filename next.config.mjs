@@ -7,10 +7,12 @@ const headers = [
 ];
 export default {
   poweredByHeader: false,
+  // A site made by Builder lives below a slash: /s/name/. See app/s.
+  skipTrailingSlashRedirect: true,
   serverExternalPackages: ['@electric-sql/pglite', 'pg', '@vercel/sandbox'],
   outputFileTracingIncludes: { '/api/**': ['./worker/*.py'] },
   headers: async () => [
-    { source: '/:path*', headers },
+    { source: '/((?!s/).*)', headers },
     // A user's file can never run as a page of this site.
     { source: '/api/files/:id', headers: [{ key: 'Content-Security-Policy', value: "sandbox; default-src 'none'; frame-ancestors 'none'" }] },
     { source: '/a/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },

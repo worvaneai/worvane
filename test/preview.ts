@@ -1,6 +1,7 @@
 /** Runs the built site here with a scripted model, a local browser and a small test chain of answers. Not part of the site. */
 import { createServer } from 'node:http';
-import { call, say, script } from './parts';
+import { readFileSync } from 'node:fs';
+import { call, made, say, script } from './parts';
 import './host';
 import { q as sql } from '../lib/db';
 import { api, command, discord, dms, press, under } from './discord';
@@ -9,7 +10,11 @@ const csv = /sales/;
 createServer((q, r) => { r.setHeader('content-type', 'text/html'); const page = (b: string) => r.end(`<title>Reader Review</title><body style="margin:0;font:18px system-ui;color:#1a212c"><div style="background:#22314a;color:#fff;padding:18px 40px;font-weight:600">Reader Review</div><div style="padding:40px">${b}</div>`); q.url!.startsWith('/in') ? page('<h1>Welcome back</h1><p>Your saved list is open.</p>') : q.url === '/login' ? page('<h1>Sign in</h1><form action="/in"><input name=u style="font-size:22px;padding:10px;width:320px" placeholder="Email"><br><br><button style="font-size:22px;padding:10px 30px">Continue</button></form>') : page('<h1>Best e-readers under $150</h1><p>Tested over four months.</p><table cellpadding=12><tr><th align=left>Model<th align=left>Price<tr><td>Kobo Clara BW<td>$139.99<tr><td>Kindle<td>$109.99</table><p>' + 'We read ten books on each. '.repeat(70) + '</p>'); }).on('error', () => {}).listen(8970);
 let turn: any[] = [], last = '';
 const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sample = (f: string) => readFileSync('sample/' + f);
+made.picture = sample('boats.jpg'); made.clip = sample('boats.mp4');
 const plans: [RegExp, () => any[]][] = [
+  [/bakery/, () => [...['index.html', 'style.css', 'app.js'].map((f) => call('write_file', { path: f, content: sample(f).toString() })), call('look', {}), say('Your page is ready: one big first screen, the shelf with a small order bag, and the opening hours. The order button opens an email.\n\nFill in your address and your real email. The prices are examples.')]],
+  [/heading/, () => [call('edit_file', { path: 'index.html', find: 'Warm<br>at seven', replace: 'Fresh<br>at seven' }), say('The first screen now says "Fresh at seven".')]],
   [/You finish a big task/, () => [call('save_document', { name: 'Shops compared', format: 'docx', text: '# Shops compared\n\n- North Loft is cheapest\n- Halden ships fastest' }), say('**North Loft is the best fit.** It is the cheapest of the five, and its returns are free.\n\n- Halden ships a day faster, for $9 more.\n- Buyers of Brightwell complain about late parcels.\n\nThe full comparison is in the document.')]],
   [/fail/, () => [new Error('stand-in failure')]],
   [/Sign in/, () => [call('open', { url: 'http://127.0.0.1:8970/login' }), call('hand_over', { reason: 'Please sign in to Reader Review.' }), call('find', { text: 'saved' }), say('Your saved list is open now.')]],

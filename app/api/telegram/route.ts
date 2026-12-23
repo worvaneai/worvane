@@ -6,7 +6,7 @@ import { route as pick } from '@/lib/engine';
 import { Say, limit } from '@/lib/http';
 import { telegram, telegramSecret } from '@/lib/notify';
 import { decide, startTask } from '@/lib/tasks';
-import { WORKERS, pickFrom } from '@/lib/workers';
+import { WORKERS, pickFrom, pickedByHand } from '@/lib/workers';
 
 export const maxDuration = 800;
 
@@ -53,6 +53,7 @@ async function handle(u: any) {
     await limit(`task:${me}`, 30, 3600);
     const ask = text.slice(0, 1500);
     const worker = await pick(ask, pickFrom()) as keyof typeof WORKERS;
+    if (pickedByHand(worker)) throw new Say(`This is a job for ${WORKERS[worker].name}, ${worker === 'builder' ? 'which costs $1.00' : 'from $0.12'}. Start it in Worvane, where you see the price and the result.`);
     const { work } = await startTask(me, worker, ask, { via: 'telegram' });
     await say(`${WORKERS[worker].name} is on it. $${(WORKERS[worker].micros / 1e6).toFixed(2)}${worker === 'monitor' ? ' a day' : ''}.`);
     await work();

@@ -26,7 +26,8 @@ button,input{font-family:inherit}p,h1{margin:0}p{text-wrap:pretty}a{color:inheri
 input::placeholder{color:var(--mu);opacity:1}
 @media (max-width:900px){.pic{inset:0 0 auto;height:250px;--wp:max(100%,440px);--tp:-150px;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}.frm{padding:11px 20px 28px;width:100%}.in{margin:0 auto;padding:150px 0 34px}}
 `;
-const KINDS = Object.entries(WORKERS).map(([id, w]) => [id, w.name, w.does]);
+// Builder and Studio cost more than the free first task, so they are not offered as the first one.
+const KINDS = Object.entries(WORKERS).filter(([id]) => !['builder', 'studio'].includes(id)).map(([id, w]) => [id, w.name, w.does]);
 
 export function SignIn({ email: mail, google, setup }) {
   const go = useRouter();
@@ -107,7 +108,7 @@ export function SignIn({ email: mail, google, setup }) {
             </>}
 
             {!wait && step === 'setup' && <form onSubmit={run('Setting things up', async () => { await api('me', 'PATCH', { name, first, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); go.push('/app'); go.refresh(); await new Promise((r) => setTimeout(r, 4000)); })}>
-              <h1>Pick your first worker</h1><p className="sub">You can use all five later.</p>
+              <h1>Pick your first worker</h1><p className="sub">There are seven, and you can use any of them later.</p>
               <label className="lbl" htmlFor="nm" style={{ marginTop: 24 }}>Your name</label>
               <input id="nm" className="fld" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
               <div style={{ marginTop: 22, borderBottom: '1px solid var(--ln)' }}>

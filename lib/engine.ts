@@ -7,8 +7,11 @@ import { Watch, check, plan, readDirect, type Seen } from '../worker/monitor';
 import { searchWeb } from '../worker/search';
 import { computerCost, runTask, type Role, type StepNote } from '../worker/worker';
 import { imageId } from './image';
+import { realClip, realPicture } from './studio';
 
 const MODEL = 'anthropic/claude-haiku-5.5';
+/** Writes better code and sees its own pages, for twenty times the price. Only Builder uses it. */
+const BUILD = 'anthropic/claude-sonnet-5.6';
 const MOST = 4_000_000;
 
 export interface Job {
@@ -44,11 +47,13 @@ export interface Done {
 
 /** Tests replace the model, the search and the computer. Nothing else ever does. */
 interface Parts {
-  model(effort: 'low' | 'none'): LanguageModel;
+  model(effort: 'low' | 'none', use?: 'build'): LanguageModel;
   search(q: string): ReturnType<typeof searchWeb>;
   /** A computer without a network cannot send anything anywhere. */
-  open(offline?: boolean): Promise<Computer>;
+  open(offline?: boolean | string[]): Promise<Computer>;
   direct(url: string): Promise<string>;
+  picture: typeof realPicture;
+  clip: typeof realClip;
 }
 function key() {
   const k = process.env.OPENROUTER_API_KEY;
@@ -57,13 +62,15 @@ function key() {
 }
 const real: Parts = {
   // Only providers that do not keep or train on what is sent.
-  model: (effort) => createOpenRouter({ apiKey: key(), appName: 'Worvane' }).chat(MODEL, { usage: { include: true }, reasoning: { effort }, provider: { data_collection: 'deny' } }),
+  model: (effort, use) => createOpenRouter({ apiKey: key(), appName: 'Worvane' }).chat(use ? BUILD : MODEL, { usage: { include: true }, reasoning: { effort }, provider: { data_collection: 'deny' }, ...(use && { cache_control: { type: 'ephemeral' as const } }) }),
   search: (s) => searchWeb(s, key()),
   open: async (offline) => openComputer(await imageId(), offline),
   direct: (url) => readDirect(url),
+  picture: (o) => realPicture(o),
+  clip: (o) => realClip(o),
 };
 const g = globalThis as unknown as { __worvaneParts?: Partial<Parts> };
-const parts = (): Parts => ({ ...real, ...g.__worvaneParts });
+export const parts = (): Parts => ({ ...real, ...g.__worvaneParts });
 
 /** A file name that is safe in a folder, an address and a download. */
 export const fileName = (s: string) => s.normalize('NFC').replace(/[^\p{L}\p{N} ._()-]+/gu, ' ').replace(/\s+/g, ' ').replace(/^[. ]+/, '').trim().slice(0, 80) || 'file';

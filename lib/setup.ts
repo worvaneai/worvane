@@ -41,6 +41,7 @@ export async function setup(): Promise<Item[]> {
     item('A real payment', !!paid, 'One came in.', 'Add $5 yourself once, before anyone else does.'),
     item('Treasury', !!swept, 'Money has reached it.', 'Nothing has reached the treasury yet. It starts above $15 in the server wallet.'),
     item('Email', emailReady(), `From ${e.EMAIL_FROM}`, 'Verify your domain at resend.com, then set RESEND_API_KEY and EMAIL_FROM.'),
+    item('Public sites', /^https:\/\/[^/]+\.[^/]+$/.test((e.SITES_URL ?? '').trim().replace(/\/+$/, '')), `Builder puts them at ${e.SITES_URL}.`, 'Add a second free address to the project in Vercel, such as worvane-sites.vercel.app, then set SITES_URL to it. Until then Builder\'s sites can be downloaded but not shared.', !!e.SITES_URL),
     item('Google', google, `Sign-in is open. Apps open to everyone: ${googleApps().join(', ') || 'none'}.`, 'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.'),
     item('Telegram', !!tg?.name, `@${tg?.name}`, has('TELEGRAM_BOT_TOKEN') ? 'The schedule sets the bot up within a minute.' : 'Set TELEGRAM_BOT_TOKEN. The rest happens by itself.'),
     item('Discord', !!dc?.done, 'The bot is set up.', has('DISCORD_BOT_TOKEN') ? 'The schedule sets the bot up within a minute.' : 'Set DISCORD_BOT_TOKEN. The rest happens by itself.'),

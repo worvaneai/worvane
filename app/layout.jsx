@@ -3,7 +3,7 @@ import './globals.css';
 export const metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? 'https://worvane.xyz'),
   title: { default: 'Worvane: AI workers, paid by the task', template: '%s | Worvane' },
-  description: 'Five AI workers research, sort, watch, chart and write for you, each on its own cloud computer. From $0.02 a task, no subscription.',
+  description: 'AI workers research, write, watch, chart, build websites and make videos for you, each at a price you see first. No subscription.',
   openGraph: { type: 'website', siteName: 'Worvane', title: 'Hire AI workers by the task', description: 'No subscription. From $0.02 a task, with a cloud computer included.' },
   twitter: { card: 'summary_large_image' },
 };

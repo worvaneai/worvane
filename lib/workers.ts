@@ -16,18 +16,39 @@ export const WORKERS = {
   monitor: { name: 'Web Monitor', micros: 20_000, does: 'Watches a page, a coin or a wallet', hint: 'Tell me when ... on shop.com/item, or when ETH ...', examples: ['Tell me when the price drops below $150 on ', 'Tell me when ETH drops below $2,500', 'Tell me when this wallet moves: '], apps: [] },
   analyst: { name: 'Data Analyst', micros: 60_000, does: 'Turns a sheet into a chart', hint: 'Add a sheet and say what you want to see', examples: ['Clean this sheet and chart sales by week', 'Which three products grew the most?'], apps: ['sheets'], files: true },
   writer: { name: 'Writer', micros: 60_000, does: 'Turns notes into a page', hint: 'Paste your notes, or add them as a file', examples: ['Turn my notes into a one-page update', 'Rewrite this page in plain English'], apps: ['notion'], files: true },
+  builder: { name: 'Builder', micros: 1_000_000, does: 'Makes websites and small web apps', hint: 'Describe the site or the app you want', examples: ['A one-page site for my bakery, with a menu and opening hours', 'A tip calculator that splits the bill', 'A quiz about space for ten-year-olds'], apps: [], files: true },
+  studio: { name: 'Studio', micros: 120_000, does: 'Makes pictures and short videos', hint: 'Describe the picture or the scene', examples: ['A ceramic mug on wet stone, soft morning light', 'Paper boats drifting down a rainy street, seen from above'], apps: [], files: true },
 } satisfies Record<string, Kind>;
 /** How a message from a chat app finds its worker. */
 export const pickFrom = (file = false) => ({
   researcher: 'finds or compares something on the web',
   writer: 'writes or rewrites a text',
+  builder: 'makes a website, a landing page, a calculator, a game or another small web app',
+  studio: 'makes a picture, a photo, a poster or a video',
   ...(file ? { analyst: 'works with a sheet or with numbers' } : { assistant: 'mail, calendar, sheets, Notion, GitHub', monitor: 'tells the user when a named web page, the price of a coin or a wallet changes' }),
 });
+/** These two cost more than the others, so a chat app never picks them by itself. */
+export const pickedByHand = (id: string) => id === 'builder' || id === 'studio';
 export type WorkerId = keyof typeof WORKERS;
 /** A worker the user described. Its id starts with "my:". */
 export const OWN_MICROS = 80_000;
 /** A big task: any worker below, split into parts, up to half an hour. */
 export const BIG_MICROS = 500_000;
+/** A change to a site that Builder made. */
+export const CHANGE_MICROS = 400_000;
+/** What Studio makes: a picture, or a video of 4, 6 or 8 seconds. Full HD comes in 8 seconds only. */
+export interface Shot { kind: 'picture' | 'video'; shape: 'wide' | 'square' | 'tall'; seconds: 4 | 6 | 8; fine: boolean }
+export const SHOT: Shot = { kind: 'picture', shape: 'wide', seconds: 6, fine: false };
+export function readShot(v: unknown): Shot {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const kind = o.kind === 'video' ? 'video' : 'picture';
+  const shape = o.shape === 'tall' || (o.shape === 'square' && kind === 'picture') ? o.shape : 'wide';
+  const fine = kind === 'video' && o.fine === true;
+  return { kind, shape, fine, seconds: fine ? 8 : o.seconds === 4 || o.seconds === 8 ? o.seconds : 6 };
+}
+export const shotMicros = (s: Shot) => (s.kind === 'picture' ? WORKERS.studio.micros : s.fine ? 1_900_000 : s.seconds * 100_000);
+/** These two are asked for one at a time, never on a schedule. */
+export const canRepeat = (id: string) => id !== 'monitor' && id !== 'builder' && id !== 'studio';
 export const canBeBig = (id: string) => ['researcher', 'analyst', 'writer'].includes(id) || id.startsWith('my:');
 
 export const REPEAT = { once: 'Once', day: 'Every day', weekday: 'Every weekday', week: 'Every week', month: 'Every month' } as const;

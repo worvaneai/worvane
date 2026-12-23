@@ -6,7 +6,7 @@ import { FILE_MAX, checkFile, keepFile } from './files';
 import { Say, limit } from './http';
 import { approvalCard, links, tidy } from './notify';
 import { decide, startTask } from './tasks';
-import { WORKERS, pickFrom, type WorkerId } from './workers';
+import { WORKERS, pickFrom, pickedByHand, type WorkerId } from './workers';
 
 
 /** Commands and button presses from Discord, each signed by Discord. The answer has to start within three seconds, so "work" comes after it. */
@@ -110,6 +110,8 @@ async function ask({ chat, edit, add }: Talk, me: string, text: string, chosen: 
   if (file) checkFile(file.filename, file.size);
   const worker = (typeof chosen === 'string' && Object.hasOwn(WORKERS, chosen) ? chosen : await pick(text, pickFrom(!!file))) as WorkerId;
   const w = WORKERS[worker];
+  if (pickedByHand(worker) && worker !== chosen) throw new Say(`This is a job for ${w.name}, ${worker === 'builder' ? 'which costs $1.00' : '$0.12 a picture'}. If that is fine, ask again and choose ${w.name} as the worker.`);
+  if (worker === 'studio' && /\b(video|clip|film|movie)\b/i.test(text)) throw new Say('Here Studio makes pictures only. For a video, open Worvane, where you choose its length and see the price.');
   if (file && !('files' in w)) throw new Say(`${w.name} does not work with files. Leave the worker empty, or pick Data Analyst or Writer.`);
   const kept = file && (await keepFile(me, file.filename, () => fetchFile(file.url)));
   const open = (id: string) => links(['Open in Worvane', '/app/t/' + id]);

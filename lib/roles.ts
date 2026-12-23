@@ -1,8 +1,8 @@
 import { WORKERS, type WorkerId } from './workers';
 
 const END = 'Finish with a short answer in plain English. No greeting and no offer to do more.';
-/** What each worker is told. Web Monitor works by rule and has no role here. */
-export const ROLES: Record<Exclude<WorkerId, 'monitor'>, { about: string; web?: boolean; check?: boolean; desk?: boolean; documents?: boolean; apps: string[] }> = {
+/** What each worker is told. Web Monitor works by rule, and Builder and Studio have their own engines. */
+export const ROLES: Record<Exclude<WorkerId, 'monitor' | 'builder' | 'studio'>, { about: string; web?: boolean; check?: boolean; desk?: boolean; documents?: boolean; apps: string[] }> = {
   researcher: {
     web: true, check: true, apps: [],
     about: `You are Researcher, a Worvane worker.

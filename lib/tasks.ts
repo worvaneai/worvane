@@ -4,7 +4,11 @@ import type { Seen, Watch } from '../worker/monitor';
 import { appOpen, appTools, doAction } from './apps';
 import { q, tx, type Q, type Row } from './db';
 import { lendBrowser, tendDesks } from './desk';
+import { build } from './builder';
 import { fileName, learn, lookAt, planWatch, split, work } from './engine';
+import { PICTURE } from './files';
+import { filesOf, publicUrl, refresh, saveSite, siteOf, siteView } from './sites';
+import { shoot } from './studio';
 import { Say, newId } from './http';
 import { ensureImage } from './image';
 import { flow } from './flow';
@@ -14,10 +18,14 @@ import { checkOrders } from './pay';
 import { tendDiscord } from './discord';
 import { notify, tendTelegram } from './notify';
 import { ROLES, ownRole } from './roles';
-import { BIG_MICROS, OWN_MICROS, WORKERS, canBeBig, nextRun, type Spec } from './workers';
+import { BIG_MICROS, CHANGE_MICROS, OWN_MICROS, SHOT, WORKERS, canBeBig, canRepeat, nextRun, readShot, shotMicros, type Shot, type Spec } from './workers';
 
 const DAY = 86_400_000;
 const FAILS_DAY = 15;
+/** What one account's failed tasks may cost us in a day, in dollars. */
+const LOST_DAY = 1.5;
+/** What Studio made for one account, in bytes. */
+const STUDIO_SPACE = 300_000_000;
 export const EVERY = [120, 360, 1440] as const;
 /** Coins and wallets are read without a model, so more often. */
 export const QUICK_EVERY = [5, 10, 60, 1440] as const;
@@ -35,20 +43,20 @@ export async function dailyCap() {
   return Number(r?.value ?? process.env.DAILY_CAP_USD ?? 20);
 }
 /** All tasks together may not use more than this in AI and computers per day. */
-async function underDailyCap(big = false) {
+async function underDailyCap(price: number) {
   const cap = await dailyCap();
-  const [r] = await q(`select (select coalesce(sum(cost_usd), 0) + coalesce(sum(case when status <> 'working' then 0 when job is null then 0.03 else greatest(0, 0.25 - cost_usd) end), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as n`);
-  if (r.n + (big ? 0.25 : 0) >= cap) {
+  const [r] = await q(`select (select coalesce(sum(cost_usd), 0) + coalesce(sum(case when status <> 'working' then 0 else greatest(0, price / 2e6 - cost_usd) end), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as n`);
+  if (r.n + (price > 100_000 ? price / 2e6 : 0) >= cap) {
     void alarm('CAP', `The daily limit of $${cap} is used up, so new tasks are refused. Raise it on your owner page if this is real use.`);
     throw new Say('All workers are busy right now. Please try again later.', 503);
   }
   if (r.n >= cap * 0.8) void alarm('CAP', `Most of the daily limit of $${cap} is used. Above it, new tasks are refused until tomorrow. You can raise it on your owner page.`);
 }
 async function notTooMany(userId: string) {
-  const [r] = await q(`select count(*) filter (where r.status = 'working')::int as n, count(*) filter (where r.status = 'failed')::int as bad from runs r join tasks t on t.id = r.task_id where t.user_id = $1 and (r.status = 'working' or r.created_at > now() - interval '1 day')`, [userId]);
+  const [r] = await q(`select count(*) filter (where r.status = 'working')::int as n, count(*) filter (where r.status = 'failed')::int as bad, coalesce(sum(r.cost_usd) filter (where r.status = 'failed' or r.opts ? 'back'), 0)::float8 as lost from runs r join tasks t on t.id = r.task_id where t.user_id = $1 and (r.status = 'working' or r.created_at > now() - interval '1 day')`, [userId]);
   if (r.n >= 3) throw new Say('Three tasks are already running. Wait for one to finish.', 429);
   // A failed task is paid back, but it still cost something, so it cannot be repeated without end.
-  if (r.bad >= FAILS_DAY) throw new Say('Many of your tasks did not work today, so new ones wait until tomorrow. Write to us on the Help page and we will look into it.', 429);
+  if (r.bad >= FAILS_DAY || r.lost >= LOST_DAY) throw new Say('Many of your tasks did not work today, so new ones wait until tomorrow. Write to us on the Help page and we will look into it.', 429);
 }
 
 type RoleSet = { about: string; web?: boolean; check?: boolean; desk?: boolean; documents?: boolean; apps: string[] };
@@ -61,10 +69,13 @@ export async function workerOf(userId: string, id: string): Promise<{ name: stri
 }
 
 /** Hands uploaded files to a task. Only the user's own files that no task has yet. */
-async function attach(t: Q, userId: string, taskId: string, runId: string, ids: string[]) {
+async function attach(t: Q, userId: string, taskId: string, runId: string, ids: string[], worker: string) {
   if (!ids.length) return;
-  const r = await t('update files set task_id = $3, run_id = $4 where user_id = $1 and id = any($2::text[]) and task_id is null returning id', [userId, ids, taskId, runId]);
+  const r = await t('update files set task_id = $3, run_id = $4 where user_id = $1 and id = any($2::text[]) and task_id is null returning id, name', [userId, ids, taskId, runId]);
   if (r.length !== ids.length) throw new Say('A file is gone. Add it again.');
+  const picture = r.some((f) => PICTURE.test(f.name));
+  if (picture && worker !== 'builder' && worker !== 'studio') throw new Say('Only Builder and Studio work with pictures. Take the picture out, or pick one of them.');
+  if (worker === 'studio' && !r.every((f) => PICTURE.test(f.name))) throw new Say('Studio works from pictures only. Take the other file out.');
 }
 export interface Extra {
   files?: string[];
@@ -72,6 +83,8 @@ export interface Extra {
   tz?: string;
   /** Split into parts, up to half an hour. */
   big?: boolean;
+  /** What Studio should make. */
+  shot?: Shot;
   /** Where the task came from. Discord answers under the command itself, so nothing else is sent there. */
   via?: 'web' | 'telegram' | 'discord';
   /** Called when the worker needs the user for one step. */
@@ -89,9 +102,12 @@ export async function startTask(userId: string, worker: string, ask: string, x: 
   const big = !!x.big;
   if (big && !canBeBig(worker)) throw new Say('That worker cannot take a big task.');
   if (big && x.spec) throw new Say('A big task cannot repeat. Choose one of the two.');
-  const price = big ? BIG_MICROS : w.micros;
+  if (x.spec && !canRepeat(worker) && worker !== 'monitor') throw new Say(`${w.name} cannot work on a schedule.`);
+  const shot = worker === 'studio' ? readShot(x.shot ?? SHOT) : undefined;
+  const price = big ? BIG_MICROS : shot ? shotMicros(shot) : w.micros;
+  if (shot) await room(userId);
   await notTooMany(userId);
-  await underDailyCap(big);
+  await underDailyCap(price);
   const id = newId();
   const run = newId();
   const next = x.spec && worker !== 'monitor' ? nextRun(x.spec, x.tz ?? 'UTC', Date.now()) : undefined;
@@ -102,31 +118,46 @@ export async function startTask(userId: string, worker: string, ask: string, x: 
   await tx(async (t) => {
     await charge(t, userId, price, titleOf(ask), run);
     await t(`insert into tasks (id, user_id, worker, title, status, via) values ($1, $2, $3, $4, 'working', $5)`, [id, userId, worker, titleOf(ask), x.via ?? 'web']);
-    await t(`insert into runs (id, task_id, ask, status, price, job, busy_until) values ($1, $2, $3, 'working', $4, $5::jsonb, now() + interval '7 minutes')`, [run, id, ask, price, big ? '{"parts": []}' : null]);
-    await attach(t, userId, id, run, worker === 'monitor' ? [] : (x.files ?? []));
+    await t(`insert into runs (id, task_id, ask, status, price, job, opts, busy_until) values ($1, $2, $3, 'working', $4, $5::jsonb, $6::jsonb, now() + interval '7 minutes')`, [run, id, ask, price, big ? '{"parts": []}' : null, shot ? JSON.stringify({ shot }) : null]);
+    await attach(t, userId, id, run, worker === 'monitor' ? [] : (x.files ?? []), worker);
     if (next) await t('insert into plans (task_id, ask, spec, tz, next_at) values ($1, $2, $3::jsonb, $4, $5)', [id, ask, JSON.stringify(x.spec), x.tz ?? 'UTC', iso(next)]);
   });
-  return { id, work: async () => void (await (worker === 'monitor' ? setUpWatch(userId, id, run, ask) : big ? performBig(userId, id, run) : perform(userId, id, run, x))) };
+  return { id, work: async () => void (await (worker === 'monitor' ? setUpWatch(userId, id, run, ask) : big ? performBig(userId, id, run) : go(worker)(userId, id, run, x))) };
+}
+
+const go = (worker: string) => (worker === 'builder' ? performBuild : worker === 'studio' ? performStudio : perform);
+async function room(userId: string) {
+  const [r] = await q('select coalesce(sum(size), 0)::float8 as n from files where user_id = $1 and made', [userId]);
+  if (r.n > STUDIO_SPACE) throw new Say('Your pictures and videos take up all your space. Save what you need and delete old tasks first.');
 }
 
 /** Another message in a task. It is a new run with its own price. */
-export async function replyTask(userId: string, id: string, ask: string, files: string[] = []) {
+export async function replyTask(userId: string, id: string, ask: string, files: string[] = [], wish?: unknown) {
   const [task] = await q('select id, worker, status, title from tasks where id = $1 and user_id = $2', [id, userId]);
   if (!task) throw new Say('That task is gone.', 404);
   if (task.worker === 'monitor') throw new Say('Start a new watch to follow something else.');
   if (task.status === 'working') throw new Say('Wait until this answer is finished.');
   const w = await workerOf(userId, task.worker);
+  let price = w.micros;
+  let shot: Shot | undefined;
+  if (task.worker === 'builder' && (await siteOf(id))) price = CHANGE_MICROS;
+  if (task.worker === 'studio') {
+    const [last] = await q(`select opts->'shot' as shot from runs where task_id = $1 and opts is not null order by created_at desc limit 1`, [id]);
+    shot = readShot(wish ?? last?.shot ?? SHOT);
+    price = shotMicros(shot);
+    await room(userId);
+  }
   await notTooMany(userId);
-  await underDailyCap();
+  await underDailyCap(price);
   const run = newId();
   await tx(async (t) => {
-    await charge(t, userId, w.micros, titleOf(ask), run);
+    await charge(t, userId, price, titleOf(ask), run);
     const [free] = await t(`update tasks set status = 'working', updated_at = now() where id = $1 and status <> 'working' returning id`, [id]);
     if (!free) throw new Say('Wait until this answer is finished.');
-    await t(`insert into runs (id, task_id, ask, status, price) values ($1, $2, $3, 'working', $4)`, [run, id, ask, w.micros]);
-    await attach(t, userId, id, run, files);
+    await t(`insert into runs (id, task_id, ask, status, price, opts) values ($1, $2, $3, 'working', $4, $5::jsonb)`, [run, id, ask, price, shot ? JSON.stringify({ shot }) : null]);
+    await attach(t, userId, id, run, files, task.worker);
   });
-  return () => perform(userId, id, run);
+  return () => go(task.worker)(userId, id, run);
 }
 
 /** Closes a run once. A run that failed is paid back in full. */
@@ -173,7 +204,7 @@ type Note = StepNote & { part?: number };
 /** Everything a worker is told and given before it starts. */
 async function brief(userId: string, taskId: string, runId: string, worker: string) {
   const w = await workerOf(userId, worker);
-  const role = w.role!;
+  const role: RoleSet = w.role ?? { about: '', apps: [] };
   const [mem, past, files, [me]] = await Promise.all([
     q('select line from memory where user_id = $1 order by at limit 40', [userId]),
     q(`select ask, answer from runs where task_id = $1 and id <> $2 and status = 'done' order by created_at desc limit 3`, [taskId, runId]),
@@ -202,11 +233,11 @@ async function brief(userId: string, taskId: string, runId: string, worker: stri
   return { w, role, mem, facts, sealed, said: [...mem.map((m) => m.line as string), ...past.map((p) => p.ask as string)], tools: apps.tools, files: files.map((f) => ({ name: f.name as string, data: Buffer.from(f.data) })) };
 }
 /** Files and pictures of a run on their way to the database. */
-const keep = (userId: string, taskId: string, runId: string, names = new Set<string>(), shift = 0) => ({
+const keep = (userId: string, taskId: string, runId: string, names = new Set<string>(), shift = 0, most = 4_000_000) => ({
   onFrame: async (n: number, url: string, jpg: Buffer) => void (await q('insert into frames (run_id, n, url, jpg) values ($1, $2, $3, $4) on conflict do nothing', [runId, n + shift, url, jpg])),
   async onFile(name: string, data: Buffer) {
     name = fileName(name);
-    if (names.has(name) || data.length > 4_000_000) return;
+    if (names.has(name) || data.length > most) return;
     names.add(name);
     await q('insert into files (id, user_id, task_id, run_id, name, size, data, made) values ($1, $2, $3, $4, $5, $6, $7, true)', [newId(), userId, taskId, runId, name, data.length, data]);
   },
@@ -257,6 +288,85 @@ async function perform(userId: string, taskId: string, runId: string, x: Extra =
     alarm('RUN', runId, e);
     await rest();
     if (await finish(userId, taskId, runId, { answer: '', error: 'The worker could not start. Your money is back on your balance.', usd: 0 })) await tell(userId, taskId, runId, skip);
+  }
+}
+
+/** Builder: the files it wrote become a new version of the task's site. */
+async function performBuild(userId: string, taskId: string, runId: string, x: Extra = {}) {
+  const { steps, save, rest } = stepsOf(runId);
+  const [task] = await q('select t.title, r.ask, r.price::float8 as price from tasks t join runs r on r.task_id = t.id where t.id = $1 and r.id = $2', [taskId, runId]);
+  if (!task) return;
+  const skip = x.via === 'discord' ? x.via : undefined;
+  const end = async (r: { answer: string; error?: string; usd: number }) => {
+    await rest();
+    if (await finish(userId, taskId, runId, r)) { await tell(userId, taskId, runId, skip); return true; }
+  };
+  try {
+    const { facts, files, mem } = await brief(userId, taskId, runId, 'builder');
+    const now = await siteOf(taskId);
+    const site = now ? await filesOf(now.id, now.version) : new Map<string, Buffer>();
+    const pictures: string[] = [];
+    for (const f of files.filter((f) => PICTURE.test(f.name))) {
+      const path = 'assets/' + f.name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9.]+/g, '-').replace(/\.(?=.*\.)/g, '-').replace(/^-+/, '').slice(-60);
+      pictures.push(path);
+      site.set(path, f.data);
+    }
+    const had = !!now;
+    const r = await build({
+      facts, ask: task.ask, site, had, pictures, docs: files.filter((f) => !PICTURE.test(f.name)),
+      maxUsd: (task.price / 1e6) * 0.6,
+      onStep(s) { steps[s.n] = { ...s, text: s.text.slice(0, 300) }; save(); },
+    });
+    if (r.error) {
+      if (r.error !== 'pictures') alarm('BUILD', runId, r.error);
+      if (r.error === 'pictures') return void (await end({ answer: '', error: 'These pictures are too large for one site. Use fewer or smaller ones. Your money is back on your balance.', usd: 0 }));
+      return void (await end({ answer: '', error: `Builder could not finish this one.${had ? ' Your site is as it was.' : ''} Your money is back on your balance.`, usd: r.usd }));
+    }
+    if (!r.changed && !had) return void (await end({ answer: '', error: `${r.answer} Your money is back on your balance.`, usd: r.usd }));
+    let note: string | undefined;
+    if (r.changed) {
+      await saveSite(userId, taskId, task.title, r.site);
+      note = await refresh(taskId);
+    }
+    const s = await siteOf(taskId);
+    const where = s && s.live !== null && !note ? `\n\nOnline at ${publicUrl(s.slug)}` : '';
+    if (!(await end({ answer: r.answer + (note ? `\n\n${note}` : where), usd: r.usd }))) return;
+    // A question that changed nothing costs nothing.
+    if (!r.changed) await tx(async (t) => { await refund(t, userId, task.price, titleOf(task.ask), runId); await t(`update runs set opts = '{"back": true}' where id = $1`, [runId]); });
+    await remember(userId, runId, task.ask, mem);
+  } catch (e) {
+    alarm('BUILD', runId, e);
+    await end({ answer: '', error: 'Builder could not start. Your money is back on your balance.', usd: 0 });
+  }
+}
+
+/** Studio: one picture or one video per message. */
+async function performStudio(userId: string, taskId: string, runId: string, x: Extra = {}) {
+  const { steps, save, rest } = stepsOf(runId);
+  const [run] = await q('select ask, opts from runs where id = $1', [runId]);
+  if (!run) return;
+  const end = async (r: { answer: string; error?: string; usd: number }) => {
+    await rest();
+    if (await finish(userId, taskId, runId, r)) await tell(userId, taskId, runId, x.via === 'discord' ? x.via : undefined);
+  };
+  try {
+    const shot = readShot(run.opts?.shot);
+    const past = await q(`select opts->>'order' as o from runs where task_id = $1 and status = 'done' and opts ? 'order' order by created_at`, [taskId]);
+    const given = await q('select data from files where run_id = $1 and not made order by at limit 4', [runId]);
+    // Without a new picture, a wish is about the last one. A video cannot be taken further, so it starts again from its order.
+    const [last] = given.length ? [] : await q('select name, data from files where task_id = $1 and made order by at desc limit 1', [taskId]);
+    const from = given.length ? given : last && PICTURE.test(last.name) ? [last] : [];
+    const r = await shoot({
+      ask: run.ask, shot, past: past.slice(-3).map((p) => p.o as string), from: from.map((f) => Buffer.from(f.data)),
+      onStep(s) { steps[s.n] = { ...s, text: s.text.slice(0, 300) }; save(); },
+      onFile: keep(userId, taskId, runId, new Set(), 0, 40_000_000).onFile,
+    });
+    if (r.order) await q(`update runs set opts = opts || jsonb_build_object('order', $2::text) where id = $1`, [runId, r.order]);
+    if (r.error) alarm('STUDIO', runId, r.error);
+    await end({ answer: r.answer, usd: r.usd, error: r.declined ? `${r.declined} Your money is back on your balance.` : r.error ? 'Studio could not finish this one. Your money is back on your balance.' : undefined });
+  } catch (e) {
+    alarm('STUDIO', runId, e);
+    await end({ answer: '', error: 'Studio could not start. Your money is back on your balance.', usd: 0 });
   }
 }
 
@@ -607,14 +717,15 @@ export async function taskView(userId: string, id: string) {
   const [task] = await q('select id, worker, title, status, unread, created_at from tasks where id = $1 and user_id = $2', [id, userId]);
   if (!task) throw new Say('That task is gone.', 404);
   if (task.unread) await q('update tasks set unread = false where id = $1', [id]);
-  const [runs, frames, files, approvals, [plan], watch, checks] = await Promise.all([
-    q(`select id, ask, status, steps, answer, error, price::float8 as price, live, jsonb_array_length(job->'parts') as parts, coalesce((job->>'wrap')::boolean, false) as wrap, created_at, done_at from runs where task_id = $1 order by created_at`, [id]),
+  const [runs, frames, files, approvals, [plan], watch, checks, site] = await Promise.all([
+    q(`select id, ask, status, steps, answer, error, price::float8 as price, live, opts->'shot' as shot, jsonb_array_length(job->'parts') as parts, coalesce((job->>'wrap')::boolean, false) as wrap, created_at, done_at from runs where task_id = $1 order by created_at`, [id]),
     q('select f.run_id as run, f.n, f.url from frames f join runs r on r.id = f.run_id where r.task_id = $1 order by f.at', [id]),
     q('select id, run_id as run, name, size, made from files where task_id = $1 order by at', [id]),
     q('select id, run_id as run, app, action, args, summary, status, result from approvals where task_id = $1 order by at', [id]),
     q('select spec, is_on as on, next_at as next, note from plans where task_id = $1', [id]),
     q('select watch, seen, every_min, is_on, next_at from watches where task_id = $1', [id]),
     q('select id::int as id, at, status, message, alert from checks where task_id = $1 order by id desc limit 40', [id]),
+    siteView(id),
   ]);
-  return { ...task, runs, frames, files, approvals, plan: plan ?? null, checks, watch: watch[0] ? { ...watch[0].watch, value: watch[0].seen?.value, every: watch[0].every_min, on: watch[0].is_on, next: watch[0].next_at } : null };
+  return { ...task, site, runs, frames, files, approvals, plan: plan ?? null, checks, watch: watch[0] ? { ...watch[0].watch, value: watch[0].seen?.value, every: watch[0].every_min, on: watch[0].is_on, next: watch[0].next_at } : null };
 }

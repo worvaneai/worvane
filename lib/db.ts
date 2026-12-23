@@ -16,7 +16,7 @@ create table if not exists proofs (id text primary key, kind text not null, valu
 create table if not exists limits (key text primary key, n int not null, until timestamptz not null);
 create table if not exists tasks (id text primary key, user_id text not null references users(id) on delete cascade, worker text not null, title text not null, status text not null, via text not null default 'web', unread boolean not null default false, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
 create index if not exists tasks_user on tasks (user_id, updated_at desc);
-create table if not exists runs (id text primary key, task_id text not null references tasks(id) on delete cascade, ask text not null, status text not null, steps jsonb not null default '[]', answer text not null default '', error text, price bigint not null default 0, cost_usd float8 not null default 0, live jsonb, job jsonb, busy_until timestamptz, created_at timestamptz not null default now(), done_at timestamptz);
+create table if not exists runs (id text primary key, task_id text not null references tasks(id) on delete cascade, ask text not null, status text not null, steps jsonb not null default '[]', answer text not null default '', error text, price bigint not null default 0, cost_usd float8 not null default 0, live jsonb, job jsonb, opts jsonb, busy_until timestamptz, created_at timestamptz not null default now(), done_at timestamptz);
 create index if not exists runs_task on runs (task_id, created_at);
 create index if not exists runs_open on runs (created_at) where status = 'working';
 create table if not exists frames (run_id text not null references runs(id) on delete cascade, n int not null, url text not null, jpg bytea not null, at timestamptz not null default now(), primary key (run_id, n));
@@ -47,6 +47,8 @@ create unique index if not exists payouts_tx on payouts (tx) where tx is not nul
 create table if not exists freed (who text primary key, net text, at timestamptz not null default now());
 create table if not exists letters (id text primary key, user_id text references users(id) on delete cascade, contact text not null default '', text text not null, answer text, at timestamptz not null default now(), done_at timestamptz);
 create table if not exists faults (id text primary key, tag text not null, text text not null, n int not null default 1, at timestamptz not null default now(), last_at timestamptz not null default now(), told_at timestamptz);
+create table if not exists sites (id text primary key, user_id text not null references users(id) on delete cascade, task_id text not null unique references tasks(id) on delete cascade, slug text not null unique, token text not null unique, title text not null, version int not null, top int not null, live int, blocked text, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table if not exists site_files (site_id text not null references sites(id) on delete cascade, version int not null, path text not null, data bytea not null, primary key (site_id, version, path));
 create table if not exists memory (id text primary key, user_id text not null references users(id) on delete cascade, line text not null, at timestamptz not null default now());
 `;
 
