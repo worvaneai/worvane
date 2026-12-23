@@ -12,7 +12,9 @@ import { AddMoney, TakeMoney, WalletMaker } from './Pay';
 import { Fit, HOUSE_CSS } from './House';
 import { Account, Apps, Memory, ROOMS_CSS, Schedule } from './Rooms';
 import { Seal, tint } from './Seal';
-import { APP, usd, clock, day, when, host, soon, zone, spoken, workerOf, When, Every } from './words';
+import { ShareBox, TEAM_CSS, TeamHouse, TeamPlan, TeamView, planOn, planPrice } from './Team';
+import { FileRow, PICTURE, stepText } from './steps';
+import { APP, TEAM_KIND, usd, clock, day, when, host, soon, zone, spoken, workerOf, When, Every } from './words';
 
 const CSS = `
 button,input,textarea,select{font-family:inherit}p,h1,h2,h3{margin:0}p{text-wrap:pretty}a{color:inherit}
@@ -53,7 +55,7 @@ summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:n
 .quo{white-space:pre-wrap;overflow-wrap:anywhere;color:#EADFD6;margin-top:12px;max-height:260px;overflow:auto}
 .err{color:var(--hot);font-size:15px}
 textarea::placeholder,input::placeholder{color:var(--mu);opacity:1}
-${HOUSE_CSS}${MAKE_CSS}${BOARD_CSS}${ROOMS_CSS}
+${HOUSE_CSS}${MAKE_CSS}${BOARD_CSS}${ROOMS_CSS}${TEAM_CSS}
 @media (max-width:900px){
 .shell{grid-template-columns:minmax(0,1fr);min-height:0}.side{display:none!important}.mob{display:flex!important}
 .pg{padding:34px 20px 64px}.pg h1{font-size:38px}.wk{grid-template-columns:minmax(0,1fr) auto;column-gap:14px}.wk .num{min-width:0;align-self:start;margin-top:2px}.wk .act{grid-column:1/-1}.sect{grid-template-columns:minmax(0,1fr);padding:26px 0 36px}.cols{grid-template-columns:minmax(0,1fr)}.hm{grid-template-columns:minmax(0,1fr)}.hm>div:first-child{padding:28px 20px 30px}.hm .rmv{order:-1;min-height:0;height:228px;border:0;border-bottom:1px solid var(--ln)}
@@ -180,7 +182,8 @@ const FileButton = ({ f, bare, w }) => <label className={bare ? 'sq' : 'chip'} s
 
 const LABEL = { working: 'working', done: 'finished', failed: 'not finished, money returned', watching: 'watching', paused: 'switched off', waiting: 'needs your approval' };
 /** What a new account can start with, one per worker. */
-const FIRST = [['researcher', 0], ['monitor', 1], ['builder', 1], ['studio', 0]];
+const FIRST = [['team', 0], ['researcher', 0], ['monitor', 1], ['builder', 1]];
+const kindOf = (id) => WORKERS[id] ?? TEAM_KIND;
 function Home({ d, load, go, ready }) {
   const [w, setW] = useState(WORKERS[d.user.first] ? d.user.first : 'researcher');
   const [ask, setAsk] = useState('');
@@ -189,21 +192,28 @@ function Home({ d, load, go, ready }) {
   const [rep, setRep] = useState({ every: 'once', at: '08:00', once: true });
   const [size, setSize] = useState(false);
   const [shot, setShot] = useState(SHOT);
+  const [plan, setPlan] = useState(null);
+  const team = w === 'team';
   const big = size && canBeBig(w);
   const box = useRef(null);
   const f = useFiles();
   // What was typed on the front page is still there after signing in.
-  useEffect(() => { try { const a = JSON.parse(sessionStorage.getItem('ask') ?? 'null'); sessionStorage.removeItem('ask'); if (a && WORKERS[a.w]) { setW(a.w); setAsk(String(a.text ?? '').slice(0, 6000)); } } catch {} }, []);
-  useEffect(() => { const u = new URLSearchParams(location.search), k = u.get('worker'), e = u.get('every'); if (k && (WORKERS[k] || k.startsWith('my:'))) { setW(k); setAsk((u.get('ask') ?? '').slice(0, 600)); if (['day', 'weekday', 'week'].includes(e) && canRepeat(k)) setRep((r) => ({ ...r, every: e, day: e === 'week' ? 1 : undefined })); box.current?.focus(); } }, []);
+  useEffect(() => { try { const a = JSON.parse(sessionStorage.getItem('ask') ?? 'null'); sessionStorage.removeItem('ask'); if (a && (WORKERS[a.w] || a.w === 'team')) { setW(a.w); setAsk(String(a.text ?? '').slice(0, 6000)); } } catch {} }, []);
+  useEffect(() => { const u = new URLSearchParams(location.search), k = u.get('worker'), e = u.get('every'); if (k && (WORKERS[k] || k === 'team' || k.startsWith('my:'))) { setW(k); setAsk((u.get('ask') ?? '').slice(0, 600)); if (['day', 'weekday', 'week'].includes(e) && canRepeat(k)) setRep((r) => ({ ...r, every: e, day: e === 'week' ? 1 : undefined })); box.current?.focus(); } }, []);
   const k = workerOf(d, w);
-  const ok = ask.trim().length > 3 && !sending && !f.wait;
+  const ok = ask.trim().length > (team ? 7 : 3) && !sending && !f.wait && (!plan || planOn(plan).length > 0);
+  const alone = plan?.parts.length === 1 && plan.parts[0];
   const start = async (e) => {
     e?.preventDefault();
     if (!ok) return box.current?.focus();
     setSending(true);
     setErr(null);
+    if (team && !plan) {
+      try { setPlan(await api('team', 'POST', { ask, pictures: f.files.filter((x) => PICTURE.test(x.name)).length })); } catch (x) { setErr(x); }
+      return setSending(false);
+    }
     try {
-      const r = await api('tasks', 'POST', { worker: w, ask, files: k.files ? f.ids : [], repeat: !canRepeat(w) || big ? undefined : rep, big, shot: w === 'studio' ? shot : undefined, tz: zone() });
+      const r = await api('tasks', 'POST', team ? { worker: 'team', ask, files: f.ids, title: plan.title, parts: planOn(plan) } : { worker: w, ask, files: k.files ? f.ids : [], repeat: !canRepeat(w) || big ? undefined : rep, big, shot: w === 'studio' ? shot : undefined, tz: zone() });
       await load();
       go.push('/app/t/' + r.id);
     } catch (x) {
@@ -220,18 +230,21 @@ function Home({ d, load, go, ready }) {
       <h1>What should we do, <span className="it">{d.user.name.split(' ')[0]}?</span></h1>
       {!d.tasks.length && d.ledger.some((l) => l.label === 'First task, on us') && d.balance > 0 && <p className="mu" style={{ marginTop: 14 }}>Your first task is on us. It covers every worker except Builder and Studio.</p>}
       <form onSubmit={start} onDragOver={(e) => k.files && e.preventDefault()} onDrop={(e) => { if (k.files && e.dataTransfer.files.length) { e.preventDefault(); f.add(e.dataTransfer.files); } }} style={{ marginTop: 28, background: 'var(--pan)', borderRadius: 4, padding: 18, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.16)' }}>
-        <textarea ref={box} aria-label="Describe a task" placeholder={k.hint} value={ask} maxLength={6000} rows={2} onChange={(e) => { setAsk(e.target.value); setErr(null); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) start(e); }} style={{ display: 'block', width: '100%', boxSizing: 'border-box', border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 17, lineHeight: 1.5, padding: '3px 5px', resize: 'none', outline: 'none', borderRadius: 6, fieldSizing: 'content', maxHeight: 260 }} />
+        <textarea ref={box} aria-label="Describe a task" placeholder={k.hint} value={ask} maxLength={6000} rows={2} onChange={(e) => { setAsk(e.target.value); setPlan(null); setErr(null); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) start(e); }} style={{ display: 'block', width: '100%', boxSizing: 'border-box', border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 17, lineHeight: 1.5, padding: '3px 5px', resize: 'none', outline: 'none', borderRadius: 6, fieldSizing: 'content', maxHeight: 260 }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
-          {[...Object.entries(WORKERS), ...d.workers.map((x) => ['my:' + x.id, x])].map(([id, x]) => <button key={id} type="button" className="b chip pk" aria-pressed={id === w} style={{ '--wc': tint(id) }} onClick={() => { setW(id); setErr(null); }}><Seal id={id} size={17} color={id === w ? '#14171D' : undefined} /><span className="cut">{x.name}</span></button>)}
+          {[['team', TEAM_KIND], ...Object.entries(WORKERS), ...d.workers.map((x) => ['my:' + x.id, x])].map(([id, x]) => <button key={id} type="button" className="b chip pk" aria-pressed={id === w} style={{ '--wc': tint(id) }} onClick={() => { setW(id); setPlan(null); setErr(null); }}><Seal id={id} size={17} color={id === w ? '#14171D' : undefined} /><span className="cut">{x.name}</span></button>)}
         </div>
-        {w !== 'monitor' && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>{k.files && <>{w === 'studio' && <ShotPick v={shot} set={setShot} />}<FileButton f={f} w={w} /><FileChips f={f} /></>}{canBeBig(w) && <button type="button" className="b chip" aria-pressed={big} onClick={() => { setSize(!big); setErr(null); }}>Big task</button>}{!big && canRepeat(w) && <When v={rep} set={setRep} />}</div>}
+        {w !== 'monitor' && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>{k.files && <>{w === 'studio' && <ShotPick v={shot} set={setShot} />}<FileButton f={f} w={w} /><FileChips f={f} /></>}{!team && canBeBig(w) && <button type="button" className="b chip" aria-pressed={big} onClick={() => { setSize(!big); setErr(null); }}>Big task</button>}{!team && !big && canRepeat(w) && <When v={rep} set={setRep} />}</div>}
+        {team && !plan && <p className="mu sm" style={{ marginTop: 12 }}>Researcher, Writer, Studio and Builder work on one request, each with what the others made. You see the plan and its price first.</p>}
+        {team && plan && !alone && <TeamPlan plan={plan} set={setPlan} busy={sending} />}
+        {team && alone && <p style={{ marginTop: 14 }}>{WORKERS[alone.who].name} can do this alone, for {alone.who === 'studio' ? shotPrice(readShot(alone.shot)) : usd(WORKERS[alone.who].micros)}. <button type="button" className="b" onClick={() => { setW(alone.who); if (alone.shot) setShot(readShot(alone.shot)); setPlan(null); }} style={{ background: 'none', border: 0, padding: 0, color: 'var(--hot)', font: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Ask {WORKERS[alone.who].name}</button></p>}
         {w === 'assistant' && !d.apps.length && <p className="mu sm" style={{ marginTop: 12 }}>Assistant works in your own apps. <Link href="/app/apps" style={{ color: 'var(--tx)' }}>Connect one first</Link>, so it has something to work with.</p>}
         {w === 'builder' && <p className="mu sm" style={{ marginTop: 12 }}>You get a site that opens in any browser, with a private preview first. Changes cost {usd(CHANGE_MICROS)} each. It has no logins, payments or database behind it.</p>}
         {big && <p className="mu sm" style={{ marginTop: 12 }}>For work that is too much for one go. It is split into parts and can take half an hour. You can close this page: the answer waits here, and in Telegram or Discord if you connected one.</p>}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--ln)' }}><span className="mu sm">{w === 'studio' ? shotPrice(shot) : usd(big ? BIG_MICROS : k.micros)}{w === 'monitor' ? ' a day' : canRepeat(w) && !big && rep.every !== 'once' ? ' each time' : ''}, {w === 'studio' ? (shot.kind === 'video' ? 'one video with sound' : 'one picture') : 'computer and AI included'}</span><button className="b btn" type="submit" disabled={!ok}>{sending ? 'Starting' : 'Start task'}</button></div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--ln)' }}><span className={team && plan ? undefined : 'mu sm'}>{team ? (plan && !alone ? <><b style={{ fontWeight: 560, fontSize: 20 }}>{usd(planPrice(plan))}</b> <span className="mu sm">for all of it</span></> : 'The plan is free') : <>{w === 'studio' ? shotPrice(shot) : usd(big ? BIG_MICROS : k.micros)}{w === 'monitor' ? ' a day' : canRepeat(w) && !big && rep.every !== 'once' ? ' each time' : ''}, {w === 'studio' ? (shot.kind === 'video' ? 'one video with sound' : 'one picture') : 'computer and AI included'}</>}</span>{!alone && <button className="b btn" type="submit" disabled={!ok}>{team && !plan ? (sending ? 'Planning' : 'See the plan') : sending ? 'Starting' : team ? 'Start the team' : 'Start task'}</button>}</div>
         {(err || f.err) && <p className="err" role="alert" style={{ marginTop: 12 }}>{err?.message ?? f.err}{err?.code === 'balance' && <> <Link href="/app/balance">Add money</Link></>}</p>}
       </form></div>
-      <div className="rmv"><Fit key={w} id={w} eager fill={.5} up={.5} label={k.name} /></div></div>
+      {team ? <div className="rmv tm"><div className="tmr"><p className="nw">{plan?.title ?? 'One request. Four rooms light up, one after the other.'}</p><TeamHouse lit={plan ? [...new Set(planOn(plan).map((p) => p.who))] : ['researcher', 'writer', 'studio', 'builder']} /></div></div> : <div className="rmv"><Fit key={w} id={w} eager fill={.5} up={.5} label={k.name} /></div>}</div>
     <div className="pg">
       <div>
         {d.approvals.length > 0 && <><h2>Waiting for you</h2><div style={{ display: 'grid', gridTemplateColumns: d.approvals.length > 1 ? 'repeat(auto-fit, minmax(min(100%, 430px), 1fr))' : 'minmax(0, 720px)', gap: 12, alignItems: 'start', marginBottom: 56 }}>{d.approvals.map((a) => <Approval key={a.id} a={a} name={workerOf(d, a.worker).name} done={() => setTimeout(load, 2500)} />)}</div></>}
@@ -242,7 +255,7 @@ function Home({ d, load, go, ready }) {
         <div>
           <h2>{top ? 'Earlier' : d.tasks.length ? 'Tasks' : 'Try one of these'}</h2>
           {d.tasks.length ? <div className="card rows">{d.tasks.filter((t) => t !== top).map((t) => <TaskRow key={t.id} t={t} name={workerOf(d, t.worker).name} note={t.status === 'watching' && ready && nextOf[t.id] ? `next check at ${clock(nextOf[t.id].next)}` : LABEL[t.status]} />)}{d.tasks.length === 1 && top && <p className="mu" style={{ padding: '16px 0' }}>Your next tasks show here.</p>}</div>
-            : <div className="card rows">{FIRST.map(([id, n]) => { const x = WORKERS[id].examples[n]; return <button key={id} className="nv ln" onClick={() => { setW(id); setAsk(x); setErr(null); box.current?.focus(); }} style={{ display: 'flex', alignItems: 'center', gap: 18, width: '100%', minHeight: 72, padding: '12px 0', border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 16, lineHeight: 1.38, textAlign: 'left', cursor: 'pointer' }}><Seal id={id} size={27} /><span style={{ flex: 1 }}><span style={{ display: 'block', fontWeight: 500 }}>{x}</span><span className="mu sm">{WORKERS[id].name}</span></span><span className="num" style={{ color: 'var(--sf)', whiteSpace: 'nowrap' }}>{usd(WORKERS[id].micros)}{id === 'monitor' && ' a day'}</span></button>; })}</div>}
+            : <div className="card rows">{FIRST.map(([id, n]) => { const x = kindOf(id).examples[n]; return <button key={id} className="nv ln" onClick={() => { setW(id); setAsk(x); setErr(null); box.current?.focus(); }} style={{ display: 'flex', alignItems: 'center', gap: 18, width: '100%', minHeight: 72, padding: '12px 0', border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 16, lineHeight: 1.38, textAlign: 'left', cursor: 'pointer' }}><Seal id={id} size={27} /><span style={{ flex: 1 }}><span style={{ display: 'block', fontWeight: 500 }}>{x}</span><span className="mu sm">{kindOf(id).name}</span></span><span className="num" style={{ color: 'var(--sf)', whiteSpace: 'nowrap' }}>{id === 'team' ? 'about $1.40' : usd(WORKERS[id].micros)}{id === 'monitor' && ' a day'}</span></button>; })}</div>}
         </div>
         <div>
           <h2>Next up</h2>
@@ -263,18 +276,6 @@ function Week({ rows, ready }) {
 }
 
 
-const STEP = { part: ['', ''], write_file: ['Writing', 'Wrote'], edit_file: ['Changing', 'Changed'], read_site: ['Reading', 'Read'], remove_file: ['Removing', 'Removed'], look: ['Trying it on a computer and a phone', 'Tried it on a computer and a phone'], order: ['Planning the shot', 'Planned the shot'], draw: ['Making', 'Made'], film: ['Filming, which can take a few minutes:', 'Filmed'], search: ['Searching for', 'Searched for'], open: ['Opening', 'Read'], find: ['Looking for', 'Looked for'], links: ['Looking through links for', 'Looked through links for'], read_file: ['Reading', 'Read'], save_document: ['Writing', 'Wrote'], mail_search: ['Searching your mail for', 'Searched your mail for'], mail_read: ['Reading an email', 'Read an email'], mail_file: ['Filing emails:', 'Filed emails:'], mail_draft: ['Drafting', 'Drafted'], mail_send: ['Preparing', 'Prepared'], calendar_list: ['Reading your calendar', 'Read your calendar'], calendar_add: ['Preparing', 'Prepared'], sheet_read: ['Reading your sheet', 'Read your sheet'], sheet_write: ['Preparing rows', 'Prepared rows'], notion_search: ['Searching Notion for', 'Searched Notion for'], notion_read: ['Reading a Notion page', 'Read a Notion page'], notion_page: ['Preparing', 'Prepared'], github_list: ['Reading GitHub', 'Read GitHub'], github_read: ['Reading a file on GitHub', 'Read a file on GitHub'], github_issue: ['Preparing', 'Prepared'], github_pr: ['Preparing', 'Prepared'], hand_over: ['Needs you:', 'You helped:'] };
-const FAILED = { part: 'Not done:', write_file: 'Could not write', edit_file: 'Tried to change', order: 'Could not plan', draw: 'Could not make', film: 'Could not film', open: 'Could not open', python: 'Tried', read_file: 'Could not read', save_document: 'Could not save', hand_over: 'Went on without you:' };
-function stepText(s, now) {
-  const text = s.do === 'open' ? host(s.text) : s.do === 'find' && /[\\|()^*+?[\]]/.test(s.text) ? 'details on the page' : s.text;
-  if (s.state === 'failed' && s.do === 'look') return 'Could not try it out';
-  if (s.state === 'failed') return `${FAILED[s.do] ?? 'Got nothing from'} ${text || 'this step'}`;
-  return s.do === 'part' ? text : s.do === 'python' ? text || 'Working in Python' : `${(STEP[s.do] ?? ['Using ' + s.do, 'Used ' + s.do])[now ? 0 : 1]} ${text}`;
-}
-const PICTURE = /\.(png|jpe?g|webp)$/i;
-const size = (n) => (n > 999_999 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB');
-const FileRow = ({ f }) => <a className="b" href={'/api/files/' + f.id} download style={{ display: 'flex', alignItems: 'center', gap: 13, background: 'var(--pan)', borderRadius: 4, padding: '12px 16px', textDecoration: 'none' }}><span style={{ color: 'var(--sf)', display: 'flex' }}><Ic d={P.file} size={20} /></span><span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}><span className="cut" style={{ display: 'block' }}>{f.name}</span><span className="mu sm">{size(f.size)}</span></span><Ic d={P.down} /></a>;
-
 /** A big task has many steps, so finished parts show as one line and only the part at work shows what it does. */
 const shownSteps = (r) => { const all = r.steps.filter(Boolean); if (r.parts === null) return all; const at = r.status === 'working' ? all.findLast((s) => s.do === 'part' && s.state === 'start')?.part : undefined; return all.filter((s) => s.do === 'part' || s.part === undefined || s.part === at); };
 
@@ -287,6 +288,7 @@ function Task({ id, d, load, go, ready }) {
   const [pick, setPick] = useState(null);
   const [sure, setSure] = useState(false);
   const [shot, setShot] = useState(null);
+  const [share, setShare] = useState(false);
   const end = useRef(null);
   const f = useFiles();
   const pull = useCallback(() => api('tasks/' + id).then((x) => { setT(x); return x; }, (e) => setErr(e.message)), [id]);
@@ -302,13 +304,13 @@ function Task({ id, d, load, go, ready }) {
     was.current = busy;
   }, [busy, load]);
   const count = t ? t.runs.length : 0;
-  useEffect(() => { if (count > 1) end.current?.scrollIntoView({ block: 'end' }); }, [count]);
+  useEffect(() => { if (count > 1 && t?.worker !== 'team') end.current?.scrollIntoView({ block: 'end' }); }, [count]);
 
   if (!t) return <div className="pg"><p className="mu" role="status">{err || 'Opening the task'}</p>{err && <Link className="btn" href="/app" style={{ marginTop: 16 }}>Back to tasks</Link>}</div>;
   const k = workerOf(d, t.worker);
   const act = async (fn) => {
     setErr('');
-    try { await fn(); await pull(); load(); } catch (e) { setErr(e.message); }
+    try { await fn(); await pull(); load(); return true; } catch (e) { setErr(e.message); }
   };
   const want = shot ?? readShot(t.runs.findLast((r) => r.shot)?.shot);
   const price = t.worker === 'studio' ? shotPrice(want) : usd(t.site ? CHANGE_MICROS : k.micros);
@@ -336,13 +338,16 @@ function Task({ id, d, load, go, ready }) {
   // Nothing to show beside the chat: it gets the whole width.
   const alone = !t.watch && !t.site && !live && !pages.length && !pictures.length && !(busy && ['researcher'].includes(t.worker));
   const pane = t.site ? 'Site' : t.watch ? 'Checks' : pages.length || live || !pictures.length ? 'Computer' : 'Charts';
-  return <>
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, height: 61, boxSizing: 'border-box', padding: '0 20px', borderBottom: '1px solid var(--ln)' }}>
+  const head = <><div style={{ display: 'flex', alignItems: 'center', gap: 12, height: 61, boxSizing: 'border-box', padding: '0 20px', borderBottom: '1px solid var(--ln)' }}>
       <Link className="sq" href="/app" aria-label="Back to tasks" style={{ marginLeft: -8 }}><Ic d={P.back} size={20} w={1.8} /></Link>
       <Seal id={t.worker} size={20} /><h1 className="cut" style={{ flex: 1, minWidth: 0, fontWeight: 500, fontSize: 16 }}>{t.title}</h1>
       {spent !== undefined && <span className="mu num">{usd(spent)}</span>}
+      {t.worker !== 'team' && t.worker !== 'monitor' && t.runs.some((r) => r.status === 'done') && !busy && !sure && <button className="sq" aria-label="Share this task" title="Share" aria-expanded={share} onClick={() => setShare(!share)}><Ic d="M12 14.500V4M8 7.500L12 3.500l4 4M6 11.500v8.500h12v-8.500" /></button>}
       {!busy && (sure ? <span style={{ display: 'flex', gap: 6 }}><button className="btn" onClick={remove} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>Delete</button><button className="btn gh" onClick={() => setSure(false)} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>Keep</button></span> : <button className="sq" aria-label="Delete this task" onClick={() => setSure(true)}><Ic d={P.bin} /></button>)}
-    </div>
+    </div>{share && <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--ln)' }}><ShareBox task={id} share={t.share} site={!!t.site && t.site.live === null} reload={pull} /></div>}</>;
+  if (t.worker === 'team') return <>{head}{err && <p className="err" role="alert" style={{ padding: '12px 20px' }}>{err}</p>}<TeamView t={t} id={id} act={act} pull={pull} ready={ready} /></>;
+  return <>
+    {head}
     {!alone && <div className="mob" style={{ gap: 6, height: 62, boxSizing: 'border-box', padding: '10px 20px', borderBottom: '1px solid var(--ln)' }}>{[['chat', 'Chat'], ['pc', pane]].map(([v, n]) => <button key={v} onClick={() => setTab(v)} aria-pressed={tab === v} style={{ flex: 1, height: 42, border: 0, borderRadius: 99, background: tab === v ? 'var(--up)' : 'transparent', color: v === 'pc' && help ? 'var(--hot)' : '#FFFFFF', fontSize: 16, cursor: 'pointer' }}>{n}</button>)}</div>}
     <div className={'tv' + (alone ? ' alone' : '')}>
       <div className={'chat ' + (tab === 'chat' || alone ? '' : 'off')}>

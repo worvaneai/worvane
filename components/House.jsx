@@ -58,12 +58,12 @@ const Rot = ({ v, ink }) => <svg className="rot" viewBox={`0 0 ${v.w} ${v.h}`} a
 const pc = (a, b) => (a / b) * 100 + '%';
 
 /** One drawing of the house. `lit` holds the workers whose lamp is on. */
-function Draw({ v, cls, lit = [], onRoom, day }) {
+export function Draw({ v = WIDE, cls, lit = [], onRoom, day, screens }) {
   const el = useRef(null);
   const torch = (e) => { if (e.pointerType !== 'mouse') return; const b = el.current.getBoundingClientRect(); el.current.style.setProperty('--mx', e.clientX - b.left + 'px'); el.current.style.setProperty('--my', e.clientY - b.top + 'px'); el.current.dataset.t = 'true'; };
   return <div ref={el} className={`hs ${cls}${day ? ' day1' : ''}`} style={{ '--im': `url(${v.src})` }} onPointerMove={day ? undefined : torch} onPointerLeave={() => { el.current.dataset.t = 'false'; }}><img src={v.src} width={v.w * 2} height={v.h * 2} alt="" draggable="false" loading="lazy" />
     <Rot v={v} ink={day ? 'd' : 'l'} />{!day && <><i className="tor" /><i className="cmt" /></>}
-    {!day && Object.entries(v.rooms).map(([id, [x, y, x1, y1, mx, my, mw, mh]]) => { const w = x1 - x, h = y1 - y, on = lit.includes(id); return <button key={id} className="rm" data-on={on} tabIndex={-1} aria-hidden="true" onClick={() => onRoom?.(id)} onPointerEnter={(e) => e.pointerType === 'mouse' && onRoom?.(id, true)} style={{ cursor: onRoom ? undefined : 'default', left: pc(x, v.w), top: pc(y, v.h), width: pc(w, v.w), height: pc(h, v.h), '--sz': pc(v.w, w), '--px': pc(x, v.w - w), '--py': pc(y, v.h - h) }}><span className="lit" /><span className="mo" style={{ left: pc(mx - x, w), top: pc(my - y, h), width: pc(mw, w), height: pc(mh, h) }}><Show id={id} /></span></button>; })}</div>;
+    {!day && Object.entries(v.rooms).map(([id, [x, y, x1, y1, mx, my, mw, mh]]) => { const w = x1 - x, h = y1 - y, on = lit.includes(id); return <button key={id} className="rm" data-on={on} tabIndex={-1} aria-hidden="true" onClick={() => onRoom?.(id)} onPointerEnter={(e) => e.pointerType === 'mouse' && onRoom?.(id, true)} style={{ cursor: onRoom ? undefined : 'default', left: pc(x, v.w), top: pc(y, v.h), width: pc(w, v.w), height: pc(h, v.h), '--sz': pc(v.w, w), '--px': pc(x, v.w - w), '--py': pc(y, v.h - h) }}><span className="lit" /><span className="mo" style={{ left: pc(mx - x, w), top: pc(my - y, h), width: pc(mw, w), height: pc(mh, h) }}>{screens ? screens[id] ?? <svg {...PAGE}><path fill="#10141B" d="M0-20h320v220H0z" /></svg> : <Show id={id} />}</span></button>; })}</div>;
 }
 export const House = (p) => <><Draw v={WIDE} cls="hw" {...p} /><Draw v={TALL} cls="ht" {...p} /></>;
 /** Which lamps are on: one after the other, then all, then again. */

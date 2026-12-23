@@ -7,6 +7,7 @@ const SIGN = {
   monitor: ['bl', 'bl', 'bl', 'bl'], // waves
   assistant: ['o', 'o', 'tr', 'tl'], // a face
   writer: ['s', 'bl', 's', 's'], // a page
+  team: ['br', 'bl', 'tr', 'tl'], // the logo, closed
 };
 /** The light of the lamps. */
 export const tint = () => '#F0B48C';

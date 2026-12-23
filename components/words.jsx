@@ -21,7 +21,8 @@ export const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const nth = (n) => n + (n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
 export const spoken = (s) => ({ day: 'every day', weekday: 'every weekday', week: `every ${DAYS[s.day]}`, month: `on the ${nth(s.day)} of every month` })[s.every] + ' at ' + s.at;
 /** Any worker by its id, also one the user made, or made and deleted. */
-export const workerOf = (d, id) => WORKERS[id] ?? { name: d.workers.find((w) => 'my:' + w.id === id)?.name ?? 'Your worker', micros: OWN_MICROS, files: d.workers.find((w) => 'my:' + w.id === id)?.uses.includes('files'), hint: 'Describe a task', examples: [], apps: [] };
+export const TEAM_KIND = { name: 'The team', micros: 0, files: true, hint: 'Launch my coffee brand in Austin: a site, two pictures and the words', examples: ['Launch my coffee brand: find out who else is there, write the words, make the pictures and put up a site'], apps: [] };
+export const workerOf = (d, id) => WORKERS[id] ?? (id === 'team' ? TEAM_KIND : undefined) ?? { name: d.workers.find((w) => 'my:' + w.id === id)?.name ?? 'Your worker', micros: OWN_MICROS, files: d.workers.find((w) => 'my:' + w.id === id)?.uses.includes('files'), hint: 'Describe a task', examples: [], apps: [] };
 
 export function When({ v, set }) {
   return <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8 }}>
