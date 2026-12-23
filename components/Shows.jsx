@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { WORKERS } from '@/lib/workers';
 import { Ic, Mark, P } from './bits';
+import { Seal } from './Seal';
 
 export const SHOWS_CSS = `
 .grw{margin-top:clamp(120px,14vw,210px);padding:clamp(72px,8vw,120px) 0 clamp(64px,7vw,104px);transition:background-color 1s,color 1s}
@@ -114,7 +115,7 @@ export function Bill() {
   ];
   const sum = rows.reduce((n, [w]) => n + WORKERS[w].micros, 0);
   return <section className="w bill"><h2>Read it over coffee. Then look at the bill.</h2>
-    {rows.map(([w, t, body]) => <div className="r" key={w}><div><h3>{t}</h3><p className="mu" style={{ marginTop: 6 }}>{WORKERS[w].name}</p></div><div className="d">{body}</div><span className="c">{usd(WORKERS[w].micros)}</span></div>)}
+    {rows.map(([w, t, body]) => <div className="r" key={w}><div><h3>{t}</h3><p className="mu" style={{ marginTop: 9, display: 'flex', alignItems: 'center', gap: 9 }}><Seal id={w} size={18} color="#1A1F28" />{WORKERS[w].name}</p></div><div className="d">{body}</div><span className="c">{usd(WORKERS[w].micros)}</span></div>)}
     <div className="tot"><div><p style={{ fontSize: 'clamp(20px,1.8vw,26px)', letterSpacing: '-.014em', lineHeight: 1.3, maxWidth: 330 }}>{again ? 'for a whole month, if it runs every night.' : 'for the whole night, computers and AI included.'}</p><div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 18 }}><button className="sw" role="switch" aria-checked={again} aria-label="Run it every night" onClick={() => setAgain(!again)}><i /></button><span>Run it every night</span></div></div><b aria-live="polite">{usd(again ? sum * 30 : sum)}</b></div>
   </section>;
 }

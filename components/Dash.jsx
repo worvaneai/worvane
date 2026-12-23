@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { BIG_MICROS, CHANGE_MICROS, OWN_MICROS, REPEAT, SHOT, WORKERS, canBeBig, canRepeat, readShot } from '@/lib/workers';
 import { Answer, Ic, Mark, P, api, upload } from './bits';
+import { BOARD_CSS, Fresh, Gallery, MonthBill, TaskRow, WorkerRows, canFresh } from './Board';
 import { LiveScreen } from './Computer';
 import { MAKE_CSS, Made, ShotPick, SiteView, shotPrice, shrink } from './Make';
 import { Desk } from './Desk';
 import { AddMoney, TakeMoney, WalletMaker } from './Pay';
 import { Scene } from './Scene';
+import { Seal, tint } from './Seal';
 import { Ways } from './Ways';
 
 const CSS = `
@@ -50,7 +52,7 @@ summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:n
 .quo{white-space:pre-wrap;overflow-wrap:anywhere;color:#EADFD6;margin-top:12px;max-height:260px;overflow:auto}
 .err{color:var(--hot);font-size:15px}
 textarea::placeholder,input::placeholder{color:var(--mu);opacity:1}
-${MAKE_CSS}
+${MAKE_CSS}${BOARD_CSS}
 @media (max-width:900px){
 .shell{grid-template-columns:minmax(0,1fr);min-height:0}.side{display:none!important}.mob{display:flex!important}
 .pg{padding:34px 20px 64px}.pg h1{font-size:38px}.wk{grid-template-columns:minmax(0,1fr) auto;column-gap:14px}.wk .num{min-width:0;align-self:start;margin-top:2px}.wk .act{grid-column:1/-1}.sect{grid-template-columns:minmax(0,1fr);padding:26px 0 36px}.cols{grid-template-columns:minmax(0,1fr)}.hill{height:470px;--wp:max(100%,470px);--tp:-108px}.pg.top{margin-top:-436px!important}.pg.top form{margin-top:112px!important}
@@ -206,6 +208,8 @@ function When({ v, set }) {
 }
 
 const LABEL = { working: 'working', done: 'finished', failed: 'not finished, money returned', watching: 'watching', paused: 'switched off', waiting: 'needs your approval' };
+/** What a new account can start with, one per worker. */
+const FIRST = [['researcher', 0], ['monitor', 1], ['builder', 1], ['studio', 0]];
 function Home({ d, load, go, ready }) {
   const [w, setW] = useState(WORKERS[d.user.first] ? d.user.first : 'researcher');
   const [ask, setAsk] = useState('');
@@ -238,16 +242,17 @@ function Home({ d, load, go, ready }) {
   };
   const news = d.tasks.filter((t) => t.alert);
   const next = [...d.watches.map((x) => ({ ...x, sub: x.kind === 'page' ? host(x.url) : x.value })), ...d.plans.map((x) => ({ ...x, sub: workerOf(d, x.worker).name }))].filter((x) => x.on).sort((a, b) => new Date(a.next) - new Date(b.next));
+  const top = d.tasks.find(canFresh);
   const nextOf = Object.fromEntries(d.watches.map((x) => [x.id, x]));
   return <>
     <div className="hill"><Scene /></div>
     <div className="pg top" style={{ position: 'relative', marginTop: -352, paddingTop: 0 }}>
       <h1 style={{ fontSize: 'clamp(36px, 4.4vw, 62px)', lineHeight: 1.04, letterSpacing: '-.036em', textAlign: 'center' }}>What should we do, {d.user.name.split(' ')[0]}?</h1>
       {!d.tasks.length && d.ledger.some((l) => l.label === 'First task, on us') && d.balance > 0 && <p style={{ textAlign: 'center', marginTop: 10, color: 'var(--tx)', textShadow: '0 1px 12px rgba(16,22,36,0.6)' }}>Your first task is on us. It covers every worker except Builder and Studio.</p>}
-      <form onSubmit={start} onDragOver={(e) => k.files && e.preventDefault()} onDrop={(e) => { if (k.files && e.dataTransfer.files.length) { e.preventDefault(); f.add(e.dataTransfer.files); } }} style={{ maxWidth: 780, margin: '30px auto 0', background: 'var(--pan)', borderRadius: 22, padding: 18, boxShadow: '0 40px 80px -30px rgba(0,0,0,.8)' }}>
+      <form onSubmit={start} onDragOver={(e) => k.files && e.preventDefault()} onDrop={(e) => { if (k.files && e.dataTransfer.files.length) { e.preventDefault(); f.add(e.dataTransfer.files); } }} style={{ maxWidth: 896, margin: '30px auto 0', background: 'var(--pan)', borderRadius: 22, padding: 18, boxShadow: '0 40px 80px -30px rgba(0,0,0,.8)' }}>
         <textarea ref={box} aria-label="Describe a task" placeholder={k.hint} value={ask} maxLength={6000} rows={2} onChange={(e) => { setAsk(e.target.value); setErr(null); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) start(e); }} style={{ display: 'block', width: '100%', boxSizing: 'border-box', border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 17, lineHeight: 1.5, padding: '3px 5px', resize: 'none', outline: 'none', borderRadius: 6, fieldSizing: 'content', maxHeight: 260 }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
-          {[...Object.entries(WORKERS), ...d.workers.map((x) => ['my:' + x.id, x])].map(([id, x]) => <button key={id} type="button" className="b chip" aria-pressed={id === w} onClick={() => { setW(id); setErr(null); }}><span className="cut">{x.name}</span></button>)}
+          {[...Object.entries(WORKERS), ...d.workers.map((x) => ['my:' + x.id, x])].map(([id, x]) => <button key={id} type="button" className="b chip pk" aria-pressed={id === w} style={{ '--wc': tint(id) }} onClick={() => { setW(id); setErr(null); }}><Seal id={id} size={17} color={id === w ? '#14171D' : undefined} /><span className="cut">{x.name}</span></button>)}
         </div>
         {w !== 'monitor' && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>{k.files && <>{w === 'studio' && <ShotPick v={shot} set={setShot} />}<FileButton f={f} w={w} /><FileChips f={f} /></>}{canBeBig(w) && <button type="button" className="b chip" aria-pressed={big} onClick={() => { setSize(!big); setErr(null); }}>Big task</button>}{!big && canRepeat(w) && <When v={rep} set={setRep} />}</div>}
         {w === 'assistant' && !d.apps.length && <p className="mu sm" style={{ marginTop: 12 }}>Assistant works in your own apps. <Link href="/app/apps" style={{ color: 'var(--tx)' }}>Connect one first</Link>, so it has something to work with.</p>}
@@ -256,18 +261,16 @@ function Home({ d, load, go, ready }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--ln)' }}><span className="mu sm">{w === 'studio' ? shotPrice(shot) : usd(big ? BIG_MICROS : k.micros)}{w === 'monitor' ? ' a day' : canRepeat(w) && !big && rep.every !== 'once' ? ' each time' : ''}, {w === 'studio' ? (shot.kind === 'video' ? 'one video with sound' : 'one picture') : 'computer and AI included'}</span><button className="b btn" type="submit" disabled={!ok}>{sending ? 'Starting' : 'Start task'}</button></div>
         {(err || f.err) && <p className="err" role="alert" style={{ marginTop: 12 }}>{err?.message ?? f.err}{err?.code === 'balance' && <> <Link href="/app/balance">Add money</Link></>}</p>}
       </form>
-      <div className="cols" style={{ marginTop: 72 }}>
+      <div style={{ marginTop: 72 }}>
+        {d.approvals.length > 0 && <><h2>Waiting for you</h2><div style={{ display: 'grid', gridTemplateColumns: d.approvals.length > 1 ? 'repeat(auto-fit, minmax(min(100%, 430px), 1fr))' : 'minmax(0, 720px)', gap: 12, alignItems: 'start', marginBottom: 56 }}>{d.approvals.map((a) => <Approval key={a.id} a={a} name={workerOf(d, a.worker).name} done={() => setTimeout(load, 2500)} />)}</div></>}
+        {news.length > 0 && <><h2>New from your workers</h2><div style={{ marginBottom: 56 }}>{news.map((t) => <Link key={t.id} href={'/app/t/' + t.id} className="b ask" style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 10, textDecoration: 'none' }}><Seal id={t.worker} size={30} /><span style={{ minWidth: 0, lineHeight: 1.4 }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{t.title}</span><span style={{ display: 'block', color: '#DCCFC5', overflowWrap: 'anywhere' }}>{t.alert}</span></span></Link>)}</div></>}
+        {top && <><h2>Your latest</h2><Fresh t={top} name={workerOf(d, top.worker).name} when={ready && when(top.updated_at)} /></>}
+      </div>
+      <div className="cols">
         <div>
-          {d.approvals.length > 0 && <><h2>Waiting for you</h2><div style={{ display: 'grid', gap: 10, marginBottom: 30 }}>{d.approvals.map((a) => <Approval key={a.id} a={a} name={workerOf(d, a.worker).name} done={() => setTimeout(load, 2500)} />)}</div></>}
-          {news.length > 0 && <><h2>New from your workers</h2>
-            {news.map((t) => <Link key={t.id} href={'/app/t/' + t.id} className="b ask" style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10, textDecoration: 'none' }}><span style={{ color: 'var(--hot)', display: 'flex' }}><Ic d={P.bell} size={22} /></span><span style={{ minWidth: 0, lineHeight: 1.4 }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{t.title}</span><span style={{ display: 'block', color: '#DCCFC5', overflowWrap: 'anywhere' }}>{t.alert}</span></span></Link>)}<div style={{ height: 20 }} /></>}
-          <h2>Tasks</h2>
-          {d.tasks.length ? <div className="card rows">{d.tasks.map((t) => <Link key={t.id} href={'/app/t/' + t.id} className="nv ln" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '16px 0', textDecoration: 'none' }}>
-            <Mark size={27} turn={t.status === 'working'} done={['done', 'failed', 'paused'].includes(t.status)} color={t.unread || t.status === 'waiting' ? 'var(--hot)' : t.status === 'working' || t.status === 'watching' ? '#FFFFFF' : 'var(--mu)'} />
-            <span style={{ flex: 1, minWidth: 0, lineHeight: 1.38 }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{t.title}</span><span className="mu sm" style={{ display: 'block' }}>{workerOf(d, t.worker).name}, {t.status === 'watching' && ready && nextOf[t.id] ? `next check at ${clock(nextOf[t.id].next)}` : LABEL[t.status]}</span></span>
-            <span className="num" style={{ color: 'var(--sf)' }}>{usd(t.spent)}</span>
-          </Link>)}</div>
-            : <div className="card rows" style={{ padding: '16px 0 0' }}><p className="mu">{k.examples.length ? 'Nothing here yet. Try one of these.' : 'Nothing here yet.'}</p><div style={{ marginTop: 8 }}>{k.examples.map((x) => <button key={x} className="nv ln" onClick={() => { setAsk(x); box.current?.focus(); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', minHeight: 54, padding: '10px 0', border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 16, textAlign: 'left', cursor: 'pointer' }}>{x.trim()}{w === 'monitor' && ' ...'}</button>)}</div></div>}
+          <h2>{top ? 'Earlier' : d.tasks.length ? 'Tasks' : 'Try one of these'}</h2>
+          {d.tasks.length ? <div className="card rows">{d.tasks.filter((t) => t !== top).map((t) => <TaskRow key={t.id} t={t} name={workerOf(d, t.worker).name} note={t.status === 'watching' && ready && nextOf[t.id] ? `next check at ${clock(nextOf[t.id].next)}` : LABEL[t.status]} />)}{d.tasks.length === 1 && top && <p className="mu" style={{ padding: '16px 0' }}>Your next tasks show here.</p>}</div>
+            : <div className="card rows">{FIRST.map(([id, n]) => { const x = WORKERS[id].examples[n]; return <button key={id} className="nv ln" onClick={() => { setW(id); setAsk(x); setErr(null); box.current?.focus(); }} style={{ display: 'flex', alignItems: 'center', gap: 18, width: '100%', minHeight: 72, padding: '12px 0', border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 16, lineHeight: 1.38, textAlign: 'left', cursor: 'pointer' }}><Seal id={id} size={27} /><span style={{ flex: 1 }}><span style={{ display: 'block', fontWeight: 500 }}>{x}</span><span className="mu sm">{WORKERS[id].name}</span></span><span className="num" style={{ color: 'var(--sf)', whiteSpace: 'nowrap' }}>{usd(WORKERS[id].micros)}{id === 'monitor' && ' a day'}</span></button>; })}</div>}
         </div>
         <div>
           <h2>Next up</h2>
@@ -364,7 +367,7 @@ function Task({ id, d, load, go, ready }) {
   return <>
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, height: 61, boxSizing: 'border-box', padding: '0 20px', borderBottom: '1px solid var(--ln)' }}>
       <Link className="sq" href="/app" aria-label="Back to tasks" style={{ marginLeft: -8 }}><Ic d={P.back} size={20} w={1.8} /></Link>
-      <h1 className="cut" style={{ flex: 1, minWidth: 0, fontWeight: 500, fontSize: 16 }}>{t.title}</h1>
+      <Seal id={t.worker} size={20} /><h1 className="cut" style={{ flex: 1, minWidth: 0, fontWeight: 500, fontSize: 16 }}>{t.title}</h1>
       {spent !== undefined && <span className="mu num">{usd(spent)}</span>}
       {!busy && (sure ? <span style={{ display: 'flex', gap: 6 }}><button className="btn" onClick={remove} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>Delete</button><button className="btn gh" onClick={() => setSure(false)} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>Keep</button></span> : <button className="sq" aria-label="Delete this task" onClick={() => setSure(true)}><Ic d={P.bin} /></button>)}
     </div>
@@ -437,6 +440,8 @@ function Retime({ spec, save }) {
 }
 function Workers({ d, load, go }) {
   const [edit, setEdit] = useState(null);
+  const form = useRef(null), which = edit && (edit.id ?? 'new');
+  useEffect(() => { if (which) form.current?.scrollIntoView({ block: 'center' }); }, [which]);
   const [err, setErr] = useState('');
   const save = async (e) => {
     e.preventDefault();
@@ -445,12 +450,11 @@ function Workers({ d, load, go }) {
   };
   const flip = (u) => setEdit({ ...edit, uses: edit.uses.includes(u) ? edit.uses.filter((x) => x !== u) : [...edit.uses, u] });
   return <div className="pg"><h1>Workers</h1><p className="mu" style={{ marginTop: 10, maxWidth: 620, fontSize: 18 }}>Seven are ready. Describe a job of your own and you get an eighth.</p>
-    <div style={{ marginTop: 40, borderBottom: '1px solid var(--ln)' }}>
-      {Object.entries(WORKERS).map(([id, w]) => <div key={id} className="card wk"><div><div style={{ fontSize: 20, fontWeight: 520, letterSpacing: '-.01em' }}>{w.name}</div><p className="mu">{w.does}</p></div><span className="num mu">{id === 'studio' && 'from '}{usd(w.micros)}{id === 'monitor' && ' a day'}</span><span className="act"><Link className="b btn gh" href={'/app?worker=' + id} style={{ height: 40, fontSize: 15 }}>Give it a task</Link></span></div>)}
-      {d.workers.map((w) => <div key={w.id} className="card wk"><div style={{ minWidth: 0 }}><div className="cut" style={{ fontSize: 20, fontWeight: 520, letterSpacing: '-.01em' }}>{w.name}</div><p className="mu" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{w.about}</p></div><span className="num mu">{usd(OWN_MICROS)}</span><span className="act" style={{ display: 'flex', gap: 8 }}><button className="b btn gh" onClick={() => { setErr(''); setEdit(w); }} style={{ height: 40, fontSize: 15 }}>Change</button><Link className="b btn gh" href={'/app?worker=my:' + w.id} style={{ height: 40, fontSize: 15 }}>Give it a task</Link></span></div>)}
-      {!edit && <button className="b" onClick={() => { setErr(''); setEdit({ name: '', about: '', uses: ['web'] }); }} style={{ width: '100%', minHeight: 76, padding: 0, border: 0, borderTop: '1px solid var(--ln)', background: 'transparent', color: 'var(--hot)', fontSize: 18, fontWeight: 520, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 11 }}><Ic d={P.plus} />Make a worker</button>}
+    <WorkerRows mine={d.workers} change={(w) => { setErr(''); setEdit(w); }} />
+    <div>
+      {!edit && <button className="b" onClick={() => { setErr(''); setEdit({ name: '', about: '', uses: ['web'] }); }} style={{ width: '100%', minHeight: 76, padding: 0, border: 0, background: 'transparent', color: 'var(--hot)', fontSize: 18, fontWeight: 520, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 11 }}><Ic d={P.plus} />Make a worker</button>}
     </div>
-    {edit && <form onSubmit={save} className="card" style={{ padding: 'clamp(20px,3vw,32px)', marginTop: 24 }}><h2 style={{ marginBottom: 18 }}>{edit.id ? 'Change ' + (d.workers.find((w) => w.id === edit.id)?.name ?? 'worker') : 'Your own worker'}</h2>
+    {edit && <form ref={form} onSubmit={save} className="card" style={{ padding: 'clamp(20px,3vw,32px)', marginTop: 24 }}><h2 style={{ marginBottom: 18 }}>{edit.id ? 'Change ' + (d.workers.find((w) => w.id === edit.id)?.name ?? 'worker') : 'Your own worker'}</h2>
       <label htmlFor="wn" style={{ display: 'block', marginBottom: 7 }}>Name</label><input id="wn" className="in" maxLength={30} placeholder="Recipe Scout" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
       <label htmlFor="wa" style={{ display: 'block', margin: '16px 0 7px' }}>What does it do, and how?</label><textarea id="wa" className="in" rows={4} maxLength={1500} placeholder="Finds three quick dinners for four people, no pork, with a shopping list sorted by aisle." value={edit.about} onChange={(e) => setEdit({ ...edit, about: e.target.value })} style={{ height: 'auto', padding: '12px 15px', lineHeight: 1.5, resize: 'vertical' }} />
       <div style={{ margin: '16px 0 8px' }}>What may it use?</div><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{[['web', 'Web and browser'], ['files', 'Files and Python'], ...Object.entries(APP).filter(([k]) => k !== 'gmail' || d.mail || edit.uses.includes(k)).map(([k, v]) => [k, v[0], v[1]])].map(([k, n, i]) => <button key={k} type="button" className="b chip" aria-pressed={edit.uses.includes(k)} onClick={() => flip(k)}>{i && <img src={`/a/${i}.svg`} alt="" width="17" height="17" style={k === 'github' || k === 'notion' ? { background: '#fff', borderRadius: 4, padding: 1 } : undefined} />}{n}</button>)}</div>
@@ -459,10 +463,11 @@ function Workers({ d, load, go }) {
   </div>;
 }
 function Files({ d, ready }) {
-  const made = d.files.filter((f) => f.made), mine = d.files.filter((f) => !f.made);
+  const seen = d.files.filter((f) => f.made && /\.(png|jpe?g|webp|mp4)$/i.test(f.name)), made = d.files.filter((f) => f.made && !seen.includes(f)), mine = d.files.filter((f) => !f.made);
   const list = (l) => <div className="card rows" style={{ padding: 0 }}>{l.map((f) => <div key={f.id} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 15, padding: '13px 0' }}><span style={{ display: 'grid', placeItems: 'center', width: 42, height: 42, borderRadius: 10, background: 'var(--up)', color: 'var(--sf)', flex: 'none', overflow: 'hidden' }}>{PICTURE.test(f.name) ? <img src={`/api/files/${f.id}?show`} alt="" loading="lazy" width="42" height="42" style={{ objectFit: 'cover', background: '#fff' }} /> : <Ic d={P.file} />}</span><Link href={'/app/t/' + f.task} style={{ flex: 1, minWidth: 0, lineHeight: 1.4, textDecoration: 'none' }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{f.name}</span><span className="mu sm" style={{ display: 'block' }}>{workerOf(d, f.worker).name}, {size(f.size)}</span></Link><span className="hide" style={{ color: 'var(--sf)' }}>{ready && day(f.at)}</span><a className="sq" href={'/api/files/' + f.id} download aria-label={'Save ' + f.name}><Ic d={P.down} /></a></div>)}</div>;
   return <div className="pg"><h1>Files</h1><p className="mu" style={{ marginTop: 10, maxWidth: 620, fontSize: 18 }}>Everything your workers made, kept until you delete the task.</p>
-    <div style={{ marginTop: 40 }}>{made.length ? list(made) : <div className="card" style={{ padding: '22px 20px' }}><p>Nothing made yet.</p><p className="mu">Give Data Analyst a sheet, or Writer your notes, and the chart or document shows here.</p><Link className="btn" href="/app?worker=analyst" style={{ marginTop: 14 }}>Make a chart</Link></div>}</div>
+    {seen.length > 0 && <div style={{ marginTop: 40 }}><Gallery files={seen} nameOf={(id) => workerOf(d, id).name} day={(x) => (ready ? day(x) : '\u00a0')} /></div>}
+    {seen.length > 0 && made.length > 0 && <h2 style={{ marginTop: 56 }}>Documents and sheets</h2>}<div style={{ marginTop: seen.length ? 0 : 40 }}>{made.length ? list(made) : seen.length ? null : <div className="card" style={{ padding: '22px 20px' }}><p>Nothing made yet.</p><p className="mu">Give Data Analyst a sheet, or Writer your notes, and the chart or document shows here.</p><Link className="btn" href="/app?worker=analyst" style={{ marginTop: 14 }}>Make a chart</Link></div>}</div>
     {mine.length > 0 && <><h2 style={{ marginTop: 52 }}>Added by you</h2>{list(mine)}</>}</div>;
 }
 /** Two steps, because only the person themselves can add an app to their Discord account. */
@@ -514,8 +519,9 @@ function Memory({ d, setD, load }) {
 function Balance({ d, load, ready }) {
   return <div className="pg"><h1>Balance</h1><div className="num" style={{ fontSize: 'clamp(64px,8vw,104px)', fontWeight: 420, letterSpacing: '-.05em', lineHeight: 1, marginTop: 30 }}>{usd(d.balance)}</div><div className="mu" style={{ marginTop: 8 }}>It does not expire.</div><div className="cols" style={{ marginTop: 44 }}>
     <div>{d.ways === 1 && d.balance > 0 && <p className="ask" style={{ marginBottom: 26 }}>You have one way to sign in. <Link href="/app/account">Add a second one</Link>, so that losing it does not cost you this balance.</p>}<h2>Add money</h2><AddMoney load={load} /><TakeMoney load={load} balance={d.balance} /></div>
-    <div><h2>Recent</h2><div className="card rows" style={{ padding: 0 }}>{d.ledger.length ? d.ledger.map((h) => <div key={h.id} className="ln" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '12px 0', lineHeight: 1.4 }}><span style={{ minWidth: 0 }}><span className="cut" style={{ display: 'block' }}>{h.label}</span><span className="mu sm">{ready ? when(h.at) : '\u00a0'}</span></span><span className="num" style={{ color: h.micros > 0 ? '#93CDA7' : 'var(--sf)', whiteSpace: 'nowrap' }}>{h.micros > 0 ? '+' : ''}{usd(h.micros)}</span></div>) : <p className="mu" style={{ padding: '14px 0' }}>Nothing yet.</p>}</div></div>
-  </div></div>;
+    <MonthBill rows={d.bill} nameOf={(id) => workerOf(d, id).name} ready={ready} />
+  </div>
+    <div style={{ marginTop: 72 }}><h2>Every movement</h2><div className="card rows" style={{ padding: 0 }}>{d.ledger.length ? d.ledger.map((h) => <div key={h.id} className="ln" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '12px 0', lineHeight: 1.4 }}><span style={{ minWidth: 0 }}><span className="cut" style={{ display: 'block' }}>{h.label}</span><span className="mu sm">{ready ? when(h.at) : '\u00a0'}</span></span><span className="num" style={{ color: h.micros > 0 ? '#93CDA7' : 'var(--sf)', whiteSpace: 'nowrap' }}>{h.micros > 0 ? '+' : ''}{usd(h.micros)}</span></div>) : <p className="mu" style={{ padding: '14px 0' }}>Nothing yet.</p>}</div></div></div>;
 }
 function Account({ d, load, out }) {
   const [name, setName] = useState(d.user.name);

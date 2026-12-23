@@ -692,11 +692,14 @@ export async function setWatch(userId: string, id: string, o: { on?: boolean; ev
 
 /** Everything the dashboard shows. */
 export async function overview(userId: string) {
-  const [[notice], [money], tasks, watches, plans, approvals, files, workers, ledger, memory, week, on, mail, [ways]] = await Promise.all([
+  const [[notice], [money], tasks, watches, plans, approvals, files, workers, ledger, memory, week, on, mail, [ways], bill] = await Promise.all([
     q(`select value from settings where key = 'notice'`),
     q('select coalesce(sum(micros), 0)::float8 as n from ledger where user_id = $1', [userId]),
     q(`select t.id, t.worker, t.title, t.status, t.unread, t.updated_at, coalesce(-(select sum(l.micros) from ledger l where l.user_id = t.user_id and (l.ref in (select r.id from runs r where r.task_id = t.id) or l.ref in (select 'back:' || r.id from runs r where r.task_id = t.id) or l.ref like 'watch:' || t.id || ':%')), 0)::float8 as spent,
-         case when t.unread then (select c.message from checks c where c.task_id = t.id and c.alert order by c.id desc limit 1) end as alert
+         case when t.unread then (select c.message from checks c where c.task_id = t.id and c.alert order by c.id desc limit 1) end as alert,
+         (select left(r.answer, 420) from runs r where r.task_id = t.id and r.status = 'done' and r.error is null and r.answer <> '' order by r.created_at desc limit 1) as peek,
+         (select jsonb_build_object('id', f.id, 'name', f.name) from files f where f.task_id = t.id and f.made and f.name ~* '\.(png|jpe?g|webp|mp4)$' order by f.at desc limit 1) as pic,
+         (select s.token || '/' || s.version from sites s where s.task_id = t.id) as site
        from tasks t where t.user_id = $1 order by t.updated_at desc limit 60`, [userId]),
     q('select w.task_id as id, t.title, w.watch, w.every_min, w.is_on, w.next_at, w.seen from watches w join tasks t on t.id = w.task_id where t.user_id = $1 order by w.is_on desc, w.next_at limit 60', [userId]),
     q('select p.task_id as id, t.title, t.worker, p.spec, p.is_on, p.next_at, p.note from plans p join tasks t on t.id = p.task_id where t.user_id = $1 order by p.is_on desc, p.next_at limit 60', [userId]),
@@ -705,12 +708,18 @@ export async function overview(userId: string) {
     q('select id, name, about, uses from workers where user_id = $1 order by at', [userId]),
     q('select id::int as id, micros::float8 as micros, label, at from ledger where user_id = $1 order by id desc limit 30', [userId]),
     q('select id, line from memory where user_id = $1 order by at', [userId]),
-    q(`select at, micros::float8 as micros from ledger where user_id = $1 and at > now() - interval '7 days' and (micros < 0 or ref like 'back:%')`, [userId]),
+    q(`select at, micros::float8 as micros from ledger where user_id = $1 and at > now() - interval '7 days' and ((micros < 0 and ref not like 'out:%') or ref like 'back:%')`, [userId]),
     q('select app from apps where user_id = $1 and is_on', [userId]),
     appOpen('gmail', userId),
     q('select count(*)::int as n from identities where user_id = $1', [userId]),
+    // What each worker cost since the first of the month, where the user is. Work that was paid back is not on it.
+    q(`select case when l.ref like 'desk:%' then 'computer' else coalesce(t.worker, 'gone') end as worker, count(*) filter (where l.micros < 0)::int - count(*) filter (where l.micros > 0)::int as n, -sum(l.micros)::float8 as micros
+       from ledger l left join runs r on r.id = case when l.ref like 'back:%' then substr(l.ref, 6) else l.ref end
+       left join tasks t on t.id = coalesce(r.task_id, case when l.ref like 'watch:%' then split_part(l.ref, ':', 2) end)
+       where l.user_id = $1 and ((l.micros < 0 and l.ref not like 'out:%') or l.ref like 'back:%') and l.at >= (select date_trunc('month', now() at time zone tz) at time zone tz from users where id = $1)
+       group by 1 having sum(l.micros) < 0 order by 3 desc`, [userId]),
   ]);
-  return { ways: ways.n as number, apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week };
+  return { ways: ways.n as number, apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week, bill };
 }
 
 export async function taskView(userId: string, id: string) {

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { WORKERS } from '@/lib/workers';
 import { Mark } from './bits';
+import { Seal } from './Seal';
 import { Blades } from './Scene';
 import { DEMO_CSS, Demo, Own } from './Demo';
 import { Bill, Film, Grow, SHOWS_CSS } from './Shows';
@@ -41,7 +42,7 @@ html{scroll-behavior:smooth}body{margin:0}
 .go .in{display:flex;align-items:center;width:470px;height:60px;border-radius:99px;padding:0 4px 0 26px;background:rgba(22,26,34,.78);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}.go input{flex:1;min-width:0;border:0;background:transparent;height:100%;outline:none}.go input::placeholder{color:#C6CAD2;opacity:1}.go .in:focus-within{box-shadow:inset 0 0 0 2px #F0B48C}.go .pl.o{height:60px}
 .team{display:grid;grid-template-columns:minmax(0,470px) minmax(0,1fr);gap:clamp(56px,10vw,150px);padding:clamp(120px,14vw,210px) 0 0 max(24px,calc((100vw - 1140px)/2));align-items:center}
 .ac{margin-top:clamp(40px,5vw,76px)!important}.ac li{border-top:1px solid var(--ln);position:relative}.ac li[data-on=true]{border-top-color:var(--tx)}.ac li[data-on=true]::before{content:'';position:absolute;left:-19px;top:21px;width:8px;height:8px;border-radius:50%;background:#F0B48C}
-.ac button{display:flex;justify-content:space-between;width:100%;min-height:50px;align-items:center;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;color:var(--mu);font-weight:480}.ac [data-on=true]>button{color:var(--tx)}.ac{overflow-anchor:none}
+.ac button{display:flex;justify-content:space-between;width:100%;min-height:50px;align-items:center;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;color:var(--mu);font-weight:480}.ac button>span:first-child{display:flex;align-items:center;gap:14px}.ac [data-on=true]>button{color:var(--tx)}.ac{overflow-anchor:none}
 .ac .bd{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s}.ac .bd>div{overflow:hidden;min-width:0}.ac .bd>div>p{color:var(--mu);padding:0 12% 26px 0}.ac [data-on=false] .bd{visibility:hidden}.ac [data-on=true] .bd{grid-template-rows:1fr}.bx{display:none}
 .pan{height:680px;border-radius:14px 0 0 14px;background:var(--pan);padding:44px 0 0 44px;overflow:hidden;position:relative;-webkit-mask-image:linear-gradient(90deg,#000 74%,transparent),linear-gradient(#000 78%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,#000 74%,transparent),linear-gradient(#000 78%,transparent);mask-composite:intersect}
 .pan .ct{width:640px;animation:fd .5s}@keyframes fd{from{opacity:0}}
@@ -140,11 +141,11 @@ function Screen() {
 const NIGHT = [['23:41', 'You ask for a venue, then close the laptop.'], ['23:52', 'Researcher has read fourteen pages and has three that fit.'], ['02:10', 'Web Monitor sees the Tokyo fare drop to $588 and writes to you.'], ['05:30', 'Assistant finds an hour with Dana. It waits for your yes.'], ['07:00', 'You wake up. Everything is there.']];
 
 const MORE = [['Your files and sign-ins stay', 'Switch on a cloud computer of your own. What you save there is still there tomorrow. It costs $0.12 an hour while it is on, plus $0.17 per processor hour at work.'], ['Claude Code and Codex are installed', 'Open one and sign in with your own account. Leave it working and come back later.'], ['Your apps, when you allow it', 'Calendar, Sheets, Notion and GitHub. Connect one, choose who may use it, and switch it off any time.'], ['Big jobs are split and finished', 'For $0.50 a large task is cut into parts and worked through for up to half an hour, even with the page closed.'], ['A worker of your own', 'Describe a job in plain words and choose what it may use. It is ready at once, for $0.08 a task.']];
-function Accordion({ items, at, set }) {
+function Accordion({ items, at, set, sign }) {
   const tap = useRef(null);
   // What was pressed stays under the finger when a taller part above it closes.
   useLayoutEffect(() => { if (!tap.current) return; const { el, y } = tap.current; tap.current = null; const d = el.getBoundingClientRect().top - y; if (innerWidth <= 900 && Math.abs(d) > 1) scrollBy({ top: d, behavior: 'instant' }); }, [at]);
-  return <ul className="ac">{items.map(([t, d, r, x], i) => <li key={t} data-on={i === at}><button onClick={(e) => { tap.current = { el: e.currentTarget, y: e.currentTarget.getBoundingClientRect().top }; set(i === at && innerWidth <= 900 ? -1 : i); }} aria-expanded={i === at}><span>{t}</span>{r && <span>{r}</span>}</button><div className="bd"><div><p>{d}</p>{x && <div className="bx">{x}</div>}</div></div></li>)}</ul>;
+  return <ul className="ac">{items.map(([t, d, r, x], i) => <li key={t} data-on={i === at}><button onClick={(e) => { tap.current = { el: e.currentTarget, y: e.currentTarget.getBoundingClientRect().top }; set(i === at && innerWidth <= 900 ? -1 : i); }} aria-expanded={i === at}><span>{sign && <Seal id={sign[i]} size={19} color={i === at ? undefined : '#7D8794'} />}{t}</span>{r && <span>{r}</span>}</button><div className="bd"><div><p>{d}</p>{x && <div className="bx">{x}</div>}</div></div></li>)}</ul>;
 }
 
 export function Front({ signedIn, free }) {
@@ -180,7 +181,7 @@ export function Front({ signedIn, free }) {
       <Demo />
       <div className="lgs">{[['googlecalendar', 'Calendar'], ['googlesheets', 'Sheets'], ['notion', 'Notion'], ['github', 'GitHub'], ['telegram', 'Telegram'], ['discord', 'Discord']].map(([i, n]) => <span key={n}><i><img src={`/a/${i}.svg`} alt="" width="23" height="23" /></i>{n}</span>)}</div>
 
-      <section className="team" id="workers"><div><h2 className="sm">Seven workers are ready now.<br /><span className="mu">Each has a price, not a plan.</span></h2><Accordion items={ORDER.map((id) => [WORKERS[id].name, WHAT[id], (id === 'studio' ? 'from ' : '') + usd(WORKERS[id].micros) + (id === 'monitor' ? ' a day' : ''), <Panel key={id} w={id} small />])} at={at} set={setAt} /></div>
+      <section className="team" id="workers"><div><h2 className="sm">Seven workers are ready now.<br /><span className="mu">Each has a price, not a plan.</span></h2><Accordion items={ORDER.map((id) => [WORKERS[id].name, WHAT[id], (id === 'studio' ? 'from ' : '') + usd(WORKERS[id].micros) + (id === 'monitor' ? ' a day' : ''), <Panel key={id} w={id} small />])} sign={ORDER} at={at} set={setAt} /></div>
         <div className="pan"><div className="ct" key={at}><Panel w={ORDER[Math.max(0, at)]} /></div></div></section>
 
       <Grow />

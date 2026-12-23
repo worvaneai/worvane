@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Google, Ic, Mark, P, api } from './bits';
 import { Scene } from './Scene';
+import { Seal } from './Seal';
 import { WORKERS } from '@/lib/workers';
 import { walletApps, walletSignIn, watchWallets } from './wallets';
 
@@ -112,7 +113,8 @@ export function SignIn({ email: mail, google, setup }) {
               <label className="lbl" htmlFor="nm" style={{ marginTop: 24 }}>Your name</label>
               <input id="nm" className="fld" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
               <div style={{ marginTop: 22, borderBottom: '1px solid var(--ln)' }}>
-                {KINDS.map(([id, n, t], i) => <button key={id} type="button" className="b" aria-pressed={first === id} onClick={() => setFirst(id)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 66, padding: '9px 0', border: 0, borderTop: '1px solid var(--ln)', background: 'transparent', color: 'var(--tx)', fontSize: 16, textAlign: 'left', cursor: 'pointer' }}>
+                {KINDS.map(([id, n, t], i) => <button key={id} type="button" className="b" aria-pressed={first === id} onClick={() => setFirst(id)} style={{ display: 'flex', alignItems: 'center', gap: 16, width: '100%', minHeight: 66, padding: '9px 0', border: 0, borderTop: '1px solid var(--ln)', background: 'transparent', color: 'var(--tx)', fontSize: 16, textAlign: 'left', cursor: 'pointer' }}>
+                  <Seal id={id} size={30} color={first === id ? undefined : '#7D8794'} />
                   <span style={{ flex: 1, lineHeight: 1.35 }}><span style={{ display: 'block', fontWeight: 500 }}>{n}</span><span style={{ display: 'block', color: 'var(--mu)', fontSize: 15 }}>{t}</span></span>
                   <span style={{ color: 'var(--hot)', opacity: first === id ? 1 : 0 }}><Ic d={P.ok} size={20} w={2.2} /></span>
                 </button>)}

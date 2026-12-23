@@ -112,3 +112,13 @@ test('Studio pays back what it declines or cannot finish, and stops a loop of fa
   made.order = undefined; made.clip = Buffer.from('nothing'); const b = await startTask(me, 'studio', 'Rain', { shot: readShot({ kind: 'video' }) }); await b.work(); assert.equal(await bal(), 10_000_000); assert.equal((await taskView(me, b.id)).status, 'failed');
   await q(`update runs set cost_usd = 2 where task_id = $1`, [b.id]); await assert.rejects(startTask(me, 'studio', 'Rain'), /wait until tomorrow/);
 });
+test('the bill of the month adds up what was really spent, and tasks show their result', async () => {
+  const id = await made1(); script.work = [say('**Yes.** [See](https://a.example)')]; const b = await startTask(me, 'researcher', 'Compare'); await b.work();
+  script.work = [new Error('x')]; const c = await startTask(me, 'researcher', 'Compare again'); await c.work();
+  await q(`insert into ledger (user_id, micros, label, ref) values ($1, -2000000, 'Withdrawal', 'out:x' || $1), ($1, -170000, 'Your computer', 'desk:' || $1 || ':d'), ($1, -20000, 'Watch', 'watch:gone:1' || $1)`, [me]);
+  let o: any = await overview(me); assert.deepEqual(o.bill.map((r: any) => [r.worker, r.n, r.micros]), [['builder', 1, 1_000_000], ['computer', 1, 170_000], ['researcher', 1, 80_000], ['gone', 1, 20_000]]);
+  assert.equal(-o.week.reduce((n: number, r: any) => n + r.micros, 0), 1_270_000, 'a withdrawal is not spending');
+  const t = Object.fromEntries(o.tasks.map((x: any) => [x.id, x])); assert.match(t[id].site, /^[\w-]+\/1$/); assert.match(t[b.id].peek, /Yes/); assert.equal(t[c.id].peek, null);
+  await (await startTask(me, 'studio', 'A mug')).work(); await q('delete from tasks where id = $1', [id]); o = await overview(me); assert.equal(o.tasks[0].pic.name, 'Mug on stone.png'); assert.equal(o.bill.find((r: any) => r.worker === 'gone').micros, 1_020_000);
+  assert.equal((await overview(other)).bill.length, 0);
+});
