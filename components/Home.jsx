@@ -7,7 +7,7 @@ const CSS = "html{scroll-behavior:smooth}body{margin:0;background:#0B0E13}button
 export class Home extends Component {
 constructor(p) {
 super(p);
-this.state = { menu: false, j: 0, k: 6, hold: false, fk: 60, fh: false, fv: null, ap: '', tl: [1, 1, 1, 0, 1], ag: 0, by: 0, sc: [1, 1, 0], top: 0, coin: 0 };
+this.state = { menu: false, j: 0, k: 6, hold: false, fk: 60, fh: false, fv: null, ap: '', tl: [1, 1, 0, 1], ag: 0, by: 0, sc: [1, 1, 0], top: 0, coin: 0 };
 }
 componentDidMount() {
 if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -20,13 +20,13 @@ renderVals() {
 const s = this.state, k = s.k, set = (o) => () => this.setState(o);
 const J = [
 { name: 'Find a flight', who: 'Researcher', dot: '#F0B48C', title: 'Find a flight to Tokyo', ask: 'Find me a nonstop from Chicago to Tokyo in March, under $900.', steps: ['Opened three fare sites', 'Read 24 fares', 'Checked bag and change rules'], ans: 'March 12 is the best fit: nonstop, $812, one bag included. The cheaper ones have long stops.', url: 'fares.example/ord-tokyo', t: 'Chicago to Tokyo', sub: '24 fares', best: 2, rows: [['March 9', 'Nonstop, 13h 10m', 'No bag', '$894'], ['March 10', 'One stop, 24h', 'One bag', '$738'], ['March 12', 'Nonstop, 13h 05m', 'One bag', '$812'], ['March 14', 'Nonstop, 13h 20m', 'One bag', '$967'], ['March 17', 'One stop, 19h', 'No bag', '$779']], cur: [['60%', '30%'], ['34%', '42%'], ['70%', '58%'], ['40%', '80%'], ['78%', '55%']] },
-{ name: 'Sort the inbox', who: 'Assistant', dot: '#7FB0E8', title: 'Sort the inbox', ask: 'Sort my inbox. Leave only what needs an answer from me.', steps: ['Read 46 emails', 'Filed 42 of them', 'Drafted four replies'], ans: 'Four emails need you. The drafts are ready to read, and nothing has been sent.', url: 'mail.example/needs-you', t: 'Needs you', sub: '4 of 46', best: 0, rows: [['Dana Reyes', 'Contract dates', 'Draft ready', 'Today'], ['Marcus Lee', 'Invoice 214', 'Draft ready', 'Today'], ['Priya Nair', 'Photo shoot', 'Draft ready', 'Thu'], ['Tom Becker', 'Delivery slot', 'Draft ready', 'Fri']], cur: [['30%', '30%'], ['62%', '44%'], ['44%', '58%'], ['66%', '72%'], ['36%', '32%']] },
+{ name: 'Plan the week', who: 'Assistant', dot: '#7FB0E8', title: 'Plan the week', ask: 'Find two free hours this week for the contract review, and invite Dana.', steps: ['Read 18 events', 'Found four openings', 'Prepared the invite'], ans: 'Thursday at 2 pm has the most room. The invite for Dana is ready and goes out when you approve it.', url: 'calendar.example/this-week', t: 'Free this week', sub: '4 openings', best: 2, rows: [['Tuesday', '9 am to 11 am', 'Before a call', '2 h'], ['Wednesday', '3 pm to 5 pm', 'End of day', '2 h'], ['Thursday', '2 pm to 5 pm', 'All clear', '3 h'], ['Friday', '10 am to noon', 'Before lunch', '2 h']], cur: [['30%', '30%'], ['62%', '44%'], ['44%', '58%'], ['66%', '72%'], ['50%', '52%']] },
 { name: 'Chart the sales', who: 'Data Analyst', dot: '#8CC9A1', title: 'Chart the weekly sales', ask: 'Turn the sales sheet into one chart I can show on Monday.', steps: ['Opened 214 rows', 'Fixed 14 empty cells', 'Drew the chart'], ans: 'Week 7 is the best so far. I noted the two weeks that had missing days.', url: 'sheets.example/weekly-sales', t: 'Sales by week', sub: 'Thousand USD', best: 6, bar: [38, 52, 45, 61, 58, 74, 96, 80], rows: [], cur: [['24%', '70%'], ['44%', '60%'], ['60%', '50%'], ['76%', '34%'], ['80%', '30%']] }
 ];
 const c = J[s.j], cu = c.cur[Math.min(4, Math.floor(k / 1.4))], fin = k >= 6;
 const F = ['Large room, 4th floor', 'Thursday, 2 pm to 3 pm', 'Dana, Marcus and Priya'], L = F.map((x, i) => F.slice(0, i).join('').length);
 const fv = s.fv || F.map((x, i) => x.slice(0, Math.max(0, s.fk - L[i])));
-const T = [['Gmail', '/a/gmail.svg', 'Can read and draft'], ['Calendar', '/a/googlecalendar.svg', 'Can read and suggest times'], ['Sheets', '/a/googlesheets.svg', 'Can read, edits when you approve'], ['Notion', '/a/notion.svg', 'Can read'], ['GitHub', '/a/github.svg', 'Can read, asks before it writes']];
+const T = [['Calendar', '/a/googlecalendar.svg', 'Can read and suggest times'], ['Sheets', '/a/googlesheets.svg', 'Can read, edits when you approve'], ['Notion', '/a/notion.svg', 'Can read'], ['GitHub', '/a/github.svg', 'Can read, asks before it writes'], ['Gmail', '/a/gmail.svg', 'Coming later']];
 const on = (b) => b ? '#4C7FBF' : '#39424F';
 return {
 menu: s.menu, toggleMenu: set({ menu: !s.menu }),
@@ -39,8 +39,8 @@ rows: c.rows.map((r, i) => ({ a: r[0], b: r[1], c: r[2], d: r[3], bg: fin && i =
 bars: (c.bar || []).map((v, i) => ({ n: i + 1, h: (k > 1 ? v : 3) + '%', c: fin && i === c.best ? '#D98653' : '#7C9CC4' })),
 fWho: s.fh ? 'You have the mouse' : 'Assistant is typing', fLb: s.fh ? 'Hand back' : 'Take over', fRing: s.fh ? '3px' : '0px', fTake: set(s.fh ? { fh: false, fv: null, fk: 0 } : { fh: true, fv: F.slice() }),
 form: ['Room', 'When', 'Who is coming'].map((l, i) => ({ l, v: fv[i], ro: !s.fh, bc: !s.fh && s.fk >= L[i] && s.fk < L[i] + F[i].length ? '#4C7FBF' : '#CBD2DC', set: (e) => { const n = fv.slice(); n[i] = e.target.value; if (s.fh) this.setState({ fv: n }); } })),
-apT: s.ap === 'y' ? 'Approved. It is on its way.' : s.ap === 'n' ? 'Rejected. The draft is saved.' : 'Send this email?', apA: !s.ap, apB: !!s.ap, apY: set({ ap: 'y' }), apN: set({ ap: 'n' }), apR: set({ ap: '' }),
-tools: T.map((t, i) => ({ n: t[0], i: t[1], s: s.tl[i] ? t[2] : 'No access', on: !!s.tl[i], bg: on(s.tl[i]), ln: i === 4 ? 'transparent' : '#222833', flip: () => { const n = s.tl.slice(); n[i] = n[i] ? 0 : 1; this.setState({ tl: n }); } })),
+apT: s.ap === 'y' ? 'Approved. Dana has the invite.' : s.ap === 'n' ? 'Rejected. Nothing was added.' : 'Add this event?', apA: !s.ap, apB: !!s.ap, apY: set({ ap: 'y' }), apN: set({ ap: 'n' }), apR: set({ ap: '' }),
+tools: T.map((t, i) => ({ n: t[0], i: t[1], s: s.tl[i] || i === 4 ? t[2] : 'No access', later: i === 4, on: !!s.tl[i], bg: on(s.tl[i]), ln: i === 4 ? 'transparent' : '#222833', flip: () => { const n = s.tl.slice(); n[i] = n[i] ? 0 : 1; this.setState({ tl: n }); } })),
 agents: ['Recipe Scout', 'Bug Triage', 'Rent Finder'].map((n, i) => ({ n, on: i === s.ag, bc: i === s.ag ? '#F6F3F0' : '#38414F', bg: i === s.ag ? '#F6F3F0' : 'transparent', fg: i === s.ag ? '#11151C' : '#ECEEF2', pick: set({ ag: i }) })),
 agJob: ['Three quick dinners for four, no pork, with a shopping list by aisle.', 'Read new issues every morning and say which three matter most.', 'Two bedrooms near a train stop, under $2,400, sorted by commute.'][s.ag],
 bring: ['Claude Code', 'Codex'].map((n, i) => ({ n, on: i === s.by, bc: i === s.by ? '#F6F3F0' : '#38414F', bg: i === s.by ? '#F6F3F0' : 'transparent', fg: i === s.by ? '#11151C' : '#ECEEF2', pick: set({ by: i }) })),
@@ -49,7 +49,7 @@ byNote: ['Uses your own Claude account or API key', 'Uses your own ChatGPT accou
 agNote: ['May use the web and files', 'May use GitHub', 'May use the web'][s.ag],
 sched: [['Morning summary', 'Every day at 07:00'], ['Price watch', 'Every two hours'], ['Weekly report', 'Fridays at 16:00']].map((x, i) => ({ n: x[0], t: x[1], on: !!s.sc[i], bg: on(s.sc[i]), flip: () => { const n = s.sc.slice(); n[i] = n[i] ? 0 : 1; this.setState({ sc: n }); } })),
 mem: ['Keeps mornings free for deep work', 'Prefers window seats', 'Reports in US dollars', 'Dana handles contracts'].map((t) => ({ t })),
-team: [['Researcher', 'Reads the sources, checks them against each other, and gives one answer with links.', '$0.08'], ['Assistant', 'Sorts the inbox, drafts replies and keeps the calendar straight.', '$0.05'], ['Web Monitor', 'Watches a page, a coin or a wallet and writes when something happens.', '$0.02 a day'], ['Data Analyst', 'Cleans a messy spreadsheet and turns it into a chart you can show.', '$0.06'], ['Writer', 'Turns rough notes into a page that sounds like you.', '$0.06']].map((x) => ({ n: x[0], t: x[1], p: x[2] })),
+team: [['Researcher', 'Reads the sources, checks them against each other, and gives one answer with links.', '$0.08'], ['Assistant', 'Finds free time, prepares invites and works in your sheets, notes and code. Email comes later.', '$0.05'], ['Web Monitor', 'Watches a page, a coin or a wallet and writes when something happens.', '$0.02 a day'], ['Data Analyst', 'Cleans a messy spreadsheet and turns it into a chart you can show.', '$0.06'], ['Writer', 'Turns rough notes into a page that sounds like you.', '$0.06']].map((x) => ({ n: x[0], t: x[1], p: x[2] })),
 tops: [5, 20, 50].map((v, i) => ({ n: '$' + v, on: i === s.top, bc: i === s.top ? '#F0B48C' : '#2B323E', bg: i === s.top ? '#1E232C' : 'transparent', pick: set({ top: i }) })),
 coins: [['ETH', '/a/eth.svg'], ['SOL', '/a/sol.svg'], ['USDC', '/a/usdc.svg'], ['USDT', '/a/usdt.svg']].map((x, i) => ({ n: x[0], i: x[1], on: i === s.coin, bc: i === s.coin ? '#F0B48C' : '#2B323E', bg: i === s.coin ? '#1E232C' : 'transparent', pick: set({ coin: i }) })),
 enough: ['60', '250', '620'][s.top] + ' research tasks', payLb: 'Add $' + [5, 20, 50][s.top] + ' with ' + ['ETH', 'SOL', 'USDC', 'USDT'][s.coin]
@@ -157,11 +157,11 @@ return (
 <p style={{ color: "#A2ABBA", marginTop: "10px" }}>Reading and drafting it does alone. Sending, adding and changing wait for your approval.</p></div>
 <div style={{ background: "url('/a/sky.webp') center / cover", border: "1px solid #2B323E", borderRadius: "18px", padding: "clamp(16px, 3.4vw, 46px)" }}>
 <div style={{ boxShadow: "0 24px 50px -20px rgba(0,0,0,0.6)", background: "#171C25", border: "1px solid #2B323E", borderRadius: "12px", padding: "20px clamp(16px, 2.4vw, 26px)" }}>
-<div style={{ display: "flex", alignItems: "center", gap: "12px" }}><span style={{ display: "grid", placeItems: "center", width: "40px", height: "40px", borderRadius: "10px", background: "#FFFFFF" }}><img src="/a/gmail.svg" alt="" width="22" height="22" /></span>
+<div style={{ display: "flex", alignItems: "center", gap: "12px" }}><span style={{ display: "grid", placeItems: "center", width: "40px", height: "40px", borderRadius: "10px", background: "#FFFFFF" }}><img src="/a/googlecalendar.svg" alt="" width="22" height="22" /></span>
 <div style={{ lineHeight: "1.35" }}>
 <div style={{ fontWeight: "500" }}>{v.apT}</div>
-<div style={{ color: "#A2ABBA", fontSize: "15px" }}>To Dana Reyes, from Assistant</div></div></div>
-<p style={{ marginTop: "16px", padding: "15px 17px", background: "#0F131A", borderRadius: "10px", lineHeight: "1.55" }}>Hi Dana, the contract dates work on our side. Could we sign on Thursday at 2 pm?</p>
+<div style={{ color: "#A2ABBA", fontSize: "15px" }}>Calendar, from Assistant</div></div></div>
+<p style={{ marginTop: "16px", padding: "15px 17px", background: "#0F131A", borderRadius: "10px", lineHeight: "1.55" }}>Contract review, Thursday from 2 pm to 4 pm. Dana Reyes gets an invite.</p>
 <div style={{ display: "flex", gap: "10px", marginTop: "16px" }}>
 {v.apA && <>
 <button className="b" onClick={v.apY} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", height: "50px", padding: "0 24px", borderRadius: "99px", border: "0", background: "#F6F3F0", color: "#11151C", fontSize: "17px", fontWeight: "500", textDecoration: "none", whiteSpace: "nowrap", cursor: "pointer", height: "44px", fontSize: "16px", borderRadius: "10px", padding: "0 20px" }}>Approve</button>
@@ -179,7 +179,7 @@ return (
 <div style={{ flex: "1", minWidth: "0", lineHeight: "1.35" }}>
 <div style={{ fontWeight: "500" }}>{t.n}</div>
 <div style={{ color: "#A2ABBA", fontSize: "15px" }}>{t.s}</div></div>
-<button className="sw" role="switch" aria-checked={t.on} aria-label={t.n} onClick={t.flip} style={{ background: t.bg }} /></div></F>)}</div></div></div>
+{!t.later && <button className="sw" role="switch" aria-checked={t.on} aria-label={t.n} onClick={t.flip} style={{ background: t.bg }} />}</div></F>)}</div></div></div>
 <div className="row">
 <div>
 <h3 style={{ fontSize: "23px", fontWeight: "500", letterSpacing: "-0.015em" }}>Make a worker of your own</h3>

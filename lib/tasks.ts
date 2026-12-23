@@ -1,7 +1,7 @@
 import { alarm } from './alarm';
 import type { StepNote } from '../worker/worker';
 import type { Seen, Watch } from '../worker/monitor';
-import { appTools, doAction } from './apps';
+import { appOpen, appTools, doAction } from './apps';
 import { q, tx, type Q, type Row } from './db';
 import { lendBrowser, tendDesks } from './desk';
 import { fileName, learn, lookAt, planWatch, split, work } from './engine';
@@ -188,6 +188,7 @@ async function brief(userId: string, taskId: string, runId: string, worker: stri
   const now = new Intl.DateTimeFormat('en-US', { timeZone: me.tz, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
   const about = [`Name: ${me.name}`, `Local time: ${now} (${me.tz})`, ...mem.map((m) => m.line)];
   if (role.apps.length) about.push(apps.names.length ? `Connected apps: ${apps.names.join(', ')}` : 'No apps are connected yet.');
+  if (role.apps.includes('gmail') && !apps.names.includes('Gmail') && !(await appOpen('gmail', userId))) about.push('Email cannot be connected to Worvane yet. If the task needs it, say so and do not send the user to the Apps page for it.');
   const facts = [
     'About the user:\n' + about.map((l) => `- ${l}`).join('\n'),
     files.length ? 'Files: ' + files.map((f) => f.name).join(', ') : '',
@@ -575,7 +576,7 @@ export async function setWatch(userId: string, id: string, o: { on?: boolean; ev
 
 /** Everything the dashboard shows. */
 export async function overview(userId: string) {
-  const [[notice], [money], tasks, watches, plans, approvals, files, workers, ledger, memory, week] = await Promise.all([
+  const [[notice], [money], tasks, watches, plans, approvals, files, workers, ledger, memory, week, on, mail] = await Promise.all([
     q(`select value from settings where key = 'notice'`),
     q('select coalesce(sum(micros), 0)::float8 as n from ledger where user_id = $1', [userId]),
     q(`select t.id, t.worker, t.title, t.status, t.unread, t.updated_at, coalesce(-(select sum(l.micros) from ledger l where l.user_id = t.user_id and (l.ref in (select r.id from runs r where r.task_id = t.id) or l.ref in (select 'back:' || r.id from runs r where r.task_id = t.id) or l.ref like 'watch:' || t.id || ':%')), 0)::float8 as spent,
@@ -589,8 +590,10 @@ export async function overview(userId: string) {
     q('select id::int as id, micros::float8 as micros, label, at from ledger where user_id = $1 order by id desc limit 30', [userId]),
     q('select id, line from memory where user_id = $1 order by at', [userId]),
     q(`select at, micros::float8 as micros from ledger where user_id = $1 and at > now() - interval '7 days' and (micros < 0 or ref like 'back:%')`, [userId]),
+    q('select app from apps where user_id = $1 and is_on', [userId]),
+    appOpen('gmail', userId),
   ]);
-  return { notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week };
+  return { apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week };
 }
 
 export async function taskView(userId: string, id: string) {
