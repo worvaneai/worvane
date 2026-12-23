@@ -37,5 +37,7 @@ export async function giveFree(t: Q, userId: string, kind: string, value: string
   if (ok) await addMoney(t, userId, FREE, FREE_LABEL, 'free:' + userId);
   return !!ok;
 }
+/** A sign-in that was added to an account cannot start a new one for another free task. */
+export const noFree = (t: Q, kind: string, value: string) => t(`insert into freed (who, at) values ($1, now() - interval '2 days') on conflict (who) do nothing`, [mark(same(kind, value))]);
 /** Whether any money of this account was more than the free task. */
 export const paidOnce = async (userId: string) => !!(await q(`select 1 from ledger where user_id = $1 and micros > 0 and ref not like 'free:%' and ref not like 'back:%' limit 1`, [userId])).length;

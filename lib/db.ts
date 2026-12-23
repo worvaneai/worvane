@@ -10,7 +10,7 @@ interface Db {
 /** Money is kept in micro-dollars, 1,000,000 to the dollar, and only ever added to the ledger. */
 const SCHEMA = `
 create table if not exists users (id text primary key, name text not null default '', first_worker text, tz text not null default 'UTC', created_at timestamptz not null default now());
-create table if not exists identities (kind text not null, value text not null, user_id text not null references users(id) on delete cascade, primary key (kind, value));
+create table if not exists identities (kind text not null, value text not null, user_id text not null references users(id) on delete cascade, at timestamptz not null default now(), primary key (kind, value));
 create table if not exists sessions (hash text primary key, user_id text not null references users(id) on delete cascade, expires_at timestamptz not null);
 create table if not exists proofs (id text primary key, kind text not null, value text not null, secret text not null, tries int not null default 0, expires_at timestamptz not null);
 create table if not exists limits (key text primary key, n int not null, until timestamptz not null);

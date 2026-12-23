@@ -6,10 +6,11 @@ import { createPublicClient, getAddress, http, isAddress, recoverMessageAddress 
 import { base, mainnet } from 'viem/chains';
 import { q, tx } from './db';
 import { ownsWorvane } from './alarm';
-import { giveFree } from './free';
+import { giveFree, noFree } from './free';
 import { Say, ip, newId } from './http';
 import { emailReady, sendMail } from './mail';
 import { addMoney } from './money';
+import { notify } from './notify';
 
 const COOKIE = 'wv';
 const DAYS = 30;
@@ -68,10 +69,56 @@ export async function enter(kind: 'email' | 'eth' | 'sol' | 'google', value: str
   return { isNew: u.isNew };
 }
 
+/* More than one way in, so that a lost wallet does not cost anyone their account */
+
+type Way = 'email' | 'eth' | 'sol';
+const NAME = { email: 'email', eth: 'Ethereum wallet', sol: 'Solana wallet' };
+export const WAYS_MOST = 6;
+/** Someone who got into an account must not be able to add a way of their own and then drop the owner's. */
+const SETTLED = `interval '3 days'`;
+export const waysOf = (userId: string) => q('select kind, value, at from identities where user_id = $1 order by at, kind', [userId]);
+
+/** Tells the user everywhere about a change that a thief would make too. */
+async function warn(userId: string, text: string, also: string[] = []) {
+  await notify(userId, text);
+  if (!emailReady()) return;
+  const mails = new Set([...(await q(`select value from identities where user_id = $1 and kind = 'email'`, [userId])).map((r) => r.value as string), ...also]);
+  for (const m of mails) await sendMail(m, 'A change to how you sign in to Worvane', text).catch(() => {});
+}
+/** Ties a proven email or wallet to an account that is already signed in. */
+export async function addWay(userId: string, kind: Way, value: string) {
+  await tx(async (t) => {
+    await t('select id from users where id = $1 for update', [userId]);
+    const [n] = await t('select count(*)::int as n from identities where user_id = $1', [userId]);
+    if (n.n >= WAYS_MOST) throw new Say(`${WAYS_MOST} ways to sign in is the most. Remove one first.`);
+    const [mine] = await t('insert into identities (kind, value, user_id) values ($1, $2, $3) on conflict do nothing returning kind', [kind, value, userId]);
+    if (!mine) {
+      const [had] = await t('select user_id from identities where kind = $1 and value = $2', [kind, value]);
+      throw new Say(had?.user_id === userId ? `That ${NAME[kind]} is already on this account.` : `That ${NAME[kind]} has a Worvane account of its own. Withdraw its balance and delete that account first, or use another one.`, 409);
+    }
+    await noFree(t, kind, value);
+  });
+  await warn(userId, `You can now also sign in to Worvane with the ${NAME[kind]} ${value}. Not you? Remove it on your Account page, choose "Sign out on every device", and write to us on the Help page.`);
+  return { added: true };
+}
+export async function dropWay(userId: string, kind: string, value: string) {
+  await tx(async (t) => {
+    await t('select id from users where id = $1 for update', [userId]);
+    const all = await t(`select kind, value, at < now() - ${SETTLED} as settled from identities where user_id = $1`, [userId]);
+    if (!all.some((w) => w.kind === kind && w.value === value)) throw new Say('That way to sign in is already gone.', 404);
+    const rest = all.filter((w) => w.kind !== kind || w.value !== value);
+    if (!rest.length) throw new Say('This is the only way into your account. Add another one first.');
+    if (!rest.some((w) => w.settled)) throw new Say('For your safety, this one can be removed once another way has been on your account for three days.');
+    await t('delete from identities where user_id = $1 and kind = $2 and value = $3', [userId, kind, value]);
+  });
+  const name = NAME[kind as Way] ?? kind;
+  await warn(userId, `The ${name} ${value} can no longer sign in to your Worvane account. Not you? Write to us on the Help page now.`, kind === 'email' ? [value] : []);
+}
+
 /* Wallets */
 
 /** The server writes the message and keeps it, so the browser cannot change what gets signed. */
-export async function walletMessage(kind: 'eth' | 'sol', address: string, origin: string) {
+export async function walletMessage(kind: 'eth' | 'sol', address: string, origin: string, to?: User) {
   if (kind === 'eth') {
     if (!isAddress(address, { strict: false })) throw new Say('That is not an Ethereum address.');
     address = getAddress(address);
@@ -82,20 +129,23 @@ export async function walletMessage(kind: 'eth' | 'sol', address: string, origin
     } catch {}
     if (!ok) throw new Say('That is not a Solana address.');
   }
-  const id = randomBytes(16).toString('hex');
+  // Adding a wallet has words of its own, so a signature for one can never be used for the other.
+  const id = (to ? to.id + '.' : '') + randomBytes(16).toString('hex');
   const url = new URL(origin);
   const now = Date.now();
-  const message = `${url.host} wants you to sign in with your ${kind === 'eth' ? 'Ethereum' : 'Solana'} account:\n${address}\n\nSign in to Worvane. This costs nothing and moves no funds.\n\nURI: ${url.origin}\nVersion: 1\nChain ID: ${kind === 'eth' ? '1' : 'mainnet'}\nNonce: ${id}\nIssued At: ${new Date(now).toISOString()}\nExpiration Time: ${new Date(now + 600_000).toISOString()}`;
-  await q(`insert into proofs (id, kind, value, secret, expires_at) values ($1, $2, $3, $4, now() + interval '10 minutes')`, [id, kind, address, message]);
+  const message = `${url.host} wants you to sign in with your ${kind === 'eth' ? 'Ethereum' : 'Solana'} account:\n${address}\n\n${to ? `Add this wallet to the Worvane account of ${to.name.replace(/[^\p{L}\p{N} .'-]/gu, '') || to.id}. From then on it can sign in there.` : 'Sign in to Worvane.'} This costs nothing and moves no funds.\n\nURI: ${url.origin}\nVersion: 1\nChain ID: ${kind === 'eth' ? '1' : 'mainnet'}\nNonce: ${id}\nIssued At: ${new Date(now).toISOString()}\nExpiration Time: ${new Date(now + 600_000).toISOString()}`;
+  await q(`insert into proofs (id, kind, value, secret, expires_at) values ($1, $2, $3, $4, now() + interval '10 minutes')`, [id, (to ? 'add-' : '') + kind, address, message]);
   return { id, message };
 }
 
-export async function walletCheck(id: string, signature: string) {
+export async function walletCheck(id: string, signature: string, to?: User) {
+  if (id.includes('.') && id.split('.')[0] !== to?.id) throw new Say('Please sign in again.', 401, 'signed-out');
   // Taken out first, so one message can be used once.
-  const [p] = await q(`delete from proofs where id = $1 and kind in ('eth', 'sol') and expires_at > now() returning kind, value, secret`, [id]);
+  const [p] = await q(`delete from proofs where id = $1 and kind in ('eth', 'sol', 'add-eth', 'add-sol') and expires_at > now() returning kind, value, secret`, [id]);
   if (!p) throw new Say('That request ran out. Please sign again.');
+  const kind = p.kind.replace('add-', '') as 'eth' | 'sol';
   let ok = false;
-  if (p.kind === 'sol') {
+  if (kind === 'sol') {
     try {
       ok = ed25519.verify(base64.decode(signature), new TextEncoder().encode(p.secret), base58.decode(p.value));
     } catch {}
@@ -108,29 +158,30 @@ export async function walletCheck(id: string, signature: string) {
     }
   }
   if (!ok) throw new Say('The signature does not match that wallet.', 401);
-  return enter(p.kind, p.value);
+  return p.kind === kind ? enter(kind, p.value) : addWay(to!.id, kind, p.value);
 }
 
 /* Email */
 
 export const googleReady = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 export { emailReady };
-export async function sendCode(email: string) {
+const codeId = (email: string, to?: User) => (to ? `add:${to.id}:` : 'email:') + email;
+export async function sendCode(email: string, to?: User) {
   if (!emailReady()) throw new Say('Email sign-in is not open yet. Please use a wallet.', 503);
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-  const id = `email:${email}`;
+  const id = codeId(email, to);
   await q(`insert into proofs (id, kind, value, secret, expires_at) values ($1, 'email', $2, $3, now() + interval '10 minutes') on conflict (id) do update set secret = excluded.secret, tries = 0, expires_at = excluded.expires_at`, [id, email, sha(id + code)]);
-  if (!(await sendMail(email, `${code} is your Worvane code`, `Your code is ${code}. It works for 10 minutes.
+  if (!(await sendMail(email, `${code} is your Worvane code`, `${to ? `Your code to add this email to the Worvane account of ${to.name || 'someone'} is ${code}.` : `Your code is ${code}.`} It works for 10 minutes.
 
 If you did not ask for it, ignore this email.`))) throw new Say('We could not send the email. Please try again.', 502);
 }
-export async function checkCode(email: string, code: string) {
-  const id = `email:${email}`;
+export async function checkCode(email: string, code: string, to?: User) {
+  const id = codeId(email, to);
   const [p] = await q('update proofs set tries = tries + 1 where id = $1 and expires_at > now() and tries < 5 returning secret', [id]);
   if (!p) throw new Say('That code ran out. Ask for a new one.');
   if (!timingSafeEqual(Buffer.from(p.secret), Buffer.from(sha(id + code)))) throw new Say('That code is not right.', 401);
   await q('delete from proofs where id = $1', [id]);
-  return enter('email', email);
+  return to ? addWay(to.id, 'email', email) : enter('email', email);
 }
 
 /* Google sign-in and app connections */

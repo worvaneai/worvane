@@ -41,7 +41,8 @@ export async function askPayout(userId: string, usd: number, chain: string, to: 
   if (!Number.isFinite(micros) || micros < OUT_MIN) throw new Say('The least you can withdraw is $5.');
   to = place(chain, to);
   const id = newId();
-  const known = (await q('select value from identities where user_id = $1', [userId])).some((r) => r.value.toLowerCase() === to.toLowerCase());
+  // A wallet that was only just added says nothing about who is asking.
+  const known = (await q(`select i.value from identities i join users u on u.id = i.user_id where i.user_id = $1 and (i.at < now() - interval '3 days' or i.at < u.created_at + interval '1 minute')`, [userId])).some((r) => r.value.toLowerCase() === to.toLowerCase());
   await tx(async (t) => {
     await t('select id from users where id = $1 for update', [userId]);
     if ((await t(`select 1 from payouts where user_id = $1 and status = 'waiting'`, [userId])).length) throw new Say('One withdrawal is already on its way. Wait for it, or cancel it first.');

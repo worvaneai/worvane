@@ -28,18 +28,18 @@ export function watchWallets(set) {
 }
 
 const refused = (e) => e?.code === 4001 || /reject|denied|cancel/i.test(e?.message ?? '');
-export async function walletSignIn(w, api) {
+export async function walletSignIn(w, api, add = false) {
   try {
     if (w.kind === 'eth') {
       const [address] = await w.provider.request({ method: 'eth_requestAccounts' });
-      const { id, message } = await api('auth/wallet', 'POST', { kind: 'eth', address });
+      const { id, message } = await api('auth/wallet', 'POST', { kind: 'eth', address, add });
       const hex = '0x' + [...new TextEncoder().encode(message)].map((b) => b.toString(16).padStart(2, '0')).join('');
       const signature = await w.provider.request({ method: 'personal_sign', params: [hex, address] });
       return await api('auth/wallet', 'POST', { id, signature });
     }
     const c = await w.provider.connect();
     const address = (c?.publicKey ?? w.provider.publicKey).toString();
-    const { id, message } = await api('auth/wallet', 'POST', { kind: 'sol', address });
+    const { id, message } = await api('auth/wallet', 'POST', { kind: 'sol', address, add });
     const s = await w.provider.signMessage(new TextEncoder().encode(message), 'utf8');
     const bytes = s?.signature ?? s;
     return await api('auth/wallet', 'POST', { id, signature: btoa(String.fromCharCode(...bytes)) });

@@ -582,7 +582,7 @@ export async function setWatch(userId: string, id: string, o: { on?: boolean; ev
 
 /** Everything the dashboard shows. */
 export async function overview(userId: string) {
-  const [[notice], [money], tasks, watches, plans, approvals, files, workers, ledger, memory, week, on, mail] = await Promise.all([
+  const [[notice], [money], tasks, watches, plans, approvals, files, workers, ledger, memory, week, on, mail, [ways]] = await Promise.all([
     q(`select value from settings where key = 'notice'`),
     q('select coalesce(sum(micros), 0)::float8 as n from ledger where user_id = $1', [userId]),
     q(`select t.id, t.worker, t.title, t.status, t.unread, t.updated_at, coalesce(-(select sum(l.micros) from ledger l where l.user_id = t.user_id and (l.ref in (select r.id from runs r where r.task_id = t.id) or l.ref in (select 'back:' || r.id from runs r where r.task_id = t.id) or l.ref like 'watch:' || t.id || ':%')), 0)::float8 as spent,
@@ -598,8 +598,9 @@ export async function overview(userId: string) {
     q(`select at, micros::float8 as micros from ledger where user_id = $1 and at > now() - interval '7 days' and (micros < 0 or ref like 'back:%')`, [userId]),
     q('select app from apps where user_id = $1 and is_on', [userId]),
     appOpen('gmail', userId),
+    q('select count(*)::int as n from identities where user_id = $1', [userId]),
   ]);
-  return { apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week };
+  return { ways: ways.n as number, apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week };
 }
 
 export async function taskView(userId: string, id: string) {

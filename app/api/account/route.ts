@@ -1,6 +1,13 @@
-import { mustUser } from '@/lib/auth';
-import { q } from '@/lib/db';
-import { route } from '@/lib/http';
+import { dropWay, emailReady, googleReady, mustUser, waysOf } from '@/lib/auth';
+import { body, limit, route, str } from '@/lib/http';
 
-/** How this account signs in. */
-export const GET = route(async () => ({ ways: await q('select kind, value from identities where user_id = $1 order by kind', [(await mustUser()).id]) }));
+/** How this account signs in, and what could be added. */
+export const GET = route(async () => ({ ways: await waysOf((await mustUser()).id), email: emailReady(), google: googleReady() }));
+/** Removes one way to sign in. */
+export const DELETE = route(async (req) => {
+  const u = await mustUser();
+  await limit(`way:${u.id}`, 20, 3600);
+  const b = await body(req);
+  await dropWay(u.id, str(b.kind, 10), str(b.value, 200));
+  return { ok: true };
+});
