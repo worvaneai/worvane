@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Google, Ic, Mark, P, api } from './bits';
-import { Scene } from './Scene';
+import { HOUSE_CSS, Night } from './House';
 import { Seal } from './Seal';
 import { WORKERS } from '@/lib/workers';
 import { walletApps, walletSignIn, watchWallets } from './wallets';
@@ -13,19 +13,19 @@ button,input{font-family:inherit}p,h1{margin:0}p{text-wrap:pretty}a{color:inheri
 :focus-visible{outline:2px solid var(--hot);outline-offset:2px}
 .b{transition:opacity .18s,background .18s,border-color .18s}.b:hover{opacity:.87}
 .two{position:relative;min-height:100vh;min-height:100dvh;background:var(--bg);overflow:hidden}
-.pic{position:absolute;inset:0 0 0 34%;--w:max(118%,1250px,178vh);--b:-12%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 46%);mask-image:linear-gradient(90deg,transparent,#000 46%)}
-.frm{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:14px 32px 28px;box-sizing:border-box;width:min(100%,640px)}
-.in{width:100%;max-width:410px;margin:auto 0;padding:36px 0;margin-left:clamp(0px,5.5vw,110px)}
-.in h1{font-weight:480;letter-spacing:-.034em;text-wrap:balance;font-size:clamp(38px,3.7vw,54px);line-height:1.04;color:var(--tx)}
+.pic{position:absolute;inset:0 0 0 46%;border-left:1px solid var(--ln);overflow:hidden}.ds{position:absolute;inset:0}.ds>div{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%)}.mbl{display:none}
+.frm{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:10px 32px 24px;box-sizing:border-box;width:min(100%,46%)}
+.in{width:100%;max-width:420px;margin:auto;padding:36px 0}
+.in h1{font-weight:500;letter-spacing:-.05em;text-wrap:balance;font-size:clamp(38px,3.7vw,56px);line-height:1.04;color:var(--tx)}
 .sub{color:var(--mu);font-size:17px;margin-top:12px}
-.opt{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;height:60px;padding:0 22px 0 16px;border:0;border-radius:99px;background:rgba(255,255,255,.1);color:var(--tx);font-size:17px;font-weight:520;cursor:pointer;text-decoration:none}
-.main{width:100%;height:56px;border:0;border-radius:99px;font-size:17px;font-weight:560;cursor:pointer;background:var(--hot);color:var(--ink)}
+.opt{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;height:60px;padding:0 22px 0 16px;border:1px solid rgba(255,255,255,.24);border-radius:4px;background:none;color:var(--tx);font-size:17px;font-weight:520;cursor:pointer;text-decoration:none}
+.main{width:100%;height:56px;border:0;border-radius:4px;font-size:17px;font-weight:560;cursor:pointer;background:var(--hot);color:var(--ink)}
 .lbl{display:block;font-size:16px;font-weight:500;margin-bottom:8px}
-.fld{display:block;width:100%;box-sizing:border-box;height:56px;border:1px solid var(--bd);border-radius:14px;background:var(--bg);color:var(--tx);font-size:17px;padding:0 16px}
+.fld{display:block;width:100%;box-sizing:border-box;height:56px;border:1px solid var(--bd);border-radius:4px;background:var(--bg);color:var(--tx);font-size:17px;padding:0 16px}
 .lnk{border:0;background:transparent;padding:10px 0;color:var(--tx);font-size:16px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#6B7585;cursor:pointer}
 .alert{color:var(--hot);font-size:15px;min-height:23px;margin-top:8px}
 input::placeholder{color:var(--mu);opacity:1}
-@media (max-width:900px){.pic{inset:0 0 auto;height:250px;--wp:max(100%,440px);--tp:-150px;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}.frm{padding:11px 20px 28px;width:100%}.in{margin:0 auto;padding:150px 0 34px}}
+@media (max-width:900px){.pic{inset:0 0 auto;height:300px;border:0;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}.ds{display:none}.mbl{display:block;width:178%;margin:0 0 0 -8%}.frm{padding:8px 20px 28px;width:100%}.in{margin:0 auto;padding:236px 0 34px;max-width:none}}
 `;
 // Builder and Studio cost more than the free first task, so they are not offered as the first one.
 const KINDS = Object.entries(WORKERS).filter(([id]) => !['builder', 'studio'].includes(id)).map(([id, w]) => [id, w.name, w.does]);
@@ -68,7 +68,7 @@ export function SignIn({ email: mail, google, setup }) {
 
   return (
     <main style={{ fontSize: 16, lineHeight: 1.5, position: 'relative' }}>
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: HOUSE_CSS + CSS }} />
       <div className="two">
         <div className="frm">
           <Link className="top" href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 11, alignSelf: 'flex-start', minHeight: 44, fontSize: 20, fontWeight: 560, letterSpacing: '-.01em', color: 'var(--tx)', textDecoration: 'none' }}><Mark size={24} />Worvane</Link>
@@ -77,13 +77,13 @@ export function SignIn({ email: mail, google, setup }) {
             {wait && <><h1 role="status">{wait}</h1><p className="sub">This takes a moment.</p></>}
 
             {!wait && step === 'start' && <>
-              <h1>Sign in to Worvane</h1>
+              <h1>Come in, <span className="it">the lights are on</span></h1>
               <p className="sub">No subscription and no password. New here? The same button makes your account.</p>
               <div style={{ display: 'grid', gap: 10, marginTop: 28 }}>
                 {google && <a className="b opt" href="/api/connect?app=login"><Google />Continue with Google</a>}
-                {list.map((w) => <button key={w.key} className="b opt" onClick={run('Waiting for your wallet', async () => entered(await walletSignIn(w, api)))}><img src={w.icon} alt="" width="30" height="30" style={{ borderRadius: 7 }} />{w.name}</button>)}
+                {list.map((w) => <button key={w.key} className="b opt" onClick={run('Waiting for your wallet', async () => entered(await walletSignIn(w, api)))}><img src={w.icon} alt="" width="30" height="30" style={{ borderRadius: 4 }} />{w.name}</button>)}
                 {!list.length && phone.map((a) => <a key={a.name} className="b opt" href={a.href}><img src={a.icon} alt="" width="30" height="30" />{a.name}</a>)}
-                {!list.length && !phone.length && wallets && <div style={{ background: 'var(--pan)', borderRadius: 14, padding: '18px 20px', color: 'var(--sf)' }}>No wallet found in this browser. Add <a href="https://metamask.io/download" target="_blank" rel="noopener noreferrer">MetaMask</a> or <a href="https://phantom.com/download" target="_blank" rel="noopener noreferrer">Phantom</a>, then reload this page.</div>}
+                {!list.length && !phone.length && wallets && <div style={{ background: 'var(--pan)', borderRadius: 4, padding: '18px 20px', color: 'var(--sf)' }}>No wallet found in this browser. Add <a href="https://metamask.io/download" target="_blank" rel="noopener noreferrer">MetaMask</a> or <a href="https://phantom.com/download" target="_blank" rel="noopener noreferrer">Phantom</a>, then reload this page.</div>}
               </div>
               <p className="sub" style={{ fontSize: 15 }}>You sign a short message to prove the wallet is yours. It costs nothing and moves no funds.</p>
               {mail && <>
@@ -101,7 +101,7 @@ export function SignIn({ email: mail, google, setup }) {
               <h1>Check your email</h1><p className="sub">We sent a code to {email.trim()}.</p>
               <form style={{ marginTop: 26 }} onSubmit={run('Checking your code', async () => entered(await api('auth/email', 'POST', { email, code })))}>
                 <label className="lbl" htmlFor="cd">Six-digit code</label>
-                <input id="cd" className="fld" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} style={{ height: 64, fontSize: 28, letterSpacing: '0.3em', fontVariantNumeric: 'tabular-nums' }} />
+                <input id="cd" className="fld" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} style={{ height: 64, fontSize: 28, letterSpacing: '0.3em' }} />
                 <button className="b main" type="submit" disabled={code.length < 6} style={{ marginTop: 14, ...(code.length < 6 && { background: 'var(--off)', color: 'var(--sf)' }) }}>Continue</button>
               </form>
               <p className="alert" role="alert">{err}</p>
@@ -125,7 +125,7 @@ export function SignIn({ email: mail, google, setup }) {
           </div>
           <p style={{ color: 'var(--mu)', fontSize: 15 }}>By continuing you accept the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy policy</Link>.</p>
         </div>
-        <div className="pic" aria-hidden="true"><Scene /></div>
+        <div className="pic" aria-hidden="true"><div className="ds"><Night tall /></div><div className="mbl"><Night /></div></div>
       </div>
     </main>
   );

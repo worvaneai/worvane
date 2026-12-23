@@ -8,9 +8,8 @@ const SIGN = {
   assistant: ['o', 'o', 'tr', 'tl'], // a face
   writer: ['s', 'bl', 's', 's'], // a page
 };
-/** The colors of the sky over the valley, from night to morning. */
-export const TINT = { researcher: '#A9C3E0', builder: '#F2CC5C', studio: '#CDB0E4', analyst: '#8FD0C0', monitor: '#F0B48C', assistant: '#F2A9A0', writer: '#E9E3D3' };
-export const tint = (id) => TINT[id] ?? '#C9CED8';
+/** The light of the lamps. */
+export const tint = () => '#F0B48C';
 const own = (id) => { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return [0, 1, 2, 3].map((i) => ['br', 'bl', 'tr', 'tl', 'o', 's'][(h >>> (i * 5)) % 6]); };
 const tile = (k, x, y) => {
   if (k === 's') return `M${x} ${y}h40v40h-40z`;

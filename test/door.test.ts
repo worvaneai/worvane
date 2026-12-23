@@ -16,7 +16,7 @@ test('nobody gets in without the link until the site is opened', async () => {
   for (const p of ['/', '/app', '/sign-in', '/in/wrong', '/api/auth/wallet', '/api/telegramx', '//api/me']) assert.ok(!passes(go(p, 'door=wrong')), p);
   assert.equal(go('/api/tasks', 'door=wrong').status, 403);
   const r = go('/in/' + code); assert.equal(r.status, 307); assert.match(r.headers.get('set-cookie')!, /door=abcdefghij1234567890.*HttpOnly/i);
-  assert.ok(passes(go('/app', 'door=' + code))); assert.ok(passes(go('/a/night.webp'))); assert.ok(passes(go('/api/telegram')));
+  assert.ok(passes(go('/app', 'door=' + code))); assert.ok(passes(go('/h/wide.webp'))); assert.ok(passes(go('/api/telegram')));
   assert.ok(passes(go('/s/bakery/', '', 'sites.test'))); assert.equal(go('/app', '', 'sites.test').status, 404); assert.equal(go('/s/bakery/', 'door=' + code).status, 404);
   process.env.OPEN = 'yes'; assert.ok(passes(go('/')));
 });

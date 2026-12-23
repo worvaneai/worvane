@@ -5,7 +5,7 @@ import { api } from './bits';
 import { payWith, watchWallets } from './wallets';
 
 const NOTE = { fontSize: 15, color: 'var(--mu)' };
-const pick = (on) => ({ border: 0, boxShadow: on ? 'inset 0 0 0 2px var(--hot)' : 'none', background: on ? 'var(--up)' : 'var(--pan)', color: 'var(--tx)', borderRadius: 14, fontWeight: 520, cursor: 'pointer' });
+const pick = (on) => ({ border: 0, boxShadow: on ? 'inset 0 0 0 2px var(--hot)' : 'none', background: on ? 'var(--up)' : 'var(--pan)', color: 'var(--tx)', borderRadius: 4, fontWeight: 520, cursor: 'pointer' });
 export function AddMoney({ load }) {
   const [chains, setChains] = useState(null);
   const [closed, setClosed] = useState(false);
@@ -47,14 +47,14 @@ export function AddMoney({ load }) {
   if (state === 'paid') return <div role="status"><div style={{ fontSize: 20, fontWeight: 500 }}>${o.usd} is on your balance</div><button className="b btn gh" onClick={() => { setO(null); setState(''); setTx(''); }} style={{ marginTop: 14 }}>Add more</button></div>;
   if (o) {
     const mine = wallets.filter((w) => w.kind === (o.chain === 'solana' ? 'sol' : 'eth'));
-    const line = (k, label, v, big) => <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderTop: '1px solid var(--ln)' }}><span style={{ flex: 1, minWidth: 0 }}><span style={{ ...NOTE, display: 'block' }}>{label}</span><span style={{ display: 'block', overflowWrap: 'anywhere', fontSize: big ? 21 : 16, fontWeight: big ? 500 : 400, fontVariantNumeric: 'tabular-nums' }}>{v}</span></span><button className="b btn gh" onClick={() => copy(k, k === 'amount' ? o.amount : v)} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>{copied === k ? 'Copied' : 'Copy'}</button></div>;
+    const line = (k, label, v, big) => <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderTop: '1px solid var(--ln)' }}><span style={{ flex: 1, minWidth: 0 }}><span style={{ ...NOTE, display: 'block' }}>{label}</span><span style={{ display: 'block', overflowWrap: 'anywhere', fontSize: big ? 21 : 16, fontWeight: big ? 500 : 400 }}>{v}</span></span><button className="b btn gh" onClick={() => copy(k, k === 'amount' ? o.amount : v)} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>{copied === k ? 'Copied' : 'Copy'}</button></div>;
     return <div ref={top}>
       {state === 'seen' ? <div role="status" style={{ marginBottom: 14 }}><div style={{ fontSize: 20, fontWeight: 500 }}>Payment found</div><p style={{ ...NOTE, fontSize: 16 }}>Waiting for {CHAINS[o.chain].name} to confirm it. You can leave this page.</p></div>
         : <div style={{ marginBottom: 14 }}><div style={{ fontSize: 20, fontWeight: 500 }}>Send ${o.usd} in {o.coin} on {CHAINS[o.chain].name}</div><p style={{ ...NOTE, fontSize: 16 }}>Send this exact amount, down to the last digit. The price holds for 30 minutes.</p></div>}
       {state !== 'seen' && <>
         <div style={{ display: 'grid', gap: 9, marginBottom: 14 }}>{mine.map((w) => <button key={w.key} className="b btn" disabled={!!busy} onClick={() => act('wallet', async () => settle(await payWith(w, o, api)))} style={{ height: 50, fontSize: 17 }}><img src={w.icon} alt="" width="24" height="24" style={{ borderRadius: 6 }} />{busy === 'wallet' ? 'Check your wallet' : `Pay with ${w.name}`}</button>)}</div>
         {line('amount', 'Amount', `${o.amount} ${o.coin}`, true)}{line('to', `Address on ${CHAINS[o.chain].name}`, o.address)}
-        <form onSubmit={(e) => { e.preventDefault(); act('tx', async () => settle(await api('pay/' + o.id, 'POST', { tx }))); }} style={{ borderTop: '1px solid var(--ln)', paddingTop: 14 }}><label htmlFor="tx" style={{ display: 'block' }}>Sent it by hand? Paste the transaction</label><div style={{ display: 'flex', gap: 9, marginTop: 8 }}><input id="tx" value={tx} onChange={(e) => setTx(e.target.value)} autoComplete="off" placeholder={o.chain === 'solana' ? 'Signature or link' : '0x... or link'} style={{ flex: 1, minWidth: 0, height: 44, boxSizing: 'border-box', border: '1px solid var(--bd)', borderRadius: 12, background: 'var(--bg)', color: 'var(--tx)', fontSize: 16, padding: '0 13px' }} /><button className="b btn gh" type="submit" disabled={!tx.trim() || !!busy} style={{ height: 44 }}>Check</button></div></form>
+        <form onSubmit={(e) => { e.preventDefault(); act('tx', async () => settle(await api('pay/' + o.id, 'POST', { tx }))); }} style={{ borderTop: '1px solid var(--ln)', paddingTop: 14 }}><label htmlFor="tx" style={{ display: 'block' }}>Sent it by hand? Paste the transaction</label><div style={{ display: 'flex', gap: 9, marginTop: 8 }}><input id="tx" value={tx} onChange={(e) => setTx(e.target.value)} autoComplete="off" placeholder={o.chain === 'solana' ? 'Signature or link' : '0x... or link'} style={{ flex: 1, minWidth: 0, height: 44, boxSizing: 'border-box', border: '1px solid var(--bd)', borderRadius: 4, background: 'var(--bg)', color: 'var(--tx)', fontSize: 16, padding: '0 13px' }} /><button className="b btn gh" type="submit" disabled={!tx.trim() || !!busy} style={{ height: 44 }}>Check</button></div></form>
         <button className="b" onClick={() => { setO(null); setErr(''); }} style={{ border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 16, padding: '14px 0 0', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Choose another amount or coin</button>
       </>}
       {err && <p className="err" role="alert" style={{ marginTop: 12 }}>{err}</p>}
@@ -84,7 +84,7 @@ export function TakeMoney({ load, balance }) {
   const act = async (m, b) => { setErr(''); setBusy(true); try { await api('payout', m, b); setOpen(false); setUsd(''); setAddress(''); await pull(); load(); } catch (e) { setErr(e.message); } setBusy(false); };
   const most = (Math.floor(r.most / 10_000) / 100).toFixed(2);
   const waits = r.list.some((p) => p.status === 'waiting');
-  const field = { width: '100%', height: 46, boxSizing: 'border-box', border: '1px solid var(--bd)', borderRadius: 12, background: 'var(--bg)', color: 'var(--tx)', fontSize: 16, padding: '0 13px' };
+  const field = { width: '100%', height: 46, boxSizing: 'border-box', border: '1px solid var(--bd)', borderRadius: 4, background: 'var(--bg)', color: 'var(--tx)', fontSize: 16, padding: '0 13px' };
   return <div style={{ borderTop: '1px solid var(--ln)', marginTop: 24, paddingTop: 20 }}>
     {!open ? !waits && r.most >= r.least && <button className="b btn gh" onClick={() => setOpen(true)}>Withdraw</button>
       : <form onSubmit={(e) => { e.preventDefault(); act('POST', { usd: Number(usd), chain, address }); }} style={{ display: 'grid', gap: 12 }}>

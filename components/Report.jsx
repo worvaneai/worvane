@@ -7,7 +7,7 @@ import { Bar } from './Bar';
 const CSS = `
 .rp1{max-width:680px;margin:0 auto;padding:clamp(48px,7vw,104px) 24px 110px;box-sizing:border-box;font-size:18px;line-height:1.5}.day{min-height:100vh;min-height:100dvh}.rp1 a{color:inherit}.rp1 p{margin:0;text-wrap:pretty}.rp1 h1{font-size:clamp(44px,6.6vw,84px);line-height:1;letter-spacing:-.042em;font-weight:480;margin:0}
 .rp1 fieldset{border:0;margin:40px 0 0;padding:0}.rp1 legend,.rp1 .lb{display:block;font-weight:560;margin-bottom:10px;padding:0}.rp1 label.ch{display:flex;align-items:center;gap:16px;min-height:60px;border-top:1px solid var(--ln);cursor:pointer}.rp1 label.ch:last-child{border-bottom:1px solid var(--ln)}.rp1 input[type=radio]{appearance:none;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #8A93A1;margin:0;flex:none}.rp1 input[type=radio]:checked{box-shadow:inset 0 0 0 7px #1A1F28}
-.rp1 .fi{display:block;width:100%;box-sizing:border-box;border:1px solid var(--bd,#C6CCD4);border-radius:12px;background:var(--pan);color:var(--tx);font:inherit;padding:13px 16px}.rp1 :focus-visible{outline:2px solid #B4622F;outline-offset:3px}
+.rp1 .fi{display:block;width:100%;box-sizing:border-box;border:1px solid var(--bd,#C6CCD4);border-radius:4px;background:var(--pan);color:var(--tx);font:inherit;padding:13px 16px}.rp1 :focus-visible{outline:2px solid #B4622F;outline-offset:3px}
 `;
 /** For visitors of a site that Builder made, who have no account here. */
 export function Report({ slug, title, reasons }) {

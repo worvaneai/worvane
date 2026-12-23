@@ -2,50 +2,78 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { WORKERS } from '@/lib/workers';
-import { Seal, TINT } from './Seal';
-import { Blades } from './Scene';
-import { DEMO_CSS, Demo } from './Demo';
-import { Grow, SHOWS_CSS } from './Shows';
-import { End, Foot, SITE_CSS, Top, useStart } from './Site';
-import { ORDER, PATH, PRICE } from './Worker';
+import { House, JOB, NIGHT, Obj, Room, useNight } from './House';
+import { End, ORDER, PATH, PRICE, Page, guess, usd, useNarrow, useStart } from './Site';
 
-/* The page is one night: it starts before dawn and ends in the morning, while the work gets done. */
-const usd = (m) => '$' + (m / 1e6).toFixed(2);
-const NIGHT = [['23:41', 'You ask for a venue, then close the laptop.'], ['23:52', 'Researcher has read the pages and has three that fit.'], ['02:10', 'Web Monitor sees the fare you wait for, and writes to you.'], ['05:30', 'Assistant finds an hour with Dana. It waits for your yes.'], ['07:00', 'You wake up. Everything is there.']];
+const CSS = `
+.hn{position:relative;overflow:hidden;background:#12151B}.hn .htx{position:relative;z-index:4;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(56px,9svh,104px) 20px 0;pointer-events:none}.hn .htx>*{pointer-events:auto}
+.fr .hn h1{font-size:clamp(47px,7.5vw,120px)}.hn h1 .it{display:inline-block;animation:lamp 1.1s .5s linear backwards;text-shadow:0 0 60px rgba(240,180,140,.45)}
+.hn .lead{margin-top:20px!important;max-width:470px;color:#C3C8D1;text-wrap:balance}.hn .ask1{width:min(100%,500px);margin-top:28px}.hn .hw{margin-top:clamp(-172px,-9vw,-96px)}
+.stt{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:stretch;min-height:72px;position:relative}.stt>*{display:flex;align-items:center;padding:0 28px}.stt>*+*{border-left:1px solid var(--ln)}.stt b{font-weight:600;gap:13px;min-width:212px;padding-left:32px}.stt b::before{content:'';width:9px;height:9px;border-radius:50%;background:#F0B48C;box-shadow:0 0 14px 3px rgba(240,180,140,.55)}.stt .nw{font-size:23px;white-space:nowrap;overflow:hidden}.stt i{position:absolute;left:0;top:-1px;height:2px;padding:0;border:0!important;background:#F0B48C;width:100%;transform-origin:0 0;animation:run 2.6s linear both}@keyframes run{from{transform:scaleX(0)}}.stt a{transition:background .25s}@media (hover:hover){.stt a:hover{background:rgba(255,255,255,.07)}}
+.pln{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));border-top:1px solid var(--ln)}.cel{display:flex;flex-direction:column;border-bottom:1px solid var(--ln);min-width:0}.cel+.cel{border-left:1px solid var(--ln)}.c12{grid-column:span 12}.c6{grid-column:span 6}.c3{grid-column:span 3}.cel.nl{border-left:0}.pln .cel:nth-last-child(-n+4){border-bottom:0}
+.cel .ct1{display:flex;flex-direction:column;flex:1;padding:26px 32px 30px}.c12 .ct1{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto;gap:12px 48px;align-items:start;padding-block:32px 40px}.c3 .ct1{padding:20px 22px 24px}
+.fr .c3 h3{font-size:clamp(20px,1.55vw,23px)}.fr .c12 h3{font-size:clamp(28px,3vw,46px);letter-spacing:-.046em;line-height:1.04}.cel p{color:var(--mu);margin-top:11px;max-width:470px}.c12 p{margin-top:4px}
+.ft1{display:flex;justify-content:space-between;gap:16px;align-items:baseline;margin-top:auto;padding-top:22px}.c12 .ft1{padding:5px 0 0;gap:28px}.ft1 a{min-height:30px;display:inline-flex;align-items:center}
+.sw1{display:flex;margin:-26px -32px 24px;border-bottom:1px solid var(--ln)}.sw1 button{flex:1;border:0;background:none;padding:0;min-height:50px;cursor:pointer;color:var(--mu);transition:background .25s}.sw1 button+button{border-left:1px solid var(--ln)}.sw1 button[aria-pressed=true]{color:#1D130C;background:#F0B48C;font-weight:600}
+.hnd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.hnd>div{padding:32px 28px 38px;border-right:1px solid var(--ln)}.hnd>div:last-child{border:0}.hnd .obj{margin-bottom:24px}.fr .hnd h3{font-size:clamp(20px,1.7vw,25px)}.hnd p{color:var(--mu);margin-top:10px}
+.ngt{position:relative;background:linear-gradient(#12151B,#1A2030 14%,#2A3449 32%,#3E4660 48%,#4E536C 57%,#B59B9E 64%,#D8BDB1 72%,#EADACF 82%,#F1ECE8 92%,#F2F4F4)}.ngt li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.9fr);align-items:center;min-height:clamp(210px,17vw,250px);padding:0 32px;gap:32px;border-top:1px solid rgba(255,255,255,.14);color:#F1F1EF}.ngt li:nth-child(n+4){color:#1A1F28;border-top-color:rgba(20,26,36,.16)}.ngt time{font-size:clamp(52px,7.4vw,112px);font-weight:500;letter-spacing:-.062em;line-height:1}.ngt li p{font-size:clamp(20px,1.9vw,28px);line-height:1.26;letter-spacing:-.03em;max-width:400px}.ngt .obj{height:clamp(180px,16vw,236px)}
+.led{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr)}.led>*{padding:clamp(56px,7vw,104px) 32px}.led>ul{border-left:1px solid var(--ln);padding:0!important}.led ul a{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:68px;padding:0 32px;align-items:center;font-size:clamp(20px,1.6vw,24px);letter-spacing:-.03em;transition:padding .3s cubic-bezier(.2,.7,.2,1),background .3s}.led ul li+li a{border-top:1px solid var(--ln)}.led ul span{}.led ul small{font-size:16px;color:var(--mu);letter-spacing:0;margin-left:8px}@media (hover:hover){.led ul a:hover{padding-left:46px;background:rgba(20,26,36,.05)}}
+@media (max-width:900px){.pln{grid-template-columns:minmax(0,1fr)}.c12,.c6,.c3{grid-column:auto}.cel+.cel{border-left:0}.pln .cel:nth-last-child(-n+4){border-bottom:1px solid var(--ln)}.pln .cel:last-child{border:0}.cel .ct1,.c3 .ct1,.c12 .ct1{display:flex;padding:22px 20px 28px;gap:0}.c12 p,.cel p{margin-top:10px}.c12 .ft1,.ft1{padding-top:20px}.fr .cel h3,.fr .c3 h3,.fr .c12 h3{font-size:28px;letter-spacing:-.046em;line-height:1.06}.sw1{margin:-22px -20px 22px}
+.hn .htx{padding-top:52px}.fr .hn h1{font-size:clamp(45px,13.2vw,84px)}.hn .ht{margin-top:10px}
+.stt{grid-template-columns:minmax(0,1fr) auto;min-height:0}.stt>*{padding:14px 20px}.stt b{min-width:0;padding-left:20px}.stt .nw{grid-column:1/-1;order:3;font-size:22px;white-space:normal;line-height:1.22;min-height:84px;border-left:0!important;border-top:1px solid var(--ln)}.stt a{display:none}.stt i{padding:0}
+.hnd{grid-template-columns:repeat(2,minmax(0,1fr))}.hnd>div{padding:18px 18px 26px;border-bottom:1px solid var(--ln)}.hnd>div:nth-child(2n){border-right:0}.hnd>div:nth-child(n+3){border-bottom:0}.hnd .obj{height:140px;margin-bottom:14px}.fr .hnd h3{font-size:19px}.hnd p{font-size:16px;line-height:1.38}
+.ngt li{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px 14px;padding:18px 0 18px 20px;min-height:196px;align-content:center}.ngt time{font-size:58px}.ngt li p{font-size:19px}.ngt .obj{grid-column:2;grid-row:1/3;height:158px}
+.led{grid-template-columns:minmax(0,1fr)}.led>*{padding:76px 20px 34px}.led>ul{border-left:0;border-top:1px solid var(--ln)}.led ul a{padding:0 20px;min-height:62px}}
+@media (min-width:761px) and (max-width:900px){.hn .hw{margin-top:-40px}}
+@media (prefers-reduced-motion:reduce){.hn h1 .it,.stt i{animation:none}}
+`;
+
+/** The house at night. One lamp after the other goes on. A typed task, or a tap on a room, lights the room that fits. */
+function Hero({ signedIn }) {
+  const start = useStart(signedIn), [text, setText] = useState(''), [pick, setPick] = useState(null), box = useRef(null), k = useNight(box);
+  const t = text.trim(), mine = t.length > 2 ? guess(t) : pick, at = mine ?? NIGHT[k], lit = mine ? [mine] : NIGHT.slice(0, k + 1), w = WORKERS[at];
+  return <section className="hn" ref={box} onPointerLeave={(e) => e.pointerType === 'mouse' && setPick(null)}>
+    <div className="htx"><h1>Hire AI workers<br /><span className="it">by the task</span></h1><p className="lead">Each has its own room and its own computer. You see the price first.</p>
+      <form className="ask1" onSubmit={(e) => { e.preventDefault(); start(text); }}><input aria-label="Describe a task" placeholder="Describe a task" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} /><button className="pl" type="submit" style={{ padding: '0 20px' }}>{mine && t ? `Ask ${w.name}` : 'Try one free'}</button></form></div>
+    <House lit={lit} onRoom={(id, over) => setPick(over || pick !== id ? id : null)} />
+    <div className="bd1" style={{ position: 'relative', background: '#12151B' }}><div className="rl1 stt">{!mine && <i key={at} aria-hidden="true" />}<b>{w.name}</b><span className="nw">{mine && t ? 'This is a job for ' + w.name : JOB[at]}</span><span>{usd(w.micros)} {PRICE[at]}</span><Link href={'/workers/' + PATH[at]}>See the room</Link></div></div>
+  </section>;
+}
+
+const SITES = [['bakery', 'A bakery'], ['split', 'A bill splitter'], ['planets', 'A quiz']];
+/** Builder's own pages, running inside the drawn computer. */
+function Site({ id, w, see }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { if (see) setOn(true); }, [see]);
+  const W = 1180;
+  return on && w > 0 ? <iframe key={id} title="A page made by Builder" src={`/made/${id}/index.html`} sandbox="allow-scripts" tabIndex={-1} style={{ width: W, height: W * 184 / 344, transform: `scale(${w / W})`, transformOrigin: '0 0', background: '#fff' }} /> : null;
+}
+const Link1 = ({ id }) => <Link className="u1" href={'/workers/' + PATH[id]}>{WORKERS[id].name}</Link>;
+const Cell = ({ id, c, ratio, fill, up, title, children, cost, top, inside }) => <article className={'cel ' + c}><Room id={id} ratio={ratio} fill={fill} up={up} label={WORKERS[id].name}>{inside}</Room><div className="ct1">{top}<h3>{title}</h3><p>{children}</p><div className="ft1"><Link1 id={id} /><span>{cost}</span></div></div></article>;
+
+/** The seven rooms from close by, as on a floor plan. */
+function Plan() {
+  const [site, setSite] = useState('bakery'), m = useNarrow();
+  const r = (a, b) => (m ? b : a), one = { ratio: r(2.3, 1.06), fill: r(.29, .66), up: r(.56, .5) }, half = { ratio: r(1.5, 1.12), fill: r(.5, .66), up: .54 }, small = { ratio: r(1.02, 1.12), fill: r(.74, .66), up: .56 };
+  return <div className="pln">
+    <Cell id="researcher" c="c12" {...one} title="It read 14 sources and wrote one answer" cost="46 seconds, $0.08">And it said what it could not confirm: two pages turned it away, and nobody has announced prices for 2027 yet.</Cell>
+    <Cell id="builder" c="c6 nl" {...half} title="One sentence, and there is a page" cost={`${{ bakery: 33, split: 28, planets: 36 }[site]} seconds, $1.00`} inside={(w, see) => <Site id={site} w={w} see={see} />} top={<div className="sw1" role="group" aria-label="Pages made by Builder">{SITES.map(([k, n]) => <button key={k} aria-pressed={site === k} onClick={() => setSite(k)}>{n}</button>)}</div>}>It opens the page on a computer and a phone, repairs what is broken, and only then shows it to you.</Cell>
+    <Cell id="studio" c="c6" {...half} title="Six seconds of paper boats" cost="$0.60">A film is $0.10 a second, with sound. A picture is $0.12. The drawings on this page came out of this room.</Cell>
+    <Cell id="analyst" c="c3 nl" {...small} title="85 messy rows, one clear week" cost="$0.06">It lists every fix, and leaves the gaps for you.</Cell>
+    <Cell id="monitor" c="c3" {...small} title="It keeps looking" cost="$0.02 a day">A coin every 5 minutes, a page every 2 hours. Then it writes to you.</Cell>
+    <Cell id="writer" c="c3" {...small} title="Rough notes in, a letter out" cost="$0.06">What your notes leave open stays a blank.</Cell>
+    <Cell id="assistant" c="c3" {...small} title="It asks before it sends" cost="$0.05">Calendar, Sheets, Notion and GitHub, with your yes.</Cell>
+  </div>;
+}
+const HAND = [['charts', 1040, 590, 1.05, 'The price comes first', 'It stands on the button before anything starts, and it covers the AI and the computer.'], ['office', 145, 365, .95, 'You hold the keys', 'A worker sees only the apps you switch on. Your sign-ins never reach its computer.'], ['office', 482, 572, 1.7, 'It rings before it sends', 'You read the exact words of an invite or a change, then say yes or no.'], ['study', 898, 742, 1.25, 'Failed work is free', 'If a worker cannot finish, the price is back on your balance at once.']];
+const LINES = [['23:41', 'You ask for a venue, then close the laptop.', { f: 'study', x: 385, y: 480, s: 1.05 }], ['23:52', 'Researcher has read the pages and has three that fit.', { f: 'library', x: 1378, y: 455, s: .95 }], ['02:10', 'Web Monitor sees the fare you wait for, and writes to you.', { f: 'watch', x: 262, y: 560, s: .62 }], ['05:30', 'Assistant finds an hour with Dana. It waits for your yes.', { f: 'office', x: 352, y: 588, s: 1.15, day: true }], ['07:00', 'You wake up. Everything is there.', { f: 'tall', x: 672, y: 1318, s: 1.15, w: 864, h: 1536, day: true }]];
 
 export function Front({ signedIn, free }) {
-  const [text, setText] = useState('');
-  const [day, setDay] = useState(false);
-  const [up, setUp] = useState(true);
-  const [hid, setHid] = useState(false);
-  const turn = useRef(null), start = useStart(signedIn);
-  useEffect(() => {
-    const f = () => { const { top, bottom, height } = turn.current.getBoundingClientRect(); setUp(scrollY < 40); const over = [...document.querySelectorAll('.grw,.wx')].some((e) => { const r = e.getBoundingClientRect(); return r.top < 60 && r.bottom > 160; }); setHid(over || (top < 60 && bottom > 160)); setDay(bottom < height * 0.42); };
-    f(); addEventListener('scroll', f, { passive: true }); addEventListener('resize', f);
-    return () => { removeEventListener('scroll', f); removeEventListener('resize', f); };
-  }, []);
-  return <div className="fr"><style dangerouslySetInnerHTML={{ __html: SITE_CSS + DEMO_CSS + SHOWS_CSS }} />
-    <Top signedIn={signedIn} cls={(up ? ' up' : '') + (hid ? ' hid' : '') + (day ? ' day' : '')} />
-    <main>
-      <section className="hero"><div className="im" aria-hidden="true"><div><Blades at={[0, 0, 2880, 1760]} on="rl" /><Blades at={[1180, 120, 1460, 1640]} on="rp" /></div></div>
-        <div className="tx"><h1>Hire AI workers<br />by the task</h1><p className="sb">You see the price before anything starts.<br /> They work on their own computers, day and night.</p>
-          <form className="go" onSubmit={(e) => { e.preventDefault(); start(text); }}><div className="in"><input aria-label="Your task" placeholder="Describe a task" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} /><button className="pl" type="submit">{free ? 'Try one free' : 'Get started'}</button></div><a className="pl o" href="#app">See it work</a></form></div></section>
-
-      <Demo />
-      <p className="mu" style={{ textAlign: 'center', marginTop: 22, padding: '0 24px', fontSize: 16 }}>The first two are real tasks from December 23, 2026. The third shows how it asks you first.</p>
-      <div className="lgs">{[['googlecalendar', 'Calendar'], ['googlesheets', 'Sheets'], ['notion', 'Notion'], ['github', 'GitHub'], ['telegram', 'Telegram'], ['discord', 'Discord']].map(([i, n]) => <span key={n}><i><img src={`/a/${i}.svg`} alt="" width="23" height="23" /></i>{n}</span>)}</div>
-
-      <section style={{ paddingTop: 'clamp(120px,14vw,210px)' }}><div className="w"><h2 className="big">Seven workers.<br />Each has a price, not a plan.</h2></div>
-        <div className="wx">{ORDER.map((id) => <Link key={id} href={'/workers/' + PATH[id]} style={{ '--wc': TINT[id], color: '#14171D' }}><Seal id={id} size="100%" color="#14171D" /><span><b>{WORKERS[id].name}</b><span>{usd(WORKERS[id].micros)} {PRICE[id]}</span></span></Link>)}</div></section>
-
-      <Grow />
-
-      <section className="dawn" ref={turn} aria-label="One night"><ol>{NIGHT.map(([t, p]) => <li key={t}><time>{t}</time><p>{p}</p></li>)}</ol></section>
-      <div className="day">
-      <section className="w" style={{ paddingTop: 'clamp(40px,6vw,90px)' }}><h2 className="big">No subscription.<br />Your balance does not expire.</h2>
-        <div className="nm">{[['$5', 'is enough to start, in ETH, SOL, USDC or USDT'], [usd(WORKERS.researcher.micros), 'for a research task, computer and AI included'], ['$0.02', 'a day to watch a page, a coin or a wallet'], ['$0', 'in a month you do not use it']].map(([a, b]) => <div key={b}><b>{a}</b><p>{b}</p></div>)}</div>
-        <p style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 'clamp(44px,5vw,72px)' }}><Link className="pl gy" href="/pricing" style={{ color: '#1A1F28' }}><span style={{ color: '#1A1F28' }}>All prices</span></Link><Link className="pl gy" href="/how-it-works"><span style={{ color: '#1A1F28' }}>How it works</span></Link></p></section>
-
-      <End signedIn={signedIn} free={free}>Good morning.<br />It’s done.</End></div>
-    </main><Foot /></div>;
+  return <Page signedIn={signedIn} css={CSS}><Hero signedIn={signedIn} />
+    <div className="rl1"><div className="ttl"><h2>Seven rooms,<br /><span className="it">and the lights are on</span></h2><p className="lead" style={{ marginTop: 20 }}>What you see on the screens are real tasks from December 23, 2026. Only the invite is an example.</p></div><Plan /></div>
+    <div className="bt"><div className="rl1"><div className="ttl"><h2>Nothing happens<br /><span className="it">behind your back</span></h2></div></div></div><div className="bt"><div className="rl1 hnd">{HAND.map(([f, x, y, s, h, p]) => <div key={h}><Obj f={f} x={x} y={y} s={s} /><h3>{h}</h3><p>{p}</p></div>)}</div></div>
+    <section className="ngt" aria-label="One night"><ol className="rl1">{LINES.map(([t, p, o]) => <li key={t}><time>{t}</time><p>{p}</p><Obj {...o} /></li>)}</ol></section>
+    <div className="day"><section className="bd1"><div className="rl1 led"><div><h2>No plan.<br /><span className="it">Only what you use.</span></h2><p className="lead" style={{ marginTop: 20, maxWidth: 420 }}>Start with $5 in ETH, SOL, USDC or USDT. It does not expire, and what you do not use you can take out again.</p><Link className="pl gy" href="/pricing" style={{ marginTop: 28 }}>Work out your bill</Link></div>
+      <ul>{ORDER.map((id) => <li key={id}><Link href={'/workers/' + PATH[id]}>{WORKERS[id].name}<span>{usd(WORKERS[id].micros)}<small>{PRICE[id]}</small></span></Link></li>)}</ul></div></section>
+      <End signedIn={signedIn} free={free} more="It’s done.">Good morning.</End></div></Page>;
 }

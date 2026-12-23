@@ -9,7 +9,7 @@ import { LiveScreen } from './Computer';
 import { MAKE_CSS, Made, ShotPick, SiteView, shotPrice, shrink } from './Make';
 import { Desk } from './Desk';
 import { AddMoney, TakeMoney, WalletMaker } from './Pay';
-import { Scene } from './Scene';
+import { Fit, HOUSE_CSS } from './House';
 import { Account, Apps, Memory, ROOMS_CSS, Schedule } from './Rooms';
 import { Seal, tint } from './Seal';
 import { APP, usd, clock, day, when, host, soon, zone, spoken, workerOf, When, Every } from './words';
@@ -17,47 +17,47 @@ import { APP, usd, clock, day, when, host, soon, zone, spoken, workerOf, When, E
 const CSS = `
 button,input,textarea,select{font-family:inherit}p,h1,h2,h3{margin:0}p{text-wrap:pretty}a{color:inherit}
 :focus-visible{outline:2px solid var(--hot);outline-offset:2px}
-.hill{position:relative;height:420px;overflow:hidden;--t:-150px}.hill::after{content:'';position:absolute;inset:auto 0 0;height:55%;background:linear-gradient(rgba(18,21,27,0),#12151B 96%)}
+.hm{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);border-bottom:1px solid var(--ln)}.hm>div:first-child{padding:clamp(40px,5vw,76px) 40px 44px;min-width:0}.hm .rmv{position:relative;border-left:1px solid var(--ln);min-height:520px}.hm h1{font-weight:500;letter-spacing:-.052em;font-size:clamp(38px,4vw,62px);line-height:1;text-wrap:balance}
 .shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh;min-height:100dvh}
 .mob{display:none!important}
 .b{transition:background .18s,opacity .18s,border-color .18s}.b:hover{opacity:.86}.b:disabled{cursor:default;opacity:1}.nv:hover{background:var(--up)}
-.side{background:var(--deep);padding:20px 16px;box-sizing:border-box;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;height:100dvh;overflow:auto}
+.side{background:var(--bg);border-right:1px solid var(--ln);padding:0 0 12px;box-sizing:border-box;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;height:100dvh;overflow:auto}
 .pg{max-width:1080px;margin:0 auto;padding:56px 40px 88px;box-sizing:border-box}
-.pg h1,.hi{font-weight:480;letter-spacing:-.03em;font-size:44px;line-height:1.08;text-wrap:balance}
-.pg h2{font-size:22px;font-weight:480;letter-spacing:-.014em;line-height:1.25;margin-bottom:14px}
+.pg h1,.hi{font-weight:500;letter-spacing:-.05em;font-size:50px;line-height:1.08;text-wrap:balance}
+.pg h2{font-size:24px;font-weight:500;letter-spacing:-.036em;line-height:1.25;margin-bottom:14px}
 .cols{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:clamp(36px,5vw,72px);align-items:start}
-.card{background:var(--pan);border-radius:14px}.rows{background:none;border-radius:0;border-top:1px solid var(--ln)}.rows>.ln:last-child{border-bottom:1px solid var(--ln)}.rows .nv{border-radius:0}.wk{background:none;border-radius:0;border-top:1px solid var(--ln);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 28px;align-items:center;padding:18px 0}.wk .num{min-width:92px;text-align:right}.sect{background:none;border-radius:0;border-top:1px solid var(--ln);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:20px clamp(32px,6vw,88px);padding:30px 0 44px}.sect:first-of-type{margin-top:40px}
-.mu{color:var(--mu)}.sm{font-size:15px}.num{font-variant-numeric:tabular-nums}
+.card{background:var(--pan);border-radius:4px}.rows{background:none;border-radius:0;border-top:1px solid var(--ln)}.rows>.ln:last-child{border-bottom:1px solid var(--ln)}.rows .nv{border-radius:0}.wk{background:none;border-radius:0;border-top:1px solid var(--ln);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 28px;align-items:center;padding:18px 0}.wk .num{min-width:92px;text-align:right}.sect{background:none;border-radius:0;border-top:1px solid var(--ln);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:20px clamp(32px,6vw,88px);padding:30px 0 44px}.sect:first-of-type{margin-top:40px}
+.mu{color:var(--mu)}.sm{font-size:15px}.num{}
 .ln+.ln{box-shadow:inset 0 1px 0 var(--ln)}
 .cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nav{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;height:44px;border:0;border-radius:10px;background:transparent;color:var(--sf);font-size:16px;padding:0 11px;cursor:pointer;text-decoration:none}
-.nav[aria-current=page]{background:var(--up);color:var(--tx)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border:0;border-radius:99px;font-size:16px;font-weight:560;cursor:pointer;background:var(--hot);color:var(--ink);text-decoration:none;white-space:nowrap;box-sizing:border-box}
+.nav{position:relative;display:flex;align-items:center;gap:13px;width:100%;box-sizing:border-box;height:46px;border:0;background:transparent;color:var(--sf);font-size:16px;padding:0 20px;cursor:pointer;text-decoration:none}
+.nav[aria-current=page]{color:var(--tx);background:linear-gradient(90deg,rgba(240,180,140,.17),transparent 80%)}.nav[aria-current=page]::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--hot)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border:0;border-radius:4px;font-size:16px;font-weight:560;cursor:pointer;background:var(--hot);color:var(--ink);text-decoration:none;white-space:nowrap;box-sizing:border-box}
 .btn:disabled{background:var(--off);color:var(--sf)}
-.gh{background:rgba(255,255,255,.1);color:var(--tx);font-weight:480}
-.sq{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--tx);cursor:pointer;padding:0;flex:none}.sq:hover{background:var(--up)}
+.gh{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.26);color:var(--tx);font-weight:500}@media (hover:hover){.btn:not(.gh):not(:disabled):hover{opacity:1;background:#FFD9BC;box-shadow:0 0 36px rgba(240,180,140,.4)}}
+.sq{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:4px;background:transparent;color:var(--tx);cursor:pointer;padding:0;flex:none}.sq:hover{background:var(--up)}
 .sw{position:relative;width:42px;height:26px;border-radius:99px;border:0;padding:0;cursor:pointer;flex:none;transition:background .2s;background:var(--off)}.sw[aria-checked=true]{background:#6489BC}.sw::before{content:'';position:absolute;inset:-9px}.sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}.sw[aria-checked=true]::after{transform:translateX(16px)}
-.sel{height:40px;border-radius:99px;border:0;background:rgba(255,255,255,.1);color:var(--tx);font-size:15px;padding:0 13px}select.sel{appearance:none;padding-right:34px;background:rgba(255,255,255,.1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23A9AFBA' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M1.500 1.500L6 6l4.500-4.500'/%3E%3C/svg%3E") no-repeat right 14px center}.sel option{background:#272D38}
+.sel{height:40px;border-radius:4px;border:0;background:rgba(255,255,255,.1);color:var(--tx);font-size:15px;padding:0 13px}select.sel{appearance:none;padding-right:34px;background:rgba(255,255,255,.1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23A9AFBA' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M1.500 1.500L6 6l4.500-4.500'/%3E%3C/svg%3E") no-repeat right 14px center}.sel option{background:#272D38}
 .desk{display:flex;flex-direction:column;height:100vh;height:100dvh;min-width:0}
 .tv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);height:calc(100vh - 61px);height:calc(100dvh - 61px)}
 .tv.alone{grid-template-columns:minmax(0,1fr)}.tv.alone>.chat{width:100%;max-width:800px;margin:0 auto}
 .chat{display:flex;flex-direction:column;min-width:0;min-height:0}.talk{flex:1;overflow:auto;padding:24px 22px;display:flex;flex-direction:column;gap:18px;box-sizing:border-box}
-.me{align-self:flex-end;max-width:84%;background:#2E3A4C;border-radius:18px 18px 5px 18px;padding:11px 15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.me{align-self:flex-end;max-width:84%;background:#2E3A4C;border-radius:4px;padding:11px 15px;white-space:pre-wrap;overflow-wrap:anywhere}
 .pane{background:var(--deep);display:flex;flex-direction:column;min-width:0;min-height:0;padding:0 12px 12px}
 .ans{line-height:1.6;overflow-wrap:anywhere}.ans>*+*{margin-top:12px}.ans ul,.ans ol{margin-bottom:0;padding-left:22px}.ans li+li{margin-top:6px}.ans h3{font-size:17px;font-weight:600}.ans a{color:#A9C8EC;text-underline-offset:3px;text-decoration-color:#4C6E93}
 .tbl{overflow-x:auto}.tbl table{border-collapse:collapse;font-size:15px}.tbl th,.tbl td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid var(--ln);vertical-align:top}.tbl th{font-weight:500;color:var(--sf)}
 summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
-.in{width:100%;box-sizing:border-box;border:1px solid var(--bd);border-radius:12px;background:var(--bg);color:var(--tx);font-size:16px;padding:0 15px;height:48px}
-.chip{height:40px;padding:0 15px;border-radius:99px;border:0;background:rgba(255,255,255,.08);color:var(--tx);font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;max-width:100%}.chip[aria-pressed=true]{background:var(--tx);color:#1A1F28;font-weight:560}
-.ask{border:0;background:#2E2925;border-radius:14px;padding:18px 20px}
+.in{width:100%;box-sizing:border-box;border:1px solid var(--bd);border-radius:4px;background:var(--bg);color:var(--tx);font-size:16px;padding:0 15px;height:48px}
+.chip{height:40px;padding:0 14px;border-radius:4px;border:0;background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);color:var(--tx);font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;max-width:100%}.chip[aria-pressed=true]{background:var(--tx);color:#1A1F28;font-weight:560}
+.ask{border:0;background:#2E2925;border-radius:4px;padding:18px 20px}
 .quo{white-space:pre-wrap;overflow-wrap:anywhere;color:#EADFD6;margin-top:12px;max-height:260px;overflow:auto}
 .err{color:var(--hot);font-size:15px}
 textarea::placeholder,input::placeholder{color:var(--mu);opacity:1}
-${MAKE_CSS}${BOARD_CSS}${ROOMS_CSS}
+${HOUSE_CSS}${MAKE_CSS}${BOARD_CSS}${ROOMS_CSS}
 @media (max-width:900px){
 .shell{grid-template-columns:minmax(0,1fr);min-height:0}.side{display:none!important}.mob{display:flex!important}
-.pg{padding:34px 20px 64px}.pg h1{font-size:38px}.wk{grid-template-columns:minmax(0,1fr) auto;column-gap:14px}.wk .num{min-width:0;align-self:start;margin-top:2px}.wk .act{grid-column:1/-1}.sect{grid-template-columns:minmax(0,1fr);padding:26px 0 36px}.cols{grid-template-columns:minmax(0,1fr)}.hill{height:470px;--wp:max(100%,470px);--tp:-108px}.pg.top{margin-top:-436px!important}.pg.top form{margin-top:112px!important}
-.tv{grid-template-columns:minmax(0,1fr);height:calc(100vh - 189px);height:calc(100dvh - 189px)}.desk{height:calc(100vh - 66px);height:calc(100dvh - 66px)}.tv.alone{height:calc(100vh - 127px);height:calc(100dvh - 127px)}.off{display:none!important}.pane{border-left:0}.hide{display:none!important}
+.pg{padding:34px 20px 64px}.pg h1{font-size:38px}.wk{grid-template-columns:minmax(0,1fr) auto;column-gap:14px}.wk .num{min-width:0;align-self:start;margin-top:2px}.wk .act{grid-column:1/-1}.sect{grid-template-columns:minmax(0,1fr);padding:26px 0 36px}.cols{grid-template-columns:minmax(0,1fr)}.hm{grid-template-columns:minmax(0,1fr)}.hm>div:first-child{padding:28px 20px 30px}.hm .rmv{order:-1;min-height:0;height:228px;border:0;border-bottom:1px solid var(--ln)}
+.tv{grid-template-columns:minmax(0,1fr);height:calc(100vh - 189px);height:calc(100dvh - 189px)}.desk{height:calc(100vh - 64px);height:calc(100dvh - 64px)}.tv.alone{height:calc(100vh - 127px);height:calc(100dvh - 127px)}.off{display:none!important}.pane{border-left:0}.hide{display:none!important}
 }
 `;
 
@@ -97,26 +97,26 @@ export function Dash({ first }) {
   return (
     <div style={{ background: 'var(--bg)', fontSize: 16, lineHeight: 1.5, position: 'relative', letterSpacing: '.002em' }}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <header className="mob" style={{ alignItems: 'center', justifyContent: 'space-between', height: 66, boxSizing: 'border-box', padding: '0 12px 0 20px', background: 'var(--deep)', position: 'relative', zIndex: 22 }}>
+      <header className="mob" style={{ alignItems: 'stretch', justifyContent: 'space-between', height: 64, boxSizing: 'border-box', padding: '0 0 0 20px', background: 'var(--bg)', borderBottom: '1px solid var(--ln)', position: 'relative', zIndex: 22 }}>
         <Link href="/app" style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--tx)', fontSize: 19, fontWeight: 560, padding: '8px 0', textDecoration: 'none' }}><Mark />Worvane</Link>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Link className="btn gh num" href="/app/balance" style={{ padding: '0 16px' }}>{usd(d.balance)}</Link>
-          <button className="sq" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Menu" style={{ height: 44, width: 44 }}><Ic d={menu ? P.x : P.menu} size={23} w={1.8} /></button>
+        <div style={{ display: 'flex' }}>
+          <Link className="num" href="/app/balance" style={{ display: 'flex', alignItems: 'center', padding: '0 20px', borderLeft: '1px solid var(--ln)', textDecoration: 'none', fontWeight: 500 }}>{usd(d.balance)}</Link>
+          <button className="sq" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Menu" style={{ height: 'auto', width: 64, borderLeft: '1px solid var(--ln)', borderRadius: 0 }}><Ic d={menu ? P.x : P.menu} size={23} w={1.8} /></button>
         </div>
       </header>
       {menu && <>
         <button onClick={() => setMenu(false)} aria-label="Close menu" style={{ position: 'fixed', inset: 0, zIndex: 20, border: 0, background: 'rgba(5,8,12,0.66)' }} />
-        <nav aria-label="Main" style={{ position: 'absolute', zIndex: 21, top: 66, left: 0, right: 0, background: 'var(--deep)', padding: '6px 10px 16px', boxShadow: '0 30px 50px -20px rgba(0,0,0,.6)' }}>
+        <nav aria-label="Main" style={{ position: 'absolute', zIndex: 21, top: 64, left: 0, right: 0, background: 'var(--bg)', padding: '8px 0 16px', boxShadow: '0 30px 50px -20px rgba(0,0,0,.6)' }}>
           {nav}<Link className="nav nv" href="/app/account" aria-current={view === 'account' ? 'page' : undefined}><Ic d={P.me} />Account</Link><Link className="nav nv" href="/help"><Ic d={P.help} />Help</Link>
         </nav>
       </>}
       <div className="shell">
         <aside className="side">
-          <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '4px 10px 18px', fontSize: 19, fontWeight: 560, textDecoration: 'none', color: 'var(--tx)' }}><Mark />Worvane</Link>
-          <Link className="b btn" href="/app" style={{ height: 46, flex: 'none' }}><Ic d={P.plus} size={17} />New task</Link>
-          <nav aria-label="Main" style={{ marginTop: 16 }}>{nav}</nav>
+          <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, height: 63, flex: 'none', borderBottom: '1px solid var(--ln)', padding: '0 20px', fontSize: 19, fontWeight: 600, letterSpacing: '-.03em', textDecoration: 'none', color: 'var(--tx)' }}><Mark />Worvane</Link>
+          <Link className="b btn" href="/app" style={{ height: 56, flex: 'none', borderRadius: 0 }}><Ic d={P.plus} size={17} />New task</Link>
+          <nav aria-label="Main" style={{ marginTop: 12 }}>{nav}</nav>
           <div style={{ flex: 1, minHeight: 30 }} />
-          <div style={{ padding: '0 11px 14px' }}>
+          <div style={{ padding: '16px 20px', borderTop: '1px solid var(--ln)', borderBottom: '1px solid var(--ln)' }}>
             <div className="mu sm">Balance</div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}><span className="num" style={{ fontSize: 25, fontWeight: 500, letterSpacing: '-0.02em' }}>{usd(d.balance)}</span><Link className="b btn gh" href="/app/balance" style={{ height: 38, padding: '0 16px', fontSize: 15 }}>Add</Link></div>
           </div>
@@ -142,7 +142,7 @@ function Approval({ a, done, name }) {
   const x = a.args;
   const facts = [x.subject && ['Subject', x.subject], x.from && ['From', x.from.replace('T', ' ').slice(0, 16)], x.to && x.from && ['Until', x.to.replace('T', ' ').slice(0, 16)], x.guests?.length && ['Guests', x.guests.join(', ')], x.place && ['Place', x.place], x.files && ['Files', x.files.map((f) => f.path).join(', ')], x.link && ['Sheet', x.link]].filter(Boolean);
   const waiting = !note && (!a.status || a.status === 'waiting');
-  return <div className="ask"><div style={{ display: 'flex', alignItems: 'center', gap: 13 }}><span style={{ display: 'grid', placeItems: 'center', width: 40, height: 40, borderRadius: 10, background: '#FFFFFF', flex: 'none' }}><img src={`/a/${APP[a.app]?.[1]}.svg`} alt="" width="22" height="22" /></span><div style={{ lineHeight: 1.38, minWidth: 0 }}><div style={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{a.summary}</div>{name && <div className="sm" style={{ color: '#C3B3A6' }}>{name}</div>}</div></div>
+  return <div className="ask"><div style={{ display: 'flex', alignItems: 'center', gap: 13 }}><span style={{ display: 'grid', placeItems: 'center', width: 40, height: 40, borderRadius: 4, background: '#FFFFFF', flex: 'none' }}><img src={`/a/${APP[a.app]?.[1]}.svg`} alt="" width="22" height="22" /></span><div style={{ lineHeight: 1.38, minWidth: 0 }}><div style={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{a.summary}</div>{name && <div className="sm" style={{ color: '#C3B3A6' }}>{name}</div>}</div></div>
     {facts.length > 0 && <div className="sm" style={{ marginTop: 12, color: '#DCCFC5', display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr)', gap: '3px 14px' }}>{facts.map(([k, v]) => [<span key={k} style={{ color: '#B09F92' }}>{k}</span>, <span key={k + 'v'} style={{ overflowWrap: 'anywhere' }}>{v}</span>])}</div>}
     {x.text && <p className="quo">{x.text}</p>}
     {x.rows && <div className="tbl" style={{ marginTop: 12, maxHeight: 220, overflow: 'auto' }}><table><tbody>{x.rows.slice(0, 30).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>{x.rows.length > 30 && <p className="sm" style={{ color: '#B09F92' }}>And {x.rows.length - 30} more rows.</p>}</div>}
@@ -216,11 +216,10 @@ function Home({ d, load, go, ready }) {
   const top = d.tasks.find(canFresh);
   const nextOf = Object.fromEntries(d.watches.map((x) => [x.id, x]));
   return <>
-    <div className="hill"><Scene /></div>
-    <div className="pg top" style={{ position: 'relative', marginTop: -352, paddingTop: 0 }}>
-      <h1 style={{ fontSize: 'clamp(36px, 4.4vw, 62px)', lineHeight: 1.04, letterSpacing: '-.036em', textAlign: 'center' }}>What should we do, {d.user.name.split(' ')[0]}?</h1>
-      {!d.tasks.length && d.ledger.some((l) => l.label === 'First task, on us') && d.balance > 0 && <p style={{ textAlign: 'center', marginTop: 10, color: 'var(--tx)', textShadow: '0 1px 12px rgba(16,22,36,0.6)' }}>Your first task is on us. It covers every worker except Builder and Studio.</p>}
-      <form onSubmit={start} onDragOver={(e) => k.files && e.preventDefault()} onDrop={(e) => { if (k.files && e.dataTransfer.files.length) { e.preventDefault(); f.add(e.dataTransfer.files); } }} style={{ maxWidth: 896, margin: '30px auto 0', background: 'var(--pan)', borderRadius: 22, padding: 18, boxShadow: '0 40px 80px -30px rgba(0,0,0,.8)' }}>
+    <div className="hm"><div>
+      <h1>What should we do, <span className="it">{d.user.name.split(' ')[0]}?</span></h1>
+      {!d.tasks.length && d.ledger.some((l) => l.label === 'First task, on us') && d.balance > 0 && <p className="mu" style={{ marginTop: 14 }}>Your first task is on us. It covers every worker except Builder and Studio.</p>}
+      <form onSubmit={start} onDragOver={(e) => k.files && e.preventDefault()} onDrop={(e) => { if (k.files && e.dataTransfer.files.length) { e.preventDefault(); f.add(e.dataTransfer.files); } }} style={{ marginTop: 28, background: 'var(--pan)', borderRadius: 4, padding: 18, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.16)' }}>
         <textarea ref={box} aria-label="Describe a task" placeholder={k.hint} value={ask} maxLength={6000} rows={2} onChange={(e) => { setAsk(e.target.value); setErr(null); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) start(e); }} style={{ display: 'block', width: '100%', boxSizing: 'border-box', border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 17, lineHeight: 1.5, padding: '3px 5px', resize: 'none', outline: 'none', borderRadius: 6, fieldSizing: 'content', maxHeight: 260 }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
           {[...Object.entries(WORKERS), ...d.workers.map((x) => ['my:' + x.id, x])].map(([id, x]) => <button key={id} type="button" className="b chip pk" aria-pressed={id === w} style={{ '--wc': tint(id) }} onClick={() => { setW(id); setErr(null); }}><Seal id={id} size={17} color={id === w ? '#14171D' : undefined} /><span className="cut">{x.name}</span></button>)}
@@ -231,8 +230,10 @@ function Home({ d, load, go, ready }) {
         {big && <p className="mu sm" style={{ marginTop: 12 }}>For work that is too much for one go. It is split into parts and can take half an hour. You can close this page: the answer waits here, and in Telegram or Discord if you connected one.</p>}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--ln)' }}><span className="mu sm">{w === 'studio' ? shotPrice(shot) : usd(big ? BIG_MICROS : k.micros)}{w === 'monitor' ? ' a day' : canRepeat(w) && !big && rep.every !== 'once' ? ' each time' : ''}, {w === 'studio' ? (shot.kind === 'video' ? 'one video with sound' : 'one picture') : 'computer and AI included'}</span><button className="b btn" type="submit" disabled={!ok}>{sending ? 'Starting' : 'Start task'}</button></div>
         {(err || f.err) && <p className="err" role="alert" style={{ marginTop: 12 }}>{err?.message ?? f.err}{err?.code === 'balance' && <> <Link href="/app/balance">Add money</Link></>}</p>}
-      </form>
-      <div style={{ marginTop: 72 }}>
+      </form></div>
+      <div className="rmv"><Fit key={w} id={w} eager fill={.5} up={.5} label={k.name} /></div></div>
+    <div className="pg">
+      <div>
         {d.approvals.length > 0 && <><h2>Waiting for you</h2><div style={{ display: 'grid', gridTemplateColumns: d.approvals.length > 1 ? 'repeat(auto-fit, minmax(min(100%, 430px), 1fr))' : 'minmax(0, 720px)', gap: 12, alignItems: 'start', marginBottom: 56 }}>{d.approvals.map((a) => <Approval key={a.id} a={a} name={workerOf(d, a.worker).name} done={() => setTimeout(load, 2500)} />)}</div></>}
         {news.length > 0 && <><h2>New from your workers</h2><div style={{ marginBottom: 56 }}>{news.map((t) => <Link key={t.id} href={'/app/t/' + t.id} className="b ask" style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 10, textDecoration: 'none' }}><Seal id={t.worker} size={30} /><span style={{ minWidth: 0, lineHeight: 1.4 }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{t.title}</span><span style={{ display: 'block', color: '#DCCFC5', overflowWrap: 'anywhere' }}>{t.alert}</span></span></Link>)}</div></>}
         {top && <><h2>Your latest</h2><Fresh t={top} name={workerOf(d, top.worker).name} when={ready && when(top.updated_at)} /></>}
@@ -272,7 +273,7 @@ function stepText(s, now) {
 }
 const PICTURE = /\.(png|jpe?g|webp)$/i;
 const size = (n) => (n > 999_999 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB');
-const FileRow = ({ f }) => <a className="b" href={'/api/files/' + f.id} download style={{ display: 'flex', alignItems: 'center', gap: 13, background: 'var(--pan)', borderRadius: 13, padding: '12px 16px', textDecoration: 'none' }}><span style={{ color: 'var(--sf)', display: 'flex' }}><Ic d={P.file} size={20} /></span><span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}><span className="cut" style={{ display: 'block' }}>{f.name}</span><span className="mu sm">{size(f.size)}</span></span><Ic d={P.down} /></a>;
+const FileRow = ({ f }) => <a className="b" href={'/api/files/' + f.id} download style={{ display: 'flex', alignItems: 'center', gap: 13, background: 'var(--pan)', borderRadius: 4, padding: '12px 16px', textDecoration: 'none' }}><span style={{ color: 'var(--sf)', display: 'flex' }}><Ic d={P.file} size={20} /></span><span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}><span className="cut" style={{ display: 'block' }}>{f.name}</span><span className="mu sm">{size(f.size)}</span></span><Ic d={P.down} /></a>;
 
 /** A big task has many steps, so finished parts show as one line and only the part at work shows what it does. */
 const shownSteps = (r) => { const all = r.steps.filter(Boolean); if (r.parts === null) return all; const at = r.status === 'working' ? all.findLast((s) => s.do === 'part' && s.state === 'start')?.part : undefined; return all.filter((s) => s.do === 'part' || s.part === undefined || s.part === at); };
@@ -356,7 +357,7 @@ function Task({ id, d, load, go, ready }) {
             </div>
             {r.answer && !r.error && <Answer text={r.answer} />}
             {studio && t.files.filter((x) => x.run === r.id && x.made).map((x) => <Made key={x.id} f={x} ready={r === last && t.runs.length > 1 ? () => end.current?.scrollIntoView({ block: 'end' }) : undefined} />)}
-            {!studio && t.files.filter((x) => x.run === r.id && x.made && PICTURE.test(x.name)).map((x) => <a key={x.id} href={'/api/files/' + x.id} download aria-label={'Save ' + x.name}><img src={`/api/files/${x.id}?show`} alt={x.name.replace(PICTURE, '')} style={{ display: 'block', width: '100%', borderRadius: 13, background: '#FFFFFF' }} /></a>)}
+            {!studio && t.files.filter((x) => x.run === r.id && x.made && PICTURE.test(x.name)).map((x) => <a key={x.id} href={'/api/files/' + x.id} download aria-label={'Save ' + x.name}><img src={`/api/files/${x.id}?show`} alt={x.name.replace(PICTURE, '')} style={{ display: 'block', width: '100%', borderRadius: 4, background: '#FFFFFF' }} /></a>)}
             {t.files.some((x) => x.run === r.id && x.made) && <div style={{ display: 'grid', gap: 8 }}>{t.files.filter((x) => x.run === r.id && x.made).map((x) => <FileRow key={x.id} f={x} />)}</div>}
             {t.approvals.filter((a) => a.run === r.id).map((a) => <Approval key={a.id} a={a} done={() => { pull(); load(); }} />)}
             {t.site && r === last && r.status === 'done' && <button className="b btn mob" onClick={() => setTab('pc')} style={{ alignSelf: 'flex-start' }}>See the site</button>}
@@ -370,20 +371,20 @@ function Task({ id, d, load, go, ready }) {
         </div>
         {t.plan && <div style={{ margin: '0 18px 10px', display: 'flex', alignItems: 'center', gap: 12 }}><span className="mu sm" style={{ flex: 1, minWidth: 0 }}>{t.plan.on ? <>Runs {spoken(t.plan.spec)}. {ready && `Next: ${soon(t.plan.next)}.`}</> : t.plan.note ?? 'Does not repeat while this is off.'}</span><button className="sw" role="switch" aria-checked={t.plan.on} aria-label="Repeat this task" onClick={() => act(() => api('tasks/' + id, 'PATCH', { plan: true, on: !t.plan.on }))} /></div>}
         {studio && !busy && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '0 18px 10px' }}><ShotPick v={want} set={setShot} /></div>}
-        {t.worker !== 'monitor' && <form onSubmit={send} style={{ margin: '0 18px 18px', borderRadius: 24, background: 'var(--pan)', padding: 8 }}>{f.files.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingBottom: 9 }}><FileChips f={f} /></div>}<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{k.files && <FileButton f={f} bare w={t.worker} />}<input aria-label="Reply" placeholder={busy ? `${k.name} is working` : t.site ? `Ask for a change, ${price}` : studio ? `Change it, ${price}` : `Reply to ${k.name}, ${price}`} disabled={busy} maxLength={6000} value={msg} onChange={(e) => setMsg(e.target.value)} style={{ flex: 1, minWidth: 0, height: 38, border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 16, borderRadius: 6, padding: k.files ? 0 : '0 12px' }} /><button className="b btn" type="submit" aria-label="Send" disabled={busy || sending || f.wait || !msg.trim()} style={{ width: 40, height: 40, padding: 0 }}><Ic d={P.up} w={2} /></button></div></form>}
-        {t.watch && <div style={{ margin: '0 18px 18px', borderRadius: 14, background: 'var(--pan)', padding: '14px 18px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}><span style={{ flex: '1 1 170px', minWidth: 0, lineHeight: 1.4 }}><span style={{ display: 'block' }}>{t.watch.on ? 'Watching' : 'Switched off'}</span><span className="mu sm" style={{ display: 'block' }}>{t.watch.on ? ready && `Next check ${soon(t.watch.next)}` : 'It costs nothing while it is off.'}</span></span><Every w={t.watch} set={(every) => act(() => api('tasks/' + id, 'PATCH', { every }))} /><button className="sw" role="switch" aria-checked={t.watch.on} aria-label="Keep watching" onClick={() => act(() => api('tasks/' + id, 'PATCH', { on: !t.watch.on }))} /></div>}
+        {t.worker !== 'monitor' && <form onSubmit={send} style={{ margin: '0 18px 18px', borderRadius: 4, background: 'var(--pan)', padding: 8 }}>{f.files.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingBottom: 9 }}><FileChips f={f} /></div>}<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{k.files && <FileButton f={f} bare w={t.worker} />}<input aria-label="Reply" placeholder={busy ? `${k.name} is working` : t.site ? `Ask for a change, ${price}` : studio ? `Change it, ${price}` : `Reply to ${k.name}, ${price}`} disabled={busy} maxLength={6000} value={msg} onChange={(e) => setMsg(e.target.value)} style={{ flex: 1, minWidth: 0, height: 38, border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 16, borderRadius: 6, padding: k.files ? 0 : '0 12px' }} /><button className="b btn" type="submit" aria-label="Send" disabled={busy || sending || f.wait || !msg.trim()} style={{ width: 40, height: 40, padding: 0 }}><Ic d={P.up} w={2} /></button></div></form>}
+        {t.watch && <div style={{ margin: '0 18px 18px', borderRadius: 4, background: 'var(--pan)', padding: '14px 18px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}><span style={{ flex: '1 1 170px', minWidth: 0, lineHeight: 1.4 }}><span style={{ display: 'block' }}>{t.watch.on ? 'Watching' : 'Switched off'}</span><span className="mu sm" style={{ display: 'block' }}>{t.watch.on ? ready && `Next check ${soon(t.watch.next)}` : 'It costs nothing while it is off.'}</span></span><Every w={t.watch} set={(every) => act(() => api('tasks/' + id, 'PATCH', { every }))} /><button className="sw" role="switch" aria-checked={t.watch.on} aria-label="Keep watching" onClick={() => act(() => api('tasks/' + id, 'PATCH', { on: !t.watch.on }))} /></div>}
       </div>
       {!alone && <div className={'pane ' + (tab === 'pc' ? '' : 'off')} style={{ overflow: 'auto' }}>
         {t.site ? <SiteView task={id} site={t.site} busy={busy} reload={pull} /> : t.watch ? <>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 58, padding: '0 8px' }}><span style={{ color: 'var(--sf)' }}>{t.watch.kind ? 'What happened' : 'Checks'}</span>{t.watch.url && <a className="cut sm" href={t.watch.url} target="_blank" rel="noopener noreferrer nofollow">{host(t.watch.url)}</a>}</div>
-          <div style={{ flex: 1, overflow: 'auto', borderRadius: 12, background: 'var(--bg)', padding: '20px 20px 8px' }}><div className="mu sm">{t.watch.what}</div><div style={{ fontSize: 30, fontWeight: 500, letterSpacing: '-0.02em', overflowWrap: 'anywhere', lineHeight: 1.25, margin: '2px 0 14px' }}>{t.watch.value}</div>{t.checks.map((c) => <div key={c.id} className="ln" style={{ display: 'flex', gap: 14, justifyContent: 'space-between', padding: '11px 0' }}><span style={{ minWidth: 0, overflowWrap: 'anywhere', color: c.alert ? 'var(--hot)' : 'var(--sf)' }}>{c.message}</span><span className="mu sm num" style={{ whiteSpace: 'nowrap' }}>{ready && when(c.at)}</span></div>)}</div>
+          <div style={{ flex: 1, overflow: 'auto', borderRadius: 4, background: 'var(--bg)', padding: '20px 20px 8px' }}><div className="mu sm">{t.watch.what}</div><div style={{ fontSize: 30, fontWeight: 500, letterSpacing: '-0.02em', overflowWrap: 'anywhere', lineHeight: 1.25, margin: '2px 0 14px' }}>{t.watch.value}</div>{t.checks.map((c) => <div key={c.id} className="ln" style={{ display: 'flex', gap: 14, justifyContent: 'space-between', padding: '11px 0' }}><span style={{ minWidth: 0, overflowWrap: 'anywhere', color: c.alert ? 'var(--hot)' : 'var(--sf)' }}>{c.message}</span><span className="mu sm num" style={{ whiteSpace: 'nowrap' }}>{ready && when(c.at)}</span></div>)}</div>
         </> : live ? <LiveScreen key={live.token} live={live} name={k.name} ask={help?.text} /> : pane === 'Charts' ? <>
           <div style={{ display: 'flex', alignItems: 'center', minHeight: 58, padding: '0 8px', color: 'var(--sf)' }}>Charts</div>
-          <div style={{ display: 'grid', gap: 12 }}>{pictures.map((x) => <img key={x.id} src={`/api/files/${x.id}?show`} alt={x.name.replace(PICTURE, '')} style={{ display: 'block', width: '100%', borderRadius: 12, background: '#FFFFFF' }} />)}</div>
+          <div style={{ display: 'grid', gap: 12 }}>{pictures.map((x) => <img key={x.id} src={`/api/files/${x.id}?show`} alt={x.name.replace(PICTURE, '')} style={{ display: 'block', width: '100%', borderRadius: 4, background: '#FFFFFF' }} />)}</div>
         </> : <>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 58, padding: '0 0 0 8px' }}><span style={{ color: 'var(--sf)' }}>{k.name}'s computer</span>{pages.length > 1 && <span style={{ display: 'flex', alignItems: 'center' }}><button className="sq" aria-label="Page before" disabled={shown <= 0} onClick={() => setPick(shown - 1)} style={{ opacity: shown <= 0 ? 0.35 : 1 }}><Ic d="M14.500 6l-6 6 6 6" /></button><span className="mu sm num">{shown + 1} of {pages.length}</span><button className="sq" aria-label="Page after" disabled={shown >= pages.length - 1} onClick={() => setPick(shown + 1)} style={{ opacity: shown >= pages.length - 1 ? 0.35 : 1 }}><Ic d="M9.500 6l6 6-6 6" /></button></span>}</div>
-          <div style={{ borderRadius: 12, overflow: 'hidden', background: frame ? '#FFFFFF' : 'var(--bg)', color: '#1A212C', display: 'flex', flexDirection: 'column', ...(frame ? { flex: 'none' } : { flex: 1, minHeight: 260 }) }}>
-            {frame ? <><div style={{ background: '#E7EAEF', padding: '9px 11px', fontSize: 14, color: '#4A5565' }}><span style={{ display: 'flex', alignItems: 'center', gap: 7, background: '#FFFFFF', borderRadius: 8, padding: '7px 12px' }}><Ic d={P.lock} size={13} /><span className="cut">{frame.url.replace(/^https?:\/\//, '')}</span></span></div><img src={frame.src} alt={'The page the worker read at ' + host(frame.url)} width="1280" height="800" style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '1280 / 800' }} /></>
+          <div style={{ borderRadius: 4, overflow: 'hidden', background: frame ? '#FFFFFF' : 'var(--bg)', color: '#1A212C', display: 'flex', flexDirection: 'column', ...(frame ? { flex: 'none' } : { flex: 1, minHeight: 260 }) }}>
+            {frame ? <><div style={{ background: '#E7EAEF', padding: '9px 11px', fontSize: 14, color: '#4A5565' }}><span style={{ display: 'flex', alignItems: 'center', gap: 7, background: '#FFFFFF', borderRadius: 4, padding: '7px 12px' }}><Ic d={P.lock} size={13} /><span className="cut">{frame.url.replace(/^https?:\/\//, '')}</span></span></div><img src={frame.src} alt={'The page the worker read at ' + host(frame.url)} width="1280" height="800" style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '1280 / 800' }} /></>
               : <div style={{ margin: 'auto', padding: 24, textAlign: 'center', color: 'var(--mu)' }}><div style={{ display: 'grid', placeItems: 'center', marginBottom: 14 }}><Mark size={34} turn={busy} color="#5B6675" /></div>{busy ? (doing?.do === 'search' ? 'Searching the web. Its screen shows here when it opens a page.' : 'Its screen shows here when it opens a page.') : 'It opened no pages for this task.'}</div>}
           </div>
           {frame && <p className="mu sm" style={{ padding: '10px 8px 0' }}>Pages the worker opened. Pictures are kept for 30 days.</p>}
@@ -418,7 +419,7 @@ function Workers({ d, load, go }) {
 }
 function Files({ d, ready }) {
   const seen = d.files.filter((f) => f.made && /\.(png|jpe?g|webp|mp4)$/i.test(f.name)), made = d.files.filter((f) => f.made && !seen.includes(f)), mine = d.files.filter((f) => !f.made);
-  const list = (l) => <div className="card rows" style={{ padding: 0 }}>{l.map((f) => <div key={f.id} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 15, padding: '13px 0' }}><span style={{ display: 'grid', placeItems: 'center', width: 42, height: 42, borderRadius: 10, background: 'var(--up)', color: 'var(--sf)', flex: 'none', overflow: 'hidden' }}>{PICTURE.test(f.name) ? <img src={`/api/files/${f.id}?show`} alt="" loading="lazy" width="42" height="42" style={{ objectFit: 'cover', background: '#fff' }} /> : <Ic d={P.file} />}</span><Link href={'/app/t/' + f.task} style={{ flex: 1, minWidth: 0, lineHeight: 1.4, textDecoration: 'none' }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{f.name}</span><span className="mu sm" style={{ display: 'block' }}>{workerOf(d, f.worker).name}, {size(f.size)}</span></Link><span className="hide" style={{ color: 'var(--sf)' }}>{ready && day(f.at)}</span><a className="sq" href={'/api/files/' + f.id} download aria-label={'Save ' + f.name}><Ic d={P.down} /></a></div>)}</div>;
+  const list = (l) => <div className="card rows" style={{ padding: 0 }}>{l.map((f) => <div key={f.id} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 15, padding: '13px 0' }}><span style={{ display: 'grid', placeItems: 'center', width: 42, height: 42, borderRadius: 4, background: 'var(--up)', color: 'var(--sf)', flex: 'none', overflow: 'hidden' }}>{PICTURE.test(f.name) ? <img src={`/api/files/${f.id}?show`} alt="" loading="lazy" width="42" height="42" style={{ objectFit: 'cover', background: '#fff' }} /> : <Ic d={P.file} />}</span><Link href={'/app/t/' + f.task} style={{ flex: 1, minWidth: 0, lineHeight: 1.4, textDecoration: 'none' }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{f.name}</span><span className="mu sm" style={{ display: 'block' }}>{workerOf(d, f.worker).name}, {size(f.size)}</span></Link><span className="hide" style={{ color: 'var(--sf)' }}>{ready && day(f.at)}</span><a className="sq" href={'/api/files/' + f.id} download aria-label={'Save ' + f.name}><Ic d={P.down} /></a></div>)}</div>;
   return <div className="pg"><h1>Files</h1><p className="mu" style={{ marginTop: 10, maxWidth: 620, fontSize: 18 }}>Everything your workers made, kept until you delete the task.</p>
     {seen.length > 0 && <div style={{ marginTop: 40 }}><Gallery files={seen} nameOf={(id) => workerOf(d, id).name} day={(x) => (ready ? day(x) : '\u00a0')} /></div>}
     {seen.length > 0 && made.length > 0 && <h2 style={{ marginTop: 56 }}>Documents and sheets</h2>}<div style={{ marginTop: seen.length ? 0 : 40 }}>{made.length ? list(made) : seen.length ? null : <div className="card" style={{ padding: '22px 20px' }}><p>Nothing made yet.</p><p className="mu">Give Data Analyst a sheet, or Writer your notes, and the chart or document shows here.</p><Link className="btn" href="/app?worker=analyst" style={{ marginTop: 14 }}>Make a chart</Link></div>}</div>

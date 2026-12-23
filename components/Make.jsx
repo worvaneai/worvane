@@ -4,12 +4,12 @@ import { readShot, shotMicros } from '@/lib/workers';
 import { Ic, P, api } from './bits';
 
 export const MAKE_CSS = `
-.seg{display:inline-flex;background:rgba(255,255,255,.08);border-radius:99px;padding:3px;gap:2px}.seg button{height:36px;min-width:44px;padding:0 13px;border:0;border-radius:99px;background:transparent;color:var(--sf);font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}.seg button[aria-pressed=true]{background:var(--tx);color:#1A1F28;font-weight:560}
+.seg{display:inline-flex;background:rgba(255,255,255,.08);border-radius:4px;padding:3px;gap:2px}.seg button{height:36px;min-width:44px;padding:0 13px;border:0;border-radius:4px;background:transparent;color:var(--sf);font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px}.seg button[aria-pressed=true]{background:var(--tx);color:#1A1F28;font-weight:560}
 .site{display:flex;flex-direction:column;flex:1;min-height:0}.site .top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:58px;padding:9px 0;box-sizing:border-box}
-.view{position:relative;flex:1;min-height:300px;border-radius:12px;overflow:hidden;background:#171B22}.view iframe{border:0;background:#fff;display:block;transform-origin:0 0}.view.ph iframe{position:absolute;inset:0;margin:0 auto;height:100%;width:min(100%,390px)}
-.pub{margin-top:10px;border-radius:14px;background:var(--pan);padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}.pub .tx{flex:1 1 190px;min-width:0;line-height:1.4}
+.view{position:relative;flex:1;min-height:300px;border-radius:4px;overflow:hidden;background:#171B22}.view iframe{border:0;background:#fff;display:block;transform-origin:0 0}.view.ph iframe{position:absolute;inset:0;margin:0 auto;height:100%;width:min(100%,390px)}
+.pub{margin-top:10px;border-radius:4px;background:var(--pan);padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}.pub .tx{flex:1 1 190px;min-width:0;line-height:1.4}
 .sm2{height:38px;padding:0 15px;font-size:15px}
-.made{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:14px;background:#0B0E13}.made.tall{width:auto;max-width:100%}
+.made{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:4px;background:#0B0E13}.made.tall{width:auto;max-width:100%}
 @media (max-width:900px){.view{min-height:340px}.site .top{gap:4px;flex-wrap:nowrap}.site .sel{width:118px}.site .seg button{min-width:42px;padding:0 8px}}
 `;
 const usd = (m) => '$' + (m / 1e6).toFixed(2);
