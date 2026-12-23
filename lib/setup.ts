@@ -36,7 +36,7 @@ export async function setup(): Promise<Item[]> {
     item('Address', /^https:\/\/[^/]+\.[^/]+\/?$/.test(site), site, 'Set SITE_URL to your domain, such as https://worvane.app.', !!site),
     item('Who runs it', has('LEGAL_NAME', 'LEGAL_ADDRESS', 'LEGAL_LAW'), `${e.LEGAL_NAME}, law of ${e.LEGAL_LAW}`, 'Set LEGAL_NAME, LEGAL_ADDRESS and LEGAL_LAW. Terms and Privacy show them.'),
     item('Contact', has('CONTACT_EMAIL'), e.CONTACT_EMAIL ?? '', 'Set CONTACT_EMAIL. The law asks for a way to reach you.'),
-    wallet('Payments with ETH, USDC, USDT', 'PAY_KEY_EVM', 'TREASURY_EVM', () => evmAccount().address, (s) => isAddress(s)),
+    wallet('Payments with ETH, USDC, USDT, USDG', 'PAY_KEY_EVM', 'TREASURY_EVM', () => evmAccount().address, (s) => isAddress(s)),
     wallet('Payments with SOL', 'PAY_KEY_SOL', 'TREASURY_SOL', () => solKey().publicKey.toBase58(), (s) => { try { return !!new PublicKey(s); } catch { return false; } }),
     item('Buying AI credit', has('OPENROUTER_MANAGEMENT_KEY'), 'The key is set.', 'Set OPENROUTER_MANAGEMENT_KEY.'),
     item('A real payment', !!paid, 'One came in.', 'Add $5 yourself once, before anyone else does.'),

@@ -83,12 +83,19 @@ async function toTreasury(p: Pot, units: bigint): Promise<string> {
   return hash;
 }
 
+/** What a transfer needs of the network's own coin, in dollars. */
+const FUEL: Record<ChainId, number> = { base: 0.05, robinhood: 0.05, arbitrum: 0.05, ethereum: 3, solana: 0.5 };
+const fueled = (all: Pot[], c: ChainId) => all.some((p) => p.chain === c && p.coin === CHAINS[c].native && p.usd >= FUEL[c]);
+/** Networks where USDC and the like would lie still, because nothing is there to pay the network's fee with. */
+export const dry = (all: Pot[]) => (Object.keys(CHAINS) as ChainId[]).filter((c) => ready(c) && !fueled(all, c));
+
 /** How much of each pot may leave: everything above the float, largest first, with enough of the network's coin left for fees. */
 export function plan(all: Pot[], float: number, least = 3): { pot: Pot; units: bigint; usd: number }[] {
   let over = all.reduce((n, p) => n + p.usd, 0) - float;
   const out = [];
   for (const p of [...all].sort((a, b) => b.usd - a.usd)) {
     const fees = COINS[p.coin].at[p.chain] === null ? (p.chain === 'ethereum' ? 4 : 1) : 0;
+    if (!fueled(all, p.chain)) continue;
     const usd = Math.min(over, p.usd - fees);
     if (usd < (p.chain === 'ethereum' ? Math.max(least, 15) : least)) continue;
     out.push({ pot: p, units: usd >= p.usd ? p.units : (p.units * BigInt(Math.floor((usd / p.usd) * 1e9))) / 1_000_000_000n, usd });
@@ -117,7 +124,7 @@ const tempoLeft = async () => Number(formatUnits(await onTempo().readContract({ 
 
 /** Turns some of the wallet into dollars on Tempo, which is what OpenRouter takes. */
 async function bridge(all: Pot[], usd: number) {
-  const p = [...all].filter((x) => x.usd > usd * 1.03 + (x.chain === 'ethereum' ? 6 : 1)).sort((a, b) => Number(a.chain === 'ethereum') - Number(b.chain === 'ethereum') || b.usd - a.usd)[0];
+  const p = [...all].filter((x) => fueled(all, x.chain) && x.usd > usd * 1.03 + (x.chain === 'ethereum' ? 6 : 1)).sort((a, b) => Number(a.chain === 'ethereum') - Number(b.chain === 'ethereum') || b.usd - a.usd)[0];
   if (!p) throw new Error(`No pot holds $${usd.toFixed(2)} to buy credit with.`);
   const native = COINS[p.coin].at[p.chain] === null;
   const n = await note('bridge', usd, `${p.coin} on ${CHAINS[p.chain].name} to dollars on Tempo`);

@@ -1,3 +1,5 @@
+import { CHAINS } from '@/lib/coins';
+
 /** Finds wallets in this browser and signs in with one. */
 export function watchWallets(set) {
   const found = new Map();
@@ -67,7 +69,15 @@ export async function payWith(w, o, api) {
           await w.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
         } catch (e) {
           if (refused(e)) throw e;
-          throw new Error('Switch your wallet to the network shown here, then try again.');
+          // A wallet that does not know the network yet is asked to add it.
+          const n = Object.values(CHAINS).find((x) => x.id === o.chainId);
+          try {
+            await w.provider.request({ method: 'wallet_addEthereumChain', params: [{ chainId, chainName: n.name, nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [n.rpc], blockExplorerUrls: [n.scan.replace(/\/tx\/$/, '')] }] });
+            await w.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
+          } catch (x) {
+            if (refused(x)) throw x;
+            throw new Error(`Switch your wallet to ${n.name}, then try again.`);
+          }
         }
       }
       const pad = (h) => h.replace(/^0x/, '').toLowerCase().padStart(64, '0');

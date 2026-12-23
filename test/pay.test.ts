@@ -10,14 +10,14 @@ import { base } from 'viem/chains';
 import { address, erc20, evm } from '../lib/chain';
 import { COINS } from '../lib/coins';
 import { q } from '../lib/db';
-import { flow, plan, pots } from '../lib/flow';
+import { dry, flow, plan, pots } from '../lib/flow';
 import { order, orderState, sentOrder } from '../lib/pay';
 import { overview } from '../lib/tasks';
 
 const code = JSON.parse(readFileSync(new URL('./contracts.json', import.meta.url), 'utf8'));
 const K = (n: string) => ('0x' + n.repeat(32)) as `0x${string}`;
 const TREASURY = '0x000000000000000000000000000000000000dEaD';
-const USDC = COINS.USDC.at.base as `0x${string}`, SMART = '0x00000000000000000000000000000000000c0de0' as const;
+const USDC = COINS.USDC.at.base as `0x${string}`, USDG = COINS.USDG.at.robinhood as `0x${string}`, SMART = '0x00000000000000000000000000000000000c0de0' as const;
 const payer = privateKeyToAccount(K('22'));
 const real = globalThis.fetch;
 let server: any, eth = 3000, solTx: any, credit = 100, web: ((u: string, o: any) => Response | undefined) | undefined;
@@ -30,7 +30,7 @@ before(async () => {
   const ganache = createRequire(import.meta.url)('ganache');
   server = ganache.server({ logging: { quiet: true }, chain: { chainId: 8453, hardfork: 'merge' }, wallet: { accounts: [{ secretKey: K('22'), balance: '0x56bc75e2d63100000' }] } });
   await server.listen(8945);
-  for (const [a, c] of [[USDC, code.token], [SMART, code.pay]]) await server.provider.request({ method: 'evm_setAccountCode', params: [a, c] });
+  for (const [a, c] of [[USDC, code.token], [USDG, code.token], [SMART, code.pay]]) await server.provider.request({ method: 'evm_setAccountCode', params: [a, c] });
   Object.assign(process.env, { PAY_KEY_EVM: K('33'), TREASURY_EVM: TREASURY, RPC_BASE: 'http://127.0.0.1:8945', RPC_ARBITRUM: 'http://127.0.0.1:1', PAY_KEY_SOL: base58.encode(Keypair.fromSeed(new Uint8Array(32).fill(9)).secretKey), TREASURY_SOL: Keypair.fromSeed(new Uint8Array(32).fill(8)).publicKey.toBase58(), RPC_SOLANA: 'https://sol.test' });
   globalThis.fetch = (async (u: any, o: any) => {
     const s = String(u?.url ?? u);
@@ -39,7 +39,7 @@ before(async () => {
     if (s.includes('coinbase')) return Response.json({ data: { amount: s.includes('ETH') ? String(eth) : '200' } });
     if (s.includes('kraken')) return Response.json({ result: { X: { c: [s.includes('ETH') ? '3001' : '200.1'] } } });
     if (s.includes('sol.test')) { const b = JSON.parse(o.body); const r = b.method === 'getTransaction' ? solTx : b.method === 'getBalance' ? { context: { slot: 1 }, value: 0 } : { context: { slot: 1 }, value: [] }; return Response.json({ jsonrpc: '2.0', id: b.id, result: r }); }
-    if (/publicnode|127.0.0.1:1\b/.test(s)) { const b = JSON.parse(o.body); return Response.json({ jsonrpc: '2.0', id: b.id, result: '0x' + '0'.repeat(64) }); }
+    if (/publicnode|chain\.robinhood|127.0.0.1:1\b/.test(s)) { const b = JSON.parse(o.body); return Response.json({ jsonrpc: '2.0', id: b.id, result: '0x' + '0'.repeat(64) }); }
     if (s.includes('/credits')) return Response.json({ data: { total_credits: credit, total_usage: 0 } });
     throw new Error('unexpected ' + s);
   }) as any;
@@ -74,6 +74,21 @@ test('USDC, and a smart wallet that pays through a contract', async () => {
   const p = await order(a, 20, 'ETH', 'base');
   const t2 = await w.sendTransaction({ to: SMART, value: BigInt(p.units), data: encodeFunctionData({ abi: parseAbi(['function pay(address) payable']), args: [p.address as any] }) }); await mine();
   assert.equal((await sentOrder(a, p.id, t2)).status, 'paid'); assert.equal(await bal(a), 70_000_000);
+});
+test('USDG and ETH on Robinhood Chain', async () => {
+  const a = await person(); await assert.rejects(order(a, 5, 'USDG', 'base'), /not on that network/); await assert.rejects(order(a, 5, 'USDC', 'robinhood'), /not on that network/);
+  process.env.RPC_ROBINHOOD = 'http://127.0.0.1:8945';
+  const o = await order(a, 5, 'USDG', 'robinhood'); assert.equal(o.chainId, 4663); assert.match(o.amount, /^5\.00\d+$/); assert.equal(o.token, USDG);
+  await w.writeContract({ address: USDG, abi: parseAbi(['function mint(address,uint256)']), functionName: 'mint', args: [payer.address, 100_000_000n] });
+  const tx = await w.writeContract({ address: USDG, abi: erc20, functionName: 'transfer', args: [o.address as any, BigInt(o.units)] });
+  assert.equal((await sentOrder(a, o.id, 'https://robinhoodchain.blockscout.com/tx/' + tx)).status, 'seen', 'waits for more blocks'); await mine(60); assert.equal((await orderState(a, o.id)).status, 'paid');
+  const e = await order(a, 5, 'ETH', 'robinhood'); const t2 = await w.sendTransaction({ to: e.address as any, value: BigInt(e.units) }); await mine(60); assert.equal((await sentOrder(a, e.id, t2)).status, 'paid'); assert.equal(await bal(a), 10_000_000);
+  delete process.env.RPC_ROBINHOOD;
+});
+test('a coin stays where nothing pays the network fee', () => {
+  const p = (usd: number, coin: any, chain: any) => ({ usd, coin, chain, units: BigInt(Math.round(usd * 1000)) });
+  assert.deepEqual(plan([p(60, 'USDG', 'robinhood')], 15), []); assert.equal(plan([p(60, 'USDG', 'robinhood'), p(1, 'ETH', 'robinhood')], 15).length, 1);
+  assert.deepEqual(dry([p(1, 'ETH', 'base'), p(9, 'USDG', 'robinhood'), p(4, 'ETH', 'ethereum'), p(2, 'SOL', 'solana')]), ['robinhood', 'arbitrum']);
 });
 test('paid late, it counts for what it was worth', async () => {
   const a = await person(); const o = await order(a, 20, 'ETH', 'base');

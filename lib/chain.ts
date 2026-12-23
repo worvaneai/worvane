@@ -2,17 +2,16 @@ import { Connection, Keypair, PublicKey } from '@solana/web3.js';
 import { base58 } from '@scure/base';
 import { createPublicClient, createWalletClient, http, isAddress, parseAbi, type Chain, type Hex, type PublicClient } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { arbitrum, base, mainnet } from 'viem/chains';
-import type { ChainId } from './coins';
+import { arbitrum, base, mainnet, robinhood } from 'viem/chains';
+import { CHAINS, type ChainId } from './coins';
 
 /**
  * The server's own wallet takes payments in, buys what the workers need and passes the rest on to the treasury.
  * Only the treasury's addresses are here, never its keys.
  */
 export const erc20 = parseAbi(['function balanceOf(address) view returns (uint256)', 'function transfer(address,uint256) returns (bool)', 'event Transfer(address indexed from, address indexed to, uint256 value)']);
-const VIEM: Record<string, Chain> = { base, arbitrum, ethereum: mainnet };
-const RPC: Record<ChainId, string> = { base: 'https://mainnet.base.org', arbitrum: 'https://arb1.arbitrum.io/rpc', ethereum: 'https://ethereum-rpc.publicnode.com', solana: 'https://api.mainnet-beta.solana.com' };
-export const rpc = (c: ChainId) => process.env['RPC_' + c.toUpperCase()] ?? RPC[c];
+const VIEM: Record<string, Chain> = { base, robinhood, arbitrum, ethereum: mainnet };
+export const rpc = (c: ChainId) => process.env['RPC_' + c.toUpperCase()] ?? CHAINS[c].rpc;
 
 export const evmReady = () => /^0x[0-9a-fA-F]{64}$/.test(process.env.PAY_KEY_EVM ?? '') && isAddress(process.env.TREASURY_EVM ?? '');
 export const solReady = () => {
@@ -34,7 +33,7 @@ export const sol = () => new Connection(rpc('solana'), { commitment: 'confirmed'
 /** The price of a coin in dollars. Two exchanges have to agree, otherwise there is no price. */
 let kept: Record<string, { usd: number; at: number }> = {};
 export async function priceOf(coin: string): Promise<number> {
-  if (coin === 'USDC' || coin === 'USDT') return 1;
+  if (coin.startsWith('USD')) return 1;
   if (kept[coin] && Date.now() - kept[coin].at < 30_000) return kept[coin].usd;
   const get = (u: string) => fetch(u, { signal: AbortSignal.timeout(8000) }).then((r) => r.json() as any);
   const [a, b] = await Promise.all([

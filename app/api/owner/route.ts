@@ -7,9 +7,10 @@ import { REASONS } from '@/lib/reports';
 import { blockShare } from '@/lib/share';
 import { blockSite, publicUrl } from '@/lib/sites';
 import { isOwner, mustUser } from '@/lib/auth';
-import { evmReady } from '@/lib/chain';
+import { address, evmReady } from '@/lib/chain';
+import { CHAINS } from '@/lib/coins';
 import { q } from '@/lib/db';
-import { moves, pots } from '@/lib/flow';
+import { dry, moves, pots } from '@/lib/flow';
 import { Say, body, route, str } from '@/lib/http';
 import { emailReady, sendMail } from '@/lib/mail';
 import { notify } from '@/lib/notify';
@@ -25,7 +26,7 @@ export const GET = route(async () => {
     q(`select (select count(*) from users)::int as users, (select coalesce(sum(usd_micros), 0) from orders where status = 'paid')::float8 as paid, (select coalesce(sum(cost_usd), 0) from runs)::float8 + (select coalesce(sum(cost_usd), 0) from checks)::float8 as cost, (select coalesce(sum(micros), 0) from ledger)::float8 as owed`),
     q(`select count(*)::int as tasks, coalesce(sum(price) filter (where status = 'done'), 0)::float8 as earned, coalesce(sum(cost_usd), 0)::float8 as cost, count(*) filter (where status = 'failed')::int as failed from runs where created_at > now() - interval '7 days'`),
     moves(),
-    evmReady() ? pots().then((p) => p.map((x) => ({ coin: x.coin, chain: x.chain, usd: x.usd })), () => null) : null,
+    evmReady() ? pots().catch(() => null) : null,
     process.env.OPENROUTER_MANAGEMENT_KEY ? balance(process.env.OPENROUTER_MANAGEMENT_KEY).catch(() => undefined) : undefined,
   ]);
   const [payouts, items, cap, [day]] = await Promise.all([
@@ -35,11 +36,13 @@ export const GET = route(async () => {
     q(`select (select coalesce(sum(cost_usd), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as cost`),
   ]);
   const [n] = await q(`select value from settings where key = 'notice'`);
+  const empty = wallet && dry(wallet);
+  if (empty) items.splice(items.findIndex((x) => x.name === 'Buying AI credit'), 0, { name: 'Network fees', state: empty.length ? 'todo' : 'ok', note: empty.length ? `USDC, USDT and USDG can only move on where the server wallet also has a little of the network's own coin. Missing: ${empty.map((c) => `${c === 'ethereum' ? '$5' : '$1'} of ${CHAINS[c].native} on ${CHAINS[c].name}`).join(', ')}. Send it to ${[...new Set(empty.map(address))].join(' and ')}.` : 'There is enough on every network.' });
   const sites = await q('select s.id, s.title, s.slug, s.blocked, s.updated_at as at, u.name from sites s join users u on u.id = s.user_id where s.live is not null or s.blocked is not null order by exists (select 1 from reports r where r.site_id = s.id and r.done_at is null) desc, s.updated_at desc limit 50');
   const pages = await q(`select 'page:' || s.task_id as id, t.title, s.slug, s.blocked, s.at, u.name from shares s join tasks t on t.id = s.task_id join users u on u.id = s.user_id order by exists (select 1 from reports r where r.page_id = s.task_id and r.done_at is null) desc, s.at desc limit 50`);
   const reports = await q(`select id, coalesce(site_id, 'page:' || page_id) as site, reason, text, contact, at from reports where done_at is null order by at desc limit 200`);
   const told = (id: string) => reports.filter((r) => r.site === id).slice(0, 5).map((r) => ({ ...r, reason: REASONS[r.reason as keyof typeof REASONS] }));
-  return { ...s, sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: told(x.id) })), pages: pages.map((x) => ({ ...x, url: '/r/' + x.slug, reports: told(x.id) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet, credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
+  return { ...s, sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: told(x.id) })), pages: pages.map((x) => ({ ...x, url: '/r/' + x.slug, reports: told(x.id) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet: wallet && wallet.map((x) => ({ coin: x.coin, chain: x.chain, usd: x.usd })), credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
 });
 /** Answers a question, or takes a solved problem off the list. */
 export const POST = route(async (req) => {

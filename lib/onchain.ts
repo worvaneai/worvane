@@ -122,10 +122,10 @@ async function snap(id: string, last?: Snap): Promise<Snap> {
   const a = id as `0x${string}`;
   const out: Snap = {};
   let got = 0;
-  await Promise.all((['base', 'ethereum', 'arbitrum'] as const).map(async (c) => {
+  await Promise.all((['base', 'ethereum', 'arbitrum', 'robinhood'] as const).map(async (c) => {
     try {
       const net = evm(c);
-      const coins = (['USDC', 'USDT'] as const).filter((k) => COINS[k].at[c]);
+      const coins = (['USDC', 'USDT', 'USDG'] as const).filter((k) => COINS[k].at[c]);
       const [n, eth, ...rest] = await Promise.all([net.getTransactionCount({ address: a }), net.getBalance({ address: a }), ...coins.map((k) => net.readContract({ address: COINS[k].at[c] as `0x${string}`, abi: erc20, functionName: 'balanceOf', args: [a] }))]);
       out[c] = { n: String(n), at: Object.fromEntries([['ETH', String(eth)], ...coins.map((k, i) => [k, String(rest[i])])]) };
       got++;
@@ -145,7 +145,7 @@ function holds(s: Snap) {
 async function wallet(w: Quick, last?: QuickSeen): Promise<Look> {
   const now = await snap(w.id, last?.snap);
   const value = holds(now);
-  if (!last?.snap) return { status: 'first', alert: false, message: `Watching ${w.name}. It holds ${value}. You hear from me when it sends a transaction or ${w.id.startsWith('0x') ? 'its ETH, USDC or USDT change on Base, Ethereum or Arbitrum' : 'its SOL changes'}.`, seen: seenAt(value, false, { snap: now }) };
+  if (!last?.snap) return { status: 'first', alert: false, message: `Watching ${w.name}. It holds ${value}. You hear from me when it sends a transaction or ${w.id.startsWith('0x') ? 'its ETH, USDC, USDT or USDG change on Base, Ethereum, Arbitrum or Robinhood Chain' : 'its SOL changes'}.`, seen: seenAt(value, false, { snap: now }) };
   const news: string[] = [];
   for (const [c, v] of Object.entries(now) as [ChainId, NonNullable<Snap[ChainId]>][]) {
     const was = last.snap[c];
