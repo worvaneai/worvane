@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { OWN_MICROS, REPEAT, WORKERS } from '@/lib/workers';
+import { BIG_MICROS, OWN_MICROS, REPEAT, WORKERS, canBeBig } from '@/lib/workers';
 import { Answer, Ic, Mark, P, api, upload } from './bits';
 import { LiveScreen } from './Computer';
 import { Desk } from './Desk';
@@ -59,6 +59,7 @@ textarea::placeholder,input::placeholder{color:#97A1B0;opacity:1}
 @media (prefers-reduced-motion:reduce){.rot,.trn{animation:none}}
 `;
 const EVERY = { 120: 'every 2 hours', 360: 'every 6 hours', 1440: 'every day' };
+const QUICK = { 5: 'every 5 minutes', 10: 'every 10 minutes', 60: 'every hour', 1440: 'every day' };
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const APP = { gmail: ['Gmail', 'gmail'], calendar: ['Calendar', 'googlecalendar'], sheets: ['Sheets', 'googlesheets'], notion: ['Notion', 'notion'], github: ['GitHub', 'github'] };
 const usd = (m) => (m < 0 ? '-' : '') + '$' + (Math.abs(m) / 1e6).toFixed(2);
@@ -207,6 +208,8 @@ function Home({ d, load, go, ready }) {
   const [err, setErr] = useState(null);
   const [sending, setSending] = useState(false);
   const [rep, setRep] = useState({ every: 'once', at: '08:00', once: true });
+  const [size, setSize] = useState(false);
+  const big = size && canBeBig(w);
   const box = useRef(null);
   const f = useFiles();
   useEffect(() => { const k = new URLSearchParams(location.search).get('worker'); if (k && (WORKERS[k] || k.startsWith('my:'))) { setW(k); box.current?.focus(); } }, []);
@@ -218,7 +221,7 @@ function Home({ d, load, go, ready }) {
     setSending(true);
     setErr(null);
     try {
-      const r = await api('tasks', 'POST', { worker: w, ask, files: k.files ? f.ids : [], repeat: w === 'monitor' ? undefined : rep, tz: zone() });
+      const r = await api('tasks', 'POST', { worker: w, ask, files: k.files ? f.ids : [], repeat: w === 'monitor' || big ? undefined : rep, big, tz: zone() });
       await load();
       go.push('/app/t/' + r.id);
     } catch (x) {
@@ -227,7 +230,7 @@ function Home({ d, load, go, ready }) {
     }
   };
   const news = d.tasks.filter((t) => t.alert);
-  const next = [...d.watches.map((x) => ({ ...x, sub: host(x.url) })), ...d.plans.map((x) => ({ ...x, sub: workerOf(d, x.worker).name }))].filter((x) => x.on).sort((a, b) => new Date(a.next) - new Date(b.next));
+  const next = [...d.watches.map((x) => ({ ...x, sub: x.kind === 'page' ? host(x.url) : x.value })), ...d.plans.map((x) => ({ ...x, sub: workerOf(d, x.worker).name }))].filter((x) => x.on).sort((a, b) => new Date(a.next) - new Date(b.next));
   const nextOf = Object.fromEntries(d.watches.map((x) => [x.id, x]));
   return <>
     <div style={{ position: 'relative', height: 330, overflow: 'hidden' }}><div style={{ position: 'absolute', left: 0, right: 0, top: -255, height: 1000 }}><Scene /></div><div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,14,19,0.42), rgba(11,14,19,0.06) 45%, #0B0E13 99%)' }} /></div>
@@ -239,8 +242,9 @@ function Home({ d, load, go, ready }) {
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
           {[...Object.entries(WORKERS), ...d.workers.map((x) => ['my:' + x.id, x])].map(([id, x]) => <button key={id} type="button" className="b chip" aria-pressed={id === w} onClick={() => { setW(id); setErr(null); }}><span className="cut">{x.name}</span></button>)}
         </div>
-        {w !== 'monitor' && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>{k.files && <><FileButton f={f} /><FileChips f={f} /></>}<When v={rep} set={setRep} /></div>}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14, paddingTop: 14, borderTop: '1px solid #2B323E' }}><span className="mu sm">{usd(k.micros)}{w === 'monitor' ? ' a day' : rep.every !== 'once' ? ' each time' : ''}, computer and AI included</span><button className="b btn" type="submit" disabled={!ok}>{sending ? 'Starting' : 'Start task'}</button></div>
+        {w !== 'monitor' && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>{k.files && <><FileButton f={f} /><FileChips f={f} /></>}{canBeBig(w) && <button type="button" className="b chip" aria-pressed={big} onClick={() => { setSize(!big); setErr(null); }}>Big task</button>}{!big && <When v={rep} set={setRep} />}</div>}
+        {big && <p className="mu sm" style={{ marginTop: 12 }}>For work that is too much for one go. It is split into parts and can take half an hour. You can close this page: the answer waits here, and in Telegram or Discord if you connected one.</p>}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14, paddingTop: 14, borderTop: '1px solid #2B323E' }}><span className="mu sm">{usd(big ? BIG_MICROS : k.micros)}{w === 'monitor' ? ' a day' : rep.every !== 'once' ? ' each time' : ''}, computer and AI included</span><button className="b btn" type="submit" disabled={!ok}>{sending ? 'Starting' : 'Start task'}</button></div>
         {(err || f.err) && <p className="err" role="alert" style={{ marginTop: 12 }}>{err?.message ?? f.err}{err?.code === 'balance' && <> <Link href="/app/balance">Add money</Link></>}</p>}
       </form>
       <div className="cols" style={{ marginTop: 44 }}>
@@ -258,7 +262,7 @@ function Home({ d, load, go, ready }) {
         </div>
         <div>
           <h2>Next up</h2>
-          <div className="card" style={{ padding: '4px 18px' }}>{next.length ? next.slice(0, 5).map((s) => <Link key={s.id} href={'/app/t/' + s.id} className="ln" style={{ display: 'block', padding: '13px 0', lineHeight: 1.38, textDecoration: 'none' }}><span style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span className="cut">{s.title}</span><span className="num" style={{ color: '#C3CAD5', whiteSpace: 'nowrap' }}>{ready && (day(s.next) === 'Today' ? clock(s.next) : day(s.next))}</span></span><span className="mu sm cut" style={{ display: 'block' }}>{s.sub}</span></Link>) : <p className="mu" style={{ padding: '14px 0' }}>Watched pages and repeating tasks show here with their next time.</p>}</div>
+          <div className="card" style={{ padding: '4px 18px' }}>{next.length ? next.slice(0, 5).map((s) => <Link key={s.id} href={'/app/t/' + s.id} className="ln" style={{ display: 'block', padding: '13px 0', lineHeight: 1.38, textDecoration: 'none' }}><span style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span className="cut">{s.title}</span><span className="num" style={{ color: '#C3CAD5', whiteSpace: 'nowrap' }}>{ready && (day(s.next) === 'Today' ? clock(s.next) : day(s.next))}</span></span><span className="mu sm cut" style={{ display: 'block' }}>{s.sub}</span></Link>) : <p className="mu" style={{ padding: '14px 0' }}>Watches and repeating tasks show here with their next time.</p>}</div>
           <h2 style={{ marginTop: 30 }}>Spent this week</h2>
           <Week rows={d.week} ready={ready} />
         </div>
@@ -275,16 +279,19 @@ function Week({ rows, ready }) {
 }
 
 
-const STEP = { search: ['Searching for', 'Searched for'], open: ['Opening', 'Read'], find: ['Looking for', 'Looked for'], links: ['Looking through links for', 'Looked through links for'], read_file: ['Reading', 'Read'], save_document: ['Writing', 'Wrote'], mail_search: ['Searching your mail for', 'Searched your mail for'], mail_read: ['Reading an email', 'Read an email'], mail_file: ['Filing emails:', 'Filed emails:'], mail_draft: ['Drafting', 'Drafted'], mail_send: ['Preparing', 'Prepared'], calendar_list: ['Reading your calendar', 'Read your calendar'], calendar_add: ['Preparing', 'Prepared'], sheet_read: ['Reading your sheet', 'Read your sheet'], sheet_write: ['Preparing rows', 'Prepared rows'], notion_search: ['Searching Notion for', 'Searched Notion for'], notion_read: ['Reading a Notion page', 'Read a Notion page'], notion_page: ['Preparing', 'Prepared'], github_list: ['Reading GitHub', 'Read GitHub'], github_read: ['Reading a file on GitHub', 'Read a file on GitHub'], github_issue: ['Preparing', 'Prepared'], github_pr: ['Preparing', 'Prepared'], hand_over: ['Needs you:', 'You helped:'] };
-const FAILED = { open: 'Could not open', python: 'Tried', read_file: 'Could not read', save_document: 'Could not save', hand_over: 'Went on without you:' };
+const STEP = { part: ['', ''], search: ['Searching for', 'Searched for'], open: ['Opening', 'Read'], find: ['Looking for', 'Looked for'], links: ['Looking through links for', 'Looked through links for'], read_file: ['Reading', 'Read'], save_document: ['Writing', 'Wrote'], mail_search: ['Searching your mail for', 'Searched your mail for'], mail_read: ['Reading an email', 'Read an email'], mail_file: ['Filing emails:', 'Filed emails:'], mail_draft: ['Drafting', 'Drafted'], mail_send: ['Preparing', 'Prepared'], calendar_list: ['Reading your calendar', 'Read your calendar'], calendar_add: ['Preparing', 'Prepared'], sheet_read: ['Reading your sheet', 'Read your sheet'], sheet_write: ['Preparing rows', 'Prepared rows'], notion_search: ['Searching Notion for', 'Searched Notion for'], notion_read: ['Reading a Notion page', 'Read a Notion page'], notion_page: ['Preparing', 'Prepared'], github_list: ['Reading GitHub', 'Read GitHub'], github_read: ['Reading a file on GitHub', 'Read a file on GitHub'], github_issue: ['Preparing', 'Prepared'], github_pr: ['Preparing', 'Prepared'], hand_over: ['Needs you:', 'You helped:'] };
+const FAILED = { part: 'Not done:', open: 'Could not open', python: 'Tried', read_file: 'Could not read', save_document: 'Could not save', hand_over: 'Went on without you:' };
 function stepText(s, now) {
   const text = s.do === 'open' ? host(s.text) : s.do === 'find' && /[\\|()^*+?[\]]/.test(s.text) ? 'details on the page' : s.text;
   if (s.state === 'failed') return `${FAILED[s.do] ?? 'Got nothing from'} ${text || 'this step'}`;
-  return s.do === 'python' ? text || 'Working in Python' : `${(STEP[s.do] ?? ['Using ' + s.do, 'Used ' + s.do])[now ? 0 : 1]} ${text}`;
+  return s.do === 'part' ? text : s.do === 'python' ? text || 'Working in Python' : `${(STEP[s.do] ?? ['Using ' + s.do, 'Used ' + s.do])[now ? 0 : 1]} ${text}`;
 }
 const PICTURE = /\.(png|jpe?g|webp)$/i;
 const size = (n) => (n > 999_999 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB');
 const FileRow = ({ f }) => <a className="b" href={'/api/files/' + f.id} download style={{ display: 'flex', alignItems: 'center', gap: 13, border: '1px solid #2B323E', borderRadius: 13, padding: '11px 14px', textDecoration: 'none' }}><span style={{ color: '#C3CAD5', display: 'flex' }}><Ic d={P.file} size={20} /></span><span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}><span className="cut" style={{ display: 'block' }}>{f.name}</span><span className="mu sm">{size(f.size)}</span></span><Ic d={P.down} /></a>;
+
+/** A big task has many steps, so finished parts show as one line and only the part at work shows what it does. */
+const shownSteps = (r) => { const all = r.steps.filter(Boolean); if (r.parts === null) return all; const at = r.status === 'working' ? all.findLast((s) => s.do === 'part' && s.state === 'start')?.part : undefined; return all.filter((s) => s.do === 'part' || s.part === undefined || s.part === at); };
 
 function Task({ id, d, load, go, ready }) {
   const [t, setT] = useState(null);
@@ -354,8 +361,10 @@ function Task({ id, d, load, go, ready }) {
           {t.runs.map((r) => <div key={r.id} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="me">{r.ask}{t.files.filter((x) => x.run === r.id && !x.made).map((x) => <a key={x.id} href={'/api/files/' + x.id} download className="sm" style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 7 }}><Ic d={P.file} size={15} /><span className="cut">{x.name}</span></a>)}</div>
             <div aria-live="polite">
-              {r.steps.filter(Boolean).map((s) => { const now = s.state === 'start' && r.status === 'working'; return <div key={s.n} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '4px 0', color: now ? '#ECEEF2' : '#B4BCC9' }}><span style={{ marginTop: 4, display: 'flex', color: s.state === 'done' ? '#8CC9A1' : s.state === 'failed' ? '#F0B48C' : '#97A1B0' }}><Ic d={s.state === 'done' ? P.ok : s.state === 'failed' ? P.x : P.clock} size={17} w={2} /></span><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{stepText(s, now)}</span></div>; })}
-              {r.status === 'working' && !r.steps.filter(Boolean).some((s) => s.state === 'start') && <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0' }}><Mark size={17} turn />{t.worker === 'monitor' ? 'Reading the page for the first time' : r.steps.length ? 'Thinking' : 'Getting started'}</div>}
+              {r.parts !== null && r.status === 'working' && r.parts > 0 && <p className="mu sm" style={{ marginBottom: 6 }}>{r.wrap ? 'Finishing early with what is there.' : `${r.steps.filter((s) => s?.do === 'part' && s.state !== 'start').length} of ${r.parts} parts done`}</p>}
+              {shownSteps(r).map((s) => { const now = s.state === 'start' && r.status === 'working'; const sub = s.do !== 'part' && s.part !== undefined; return <div key={s.n} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '4px 0', marginLeft: sub ? 27 : 0, color: now ? '#ECEEF2' : '#B4BCC9', fontWeight: s.do === 'part' && now ? 500 : undefined }}><span style={{ marginTop: 4, display: 'flex', color: s.state === 'done' ? '#8CC9A1' : s.state === 'failed' ? '#F0B48C' : '#97A1B0' }}><Ic d={s.state === 'done' ? P.ok : s.state === 'failed' ? P.x : P.clock} size={17} w={2} /></span><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{stepText(s, now)}</span></div>; })}
+              {r.status === 'working' && !shownSteps(r).some((s) => s.state === 'start' && s.do !== 'part') && <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0' }}><Mark size={17} turn />{t.worker === 'monitor' ? 'Taking the first look' : r.parts === 0 ? 'Planning the parts' : r.parts && r.steps.filter((s) => s?.do === 'part' && s.state !== 'start').length === r.parts ? 'Writing the answer' : r.steps.length ? 'Thinking' : 'Getting started'}</div>}
+              {r.status === 'working' && r.parts > 1 && !r.wrap && r.steps.some((s) => s?.do === 'part' && s.state === 'done') && <button className="b btn gh" onClick={() => act(() => api('tasks/' + id, 'PATCH', { wrap: true }))} style={{ height: 38, padding: '0 14px', fontSize: 15, marginTop: 10 }}>Finish now</button>}
             </div>
             {r.answer && !r.error && <Answer text={r.answer} />}
             {t.files.filter((x) => x.run === r.id && x.made && PICTURE.test(x.name)).map((x) => <a key={x.id} href={'/api/files/' + x.id} download aria-label={'Save ' + x.name}><img src={`/api/files/${x.id}?show`} alt={x.name.replace(PICTURE, '')} style={{ display: 'block', width: '100%', borderRadius: 13, background: '#FFFFFF' }} /></a>)}
@@ -371,11 +380,11 @@ function Task({ id, d, load, go, ready }) {
         </div>
         {t.plan && <div style={{ margin: '0 18px 10px', display: 'flex', alignItems: 'center', gap: 12 }}><span className="mu sm" style={{ flex: 1, minWidth: 0 }}>{t.plan.on ? <>Runs {spoken(t.plan.spec)}. {ready && `Next: ${soon(t.plan.next)}.`}</> : t.plan.note ?? 'Does not repeat while this is off.'}</span><button className="sw" role="switch" aria-checked={t.plan.on} aria-label="Repeat this task" onClick={() => act(() => api('tasks/' + id, 'PATCH', { plan: true, on: !t.plan.on }))} /></div>}
         {t.worker !== 'monitor' && <form onSubmit={send} style={{ margin: '0 18px 18px', border: '1px solid #323A47', borderRadius: 14, background: '#151A22', padding: 9 }}>{f.files.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingBottom: 9 }}><FileChips f={f} /></div>}<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{k.files && <FileButton f={f} bare />}<input aria-label="Reply" placeholder={busy ? `${k.name} is working` : `Reply to ${k.name}, ${usd(k.micros)}`} disabled={busy} maxLength={6000} value={msg} onChange={(e) => setMsg(e.target.value)} style={{ flex: 1, minWidth: 0, height: 38, border: 0, background: 'transparent', color: '#FFFFFF', fontSize: 16, borderRadius: 6, padding: k.files ? 0 : '0 7px' }} /><button className="b btn" type="submit" aria-label="Send" disabled={busy || sending || f.wait || !msg.trim()} style={{ width: 40, height: 40, padding: 0 }}><Ic d={P.up} w={2} /></button></div></form>}
-        {t.watch && <div style={{ margin: '0 18px 18px', border: '1px solid #323A47', borderRadius: 14, background: '#151A22', padding: '13px 16px', display: 'flex', alignItems: 'center', gap: 14 }}><span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}><span style={{ display: 'block' }}>{t.watch.on ? 'Watching' : 'Switched off'}</span><span className="mu sm" style={{ display: 'block' }}>{t.watch.on ? ready && `Next check ${soon(t.watch.next)}` : 'It costs nothing while it is off.'}</span></span><Every w={t.watch} set={(every) => act(() => api('tasks/' + id, 'PATCH', { every }))} /><button className="sw" role="switch" aria-checked={t.watch.on} aria-label="Watch this page" onClick={() => act(() => api('tasks/' + id, 'PATCH', { on: !t.watch.on }))} /></div>}
+        {t.watch && <div style={{ margin: '0 18px 18px', border: '1px solid #323A47', borderRadius: 14, background: '#151A22', padding: '13px 16px', display: 'flex', alignItems: 'center', gap: 14 }}><span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}><span style={{ display: 'block' }}>{t.watch.on ? 'Watching' : 'Switched off'}</span><span className="mu sm" style={{ display: 'block' }}>{t.watch.on ? ready && `Next check ${soon(t.watch.next)}` : 'It costs nothing while it is off.'}</span></span><Every w={t.watch} set={(every) => act(() => api('tasks/' + id, 'PATCH', { every }))} /><button className="sw" role="switch" aria-checked={t.watch.on} aria-label="Keep watching" onClick={() => act(() => api('tasks/' + id, 'PATCH', { on: !t.watch.on }))} /></div>}
       </div>
       {!alone && <div className={'pane ' + (tab === 'pc' ? '' : 'off')} style={{ overflow: 'auto' }}>
         {t.watch ? <>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 58, padding: '0 8px' }}><span style={{ color: '#C3CAD5' }}>Checks</span><a className="cut sm" href={t.watch.url} target="_blank" rel="noopener noreferrer nofollow">{host(t.watch.url)}</a></div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 58, padding: '0 8px' }}><span style={{ color: '#C3CAD5' }}>{t.watch.kind ? 'What happened' : 'Checks'}</span>{t.watch.url && <a className="cut sm" href={t.watch.url} target="_blank" rel="noopener noreferrer nofollow">{host(t.watch.url)}</a>}</div>
           <div style={{ flex: 1, overflow: 'auto', borderRadius: 12, background: '#0B0E13', border: '1px solid #222833', padding: '20px 20px 8px' }}><div className="mu sm">{t.watch.what}</div><div style={{ fontSize: 30, fontWeight: 500, letterSpacing: '-0.02em', overflowWrap: 'anywhere', lineHeight: 1.25, margin: '2px 0 14px' }}>{t.watch.value}</div>{t.checks.map((c) => <div key={c.id} className="ln" style={{ display: 'flex', gap: 14, justifyContent: 'space-between', padding: '11px 0' }}><span style={{ minWidth: 0, overflowWrap: 'anywhere', color: c.alert ? '#F0B48C' : '#C3CAD5' }}>{c.message}</span><span className="mu sm num" style={{ whiteSpace: 'nowrap' }}>{ready && when(c.at)}</span></div>)}</div>
         </> : live ? <LiveScreen key={live.token} live={live} name={k.name} ask={help?.text} /> : pane === 'Charts' ? <>
           <div style={{ display: 'flex', alignItems: 'center', minHeight: 58, padding: '0 8px', color: '#C3CAD5' }}>Charts</div>
@@ -392,7 +401,7 @@ function Task({ id, d, load, go, ready }) {
     </div>
   </>;
 }
-const Every = ({ w, set }) => <select className="sel" aria-label="How often" value={w.every} onChange={(e) => set(Number(e.target.value))}>{Object.entries(EVERY).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>;
+const Every = ({ w, set }) => <select className="sel" aria-label="How often" value={w.every} onChange={(e) => set(Number(e.target.value))}>{Object.entries(!w.kind || w.kind === 'page' ? EVERY : QUICK).filter(([k]) => w.kind !== 'wallet' || k > 5).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>;
 
 function Schedule({ d, load, ready }) {
   const [err, setErr] = useState('');
@@ -402,8 +411,8 @@ function Schedule({ d, load, ready }) {
   return <div className="pg"><h1>Schedule</h1><p className="mu" style={{ marginTop: 6 }}>Tasks that start by themselves. Each run is paid from your balance.</p>
     {err && <p className="err" role="alert" style={{ marginTop: 14 }}>{err}</p>}
     {d.plans.length > 0 && <><h2 style={{ marginTop: 28 }}>Repeating tasks</h2><div className="card" style={{ padding: '4px 20px' }}>{d.plans.map((s) => <div key={s.id} className="ln">{row(s, s.note ?? `${workerOf(d, s.worker).name}, ${spoken(s.spec)}`, <button className="b btn gh" onClick={() => setOpen(open === s.id ? '' : s.id)} aria-expanded={open === s.id} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>Change</button>, () => change(s.id, { plan: true, on: !s.on }))}{open === s.id && <div style={{ paddingBottom: 15 }}><Retime spec={s.spec} save={async (spec) => { await change(s.id, { plan: true, repeat: spec, tz: zone() }); setOpen(''); }} /></div>}</div>)}</div></>}
-    {d.watches.length > 0 && <><h2 style={{ marginTop: 28 }}>Watched pages, $0.02 a day each</h2><div className="card" style={{ padding: '4px 20px' }}>{d.watches.map((s) => row(s, host(s.url) + (s.value ? `, ${s.value} now` : ''), <span className="hide"><Every w={s} set={(every) => change(s.id, { every })} /></span>, () => change(s.id, { on: !s.on })))}</div></>}
-    {!d.plans.length && !d.watches.length && <div className="card" style={{ padding: '22px 20px', marginTop: 26 }}><p>Nothing is scheduled.</p><p className="mu">Start a task with "Every day" or "Every week", or give Web Monitor a page to watch.</p><Link className="btn" href="/app" style={{ marginTop: 14 }}>New task</Link></div>}</div>;
+    {d.watches.length > 0 && <><h2 style={{ marginTop: 28 }}>Watching, $0.02 a day each</h2><div className="card" style={{ padding: '4px 20px' }}>{d.watches.map((s) => row(s, [s.kind === 'page' ? host(s.url) : s.what, s.value && `${s.value} now`].filter(Boolean).join(', '), <span className="hide"><Every w={s} set={(every) => change(s.id, { every })} /></span>, () => change(s.id, { on: !s.on })))}</div></>}
+    {!d.plans.length && !d.watches.length && <div className="card" style={{ padding: '22px 20px', marginTop: 26 }}><p>Nothing is scheduled.</p><p className="mu">Start a task with "Every day" or "Every week", or give Web Monitor a page, a coin or a wallet to watch.</p><Link className="btn" href="/app" style={{ marginTop: 14 }}>New task</Link></div>}</div>;
 }
 function Retime({ spec, save }) {
   const [v, set] = useState(spec);

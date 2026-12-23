@@ -13,7 +13,7 @@ export interface Kind {
 export const WORKERS = {
   researcher: { name: 'Researcher', micros: 80_000, does: 'Finds and compares sources', hint: 'What should I find out?', examples: ['Compare three e-readers under $150', 'Which US airports have the longest security lines?'], apps: [], files: true },
   assistant: { name: 'Assistant', micros: 50_000, does: 'Sorts mail and calendar', hint: 'What can I take off your list?', examples: ['Which emails from this week still need an answer?', 'Find a free hour on Thursday and draft an invite'], apps: ['gmail', 'calendar', 'sheets', 'notion', 'github'] },
-  monitor: { name: 'Web Monitor', micros: 20_000, does: 'Watches a page for changes', hint: 'Tell me when ... on shop.com/item', examples: ['Tell me when the price drops below $150 on ', 'Tell me when the headline changes on '], apps: [] },
+  monitor: { name: 'Web Monitor', micros: 20_000, does: 'Watches a page, a coin or a wallet', hint: 'Tell me when ... on shop.com/item, or when ETH ...', examples: ['Tell me when the price drops below $150 on ', 'Tell me when ETH drops below $2,500', 'Tell me when this wallet moves: '], apps: [] },
   analyst: { name: 'Data Analyst', micros: 60_000, does: 'Turns a sheet into a chart', hint: 'Add a sheet and say what you want to see', examples: ['Clean this sheet and chart sales by week', 'Which three products grew the most?'], apps: ['sheets'], files: true },
   writer: { name: 'Writer', micros: 60_000, does: 'Turns notes into a page', hint: 'Paste your notes, or add them as a file', examples: ['Turn my notes into a one-page update', 'Rewrite this page in plain English'], apps: ['notion'], files: true },
 } satisfies Record<string, Kind>;
@@ -21,11 +21,14 @@ export const WORKERS = {
 export const pickFrom = (file = false) => ({
   researcher: 'finds or compares something on the web',
   writer: 'writes or rewrites a text',
-  ...(file ? { analyst: 'works with a sheet or with numbers' } : { assistant: 'mail, calendar, sheets, Notion, GitHub', monitor: 'tells the user when a named web page changes' }),
+  ...(file ? { analyst: 'works with a sheet or with numbers' } : { assistant: 'mail, calendar, sheets, Notion, GitHub', monitor: 'tells the user when a named web page, the price of a coin or a wallet changes' }),
 });
 export type WorkerId = keyof typeof WORKERS;
 /** A worker the user described. Its id starts with "my:". */
 export const OWN_MICROS = 80_000;
+/** A big task: any worker below, split into parts, up to half an hour. */
+export const BIG_MICROS = 500_000;
+export const canBeBig = (id: string) => ['researcher', 'analyst', 'writer'].includes(id) || id.startsWith('my:');
 
 export const REPEAT = { once: 'Once', day: 'Every day', weekday: 'Every weekday', week: 'Every week', month: 'Every month' } as const;
 export type Repeat = keyof typeof REPEAT;

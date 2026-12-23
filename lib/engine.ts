@@ -25,6 +25,8 @@ export interface Job {
   onFrame(n: number, url: string, jpg: Buffer): Promise<void>;
   onFile(name: string, data: Buffer): Promise<void>;
   onLive(l: Live | null): Promise<void>;
+  /** Nobody is watching, so it cannot ask for the mouse. */
+  alone?: boolean;
   /** The worker waits for the user to take the mouse. */
   onHelp?(reason: string): Promise<void>;
 }
@@ -107,7 +109,7 @@ export async function work(o: Job): Promise<Done> {
   };
 
   const tools: ToolSet = { ...o.role.tools };
-  if (o.role.web) {
+  if (o.role.web && !o.alone) {
     tools.hand_over = tool({
       description: 'Ask the user to take the mouse for one step that only they can do, such as signing in or proving they are human. Open the page first. Use it at most once, and only when the task cannot be done without it.',
       inputSchema: z.object({ reason: z.string().describe('What the user should do, in one short sentence.') }),
@@ -191,6 +193,20 @@ export async function work(o: Job): Promise<Done> {
     if (box) used = await box.then((c) => c.close()).catch(() => used);
   }
   return { answer: r.answer, error: r.error, checked: r.checked, usd: r.aiUsd + (box ? computerCost(used.cpuMs, used.ms) : 0) };
+}
+
+/** Splits a big request into parts that one worker can each finish in a few minutes. */
+export async function split(ask: string, who: string) {
+  const r = await generateText({
+    model: parts().model('none'),
+    maxOutputTokens: 1500,
+    maxRetries: 1,
+    output: Output.object({ schema: z.object({ parts: z.array(z.object({ title: z.string().describe('What this part does, in at most eight plain words, such as "Prices and plans of the five tools".'), job: z.string().describe('The full instruction for this part. It has to make sense on its own: names, limits and dates from the request are repeated in it.') })).describe('Two to six parts, in the order they have to be done.') }) }),
+    system: `You plan the work of ${who}. Split the request into two to six parts that together answer all of it. Each part takes one worker a few minutes. Later parts can use what earlier parts found. Do not add a part for putting everything together or writing the report: that happens afterwards by itself. Do not add work that was not asked for.`,
+    prompt: ask.slice(0, 12_000),
+  });
+  const list = r.output.parts.map((p) => ({ title: p.title.replace(/\s+/g, ' ').trim().slice(0, 90), job: p.job.trim().slice(0, 2500) })).filter((p) => p.title && p.job).slice(0, 6);
+  return { parts: list.length ? list : [{ title: 'The whole task', job: ask.slice(0, 6000) }], usd: cost(r) };
 }
 
 export const planWatch = (ask: string) => plan(ask, parts().model('none'));

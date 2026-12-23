@@ -27,7 +27,7 @@ export const call = (toolName: string, input: object) => ({ content: [{ type: 't
 export const say = (text: string) => ({ content: [{ type: 'text' as const, text }], finishReason: { unified: 'stop' as const, raw: undefined }, usage, warnings: [] });
 
 /** What the model answers next, per kind of question. */
-export const script = { work: [] as any[], plan: {} as any, read: [] as any[], learn: [] as string[], route: 'researcher', page: 'page', asks: [] as string[], tools: [] as string[] };
+export const script = { work: [] as any[], plan: {} as any, read: [] as any[], learn: [] as string[], route: 'researcher', parts: [] as { title: string; job: string }[], page: 'page', asks: [] as string[], tools: [] as string[] };
 const model = new MockLanguageModelV4({
   doGenerate: async (o: any) => {
     const sys = String(o.prompt[0]?.content ?? '');
@@ -35,6 +35,7 @@ const model = new MockLanguageModelV4({
     if (/remember about its user/.test(sys)) return say(JSON.stringify({ lines: script.learn })) as any;
     if (/set up a page monitor/.test(sys)) return say(JSON.stringify(script.plan)) as any;
     if (/read one value from a page/.test(sys)) return say(JSON.stringify(script.read.shift())) as any;
+    if (/You plan the work of/.test(sys)) { script.asks.push(sys + '\n' + user); return say(JSON.stringify({ parts: script.parts })) as any; }
     if (/Pick the worker/.test(sys)) return say(JSON.stringify({ worker: script.route })) as any;
     script.asks.push(sys + '\n' + user + '\n' + JSON.stringify(o.prompt.filter((m: any) => m.role === 'tool')));
     script.tools = (o.tools ?? []).map((t: any) => t.name);

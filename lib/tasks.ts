@@ -4,19 +4,22 @@ import type { Seen, Watch } from '../worker/monitor';
 import { appTools, doAction } from './apps';
 import { q, tx, type Q, type Row } from './db';
 import { lendBrowser, tendDesks } from './desk';
-import { fileName, learn, lookAt, planWatch, work } from './engine';
+import { fileName, learn, lookAt, planWatch, split, work } from './engine';
 import { Say, newId } from './http';
 import { ensureImage } from './image';
 import { flow } from './flow';
+import { QUICK_MIN, findCoin, findToken, linkOf, lookQuick, short, tokensOpen, type Quick, type QuickSeen } from './onchain';
 import { charge, refund } from './money';
 import { checkOrders } from './pay';
 import { tendDiscord } from './discord';
 import { notify } from './notify';
 import { ROLES, ownRole } from './roles';
-import { OWN_MICROS, WORKERS, nextRun, type Spec } from './workers';
+import { BIG_MICROS, OWN_MICROS, WORKERS, canBeBig, nextRun, type Spec } from './workers';
 
 const DAY = 86_400_000;
 export const EVERY = [120, 360, 1440] as const;
+/** Coins and wallets are read without a model, so more often. */
+export const QUICK_EVERY = [5, 10, 60, 1440] as const;
 /** A page that needs the browser costs more to read, so it is read at most four times a day. */
 const BROWSER_MIN = 360;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -26,10 +29,10 @@ const titleOf = (ask: string) => {
 };
 
 /** All tasks together may not use more than this in AI and computers per day. */
-async function underDailyCap() {
+async function underDailyCap(big = false) {
   const cap = Number(process.env.DAILY_CAP_USD ?? 5);
-  const [r] = await q(`select (select coalesce(sum(cost_usd), 0) + count(*) filter (where status = 'working') * 0.03 from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as n`);
-  if (r.n >= cap) {
+  const [r] = await q(`select (select coalesce(sum(cost_usd), 0) + coalesce(sum(case when status <> 'working' then 0 when job is null then 0.03 else greatest(0, 0.25 - cost_usd) end), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as n`);
+  if (r.n + (big ? 0.25 : 0) >= cap) {
     void alarm('CAP', `The daily limit of $${cap} is used up, so new tasks are refused. Raise DAILY_CAP_USD if this is real use.`);
     throw new Say('All workers are busy right now. Please try again later.', 503);
   }
@@ -58,6 +61,8 @@ export interface Extra {
   files?: string[];
   spec?: Spec;
   tz?: string;
+  /** Split into parts, up to half an hour. */
+  big?: boolean;
   /** Where the task came from. Discord answers under the command itself, so nothing else is sent there. */
   via?: 'web' | 'telegram' | 'discord';
   /** Called when the worker needs the user for one step. */
@@ -68,12 +73,16 @@ export interface Extra {
 export async function startTask(userId: string, worker: string, ask: string, x: Extra = {}): Promise<{ id: string; work: () => Promise<void> }> {
   const w = await workerOf(userId, worker);
   if (worker === 'monitor') {
-    if (!/\b(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+/i.test(ask)) throw new Say('Add the address of the page to watch, for example shop.com/item.');
+    if (!findCoin(ask) && !/\b(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}/i.test(ask)) throw new Say('Say what to watch: the address of a page such as shop.com/item, a coin such as ETH, or a wallet address.');
     const [n] = await q('select count(*)::int as n from watches w join tasks t on t.id = w.task_id where t.user_id = $1 and w.is_on', [userId]);
-    if (n.n >= 20) throw new Say('You already have 20 pages under watch. Switch one off first.');
+    if (n.n >= 20) throw new Say('You already have 20 watches. Switch one off first.');
   }
+  const big = !!x.big;
+  if (big && !canBeBig(worker)) throw new Say('That worker cannot take a big task.');
+  if (big && x.spec) throw new Say('A big task cannot repeat. Choose one of the two.');
+  const price = big ? BIG_MICROS : w.micros;
   await notTooMany(userId);
-  await underDailyCap();
+  await underDailyCap(big);
   const id = newId();
   const run = newId();
   const next = x.spec && worker !== 'monitor' ? nextRun(x.spec, x.tz ?? 'UTC', Date.now()) : undefined;
@@ -82,13 +91,13 @@ export async function startTask(userId: string, worker: string, ask: string, x: 
     if (n.n >= 20) throw new Say('You already have 20 scheduled tasks. Switch one off first.');
   }
   await tx(async (t) => {
-    await charge(t, userId, w.micros, titleOf(ask), run);
+    await charge(t, userId, price, titleOf(ask), run);
     await t(`insert into tasks (id, user_id, worker, title, status, via) values ($1, $2, $3, $4, 'working', $5)`, [id, userId, worker, titleOf(ask), x.via ?? 'web']);
-    await t(`insert into runs (id, task_id, ask, status, price) values ($1, $2, $3, 'working', $4)`, [run, id, ask, w.micros]);
+    await t(`insert into runs (id, task_id, ask, status, price, job, busy_until) values ($1, $2, $3, 'working', $4, $5::jsonb, now() + interval '7 minutes')`, [run, id, ask, price, big ? '{"parts": []}' : null]);
     await attach(t, userId, id, run, worker === 'monitor' ? [] : (x.files ?? []));
     if (next) await t('insert into plans (task_id, ask, spec, tz, next_at) values ($1, $2, $3::jsonb, $4, $5)', [id, ask, JSON.stringify(x.spec), x.tz ?? 'UTC', iso(next)]);
   });
-  return { id, work: async () => void (await (worker === 'monitor' ? setUpWatch(userId, id, run, ask) : perform(userId, id, run, x))) };
+  return { id, work: async () => void (await (worker === 'monitor' ? setUpWatch(userId, id, run, ask) : big ? performBig(userId, id, run) : perform(userId, id, run, x))) };
 }
 
 /** Another message in a task. It is a new run with its own price. */
@@ -134,10 +143,9 @@ const settle = (t: Q, taskId: string, status?: string) =>
        when $2::text is not null and $2::text <> 'failed' then $2::text else 'done' end
      where id = $1`, [taskId, status ?? null]);
 
-async function perform(userId: string, taskId: string, runId: string, x: Extra = {}) {
-  const skip = x.via === 'discord' ? x.via : undefined;
-  const steps: StepNote[] = [];
-  // One write at a time, always with the newest list.
+/** Keeps the list of steps in the database, one write at a time and always the newest. */
+function stepsOf(runId: string, start: Note[] = []) {
+  const steps = start;
   let saving: Promise<unknown> = Promise.resolve();
   let waiting = false;
   const save = () => {
@@ -148,84 +156,220 @@ async function perform(userId: string, taskId: string, runId: string, x: Extra =
       return q(`update runs set steps = $2::jsonb where id = $1 and status = 'working'`, [runId, JSON.stringify(steps)]);
     }).catch((e) => console.error('STEP', String(e).slice(0, 200)));
   };
+  return { steps, save, rest: () => saving };
+}
+/** A step, and for a big task the part it belongs to. */
+type Note = StepNote & { part?: number };
+
+/** Everything a worker is told and given before it starts. */
+async function brief(userId: string, taskId: string, runId: string, worker: string) {
+  const w = await workerOf(userId, worker);
+  const role = w.role!;
+  const [mem, past, files, [me]] = await Promise.all([
+    q('select line from memory where user_id = $1 order by at limit 40', [userId]),
+    q(`select ask, answer from runs where task_id = $1 and id <> $2 and status = 'done' order by created_at desc limit 3`, [taskId, runId]),
+    q('select name, data from files where task_id = $1 order by made, at desc limit 12', [taskId]),
+    q('select name, tz from users where id = $1', [userId]),
+  ]);
+  let asked = 0;
+  const apps = await appTools(userId, role.apps, async (app, action, args, summary) => {
+    if (++asked > 10) throw new Error('Too many approvals in one task.');
+    // A part that starts again after a crash does not ask twice.
+    const [had] = await q('select 1 from approvals where run_id = $1 and app = $2 and action = $3 and args = $4::jsonb', [runId, app, action, JSON.stringify(args)]);
+    if (!had) await q('insert into approvals (id, user_id, task_id, run_id, app, action, args, summary) values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)', [newId(), userId, taskId, runId, app, action, JSON.stringify(args), summary.slice(0, 300)]);
+    return 'The user has been asked. It happens only if they approve. Do not ask for the same thing again.';
+  });
+  const now = new Intl.DateTimeFormat('en-US', { timeZone: me.tz, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
+  const about = [`Name: ${me.name}`, `Local time: ${now} (${me.tz})`, ...mem.map((m) => m.line)];
+  if (role.apps.length) about.push(apps.names.length ? `Connected apps: ${apps.names.join(', ')}` : 'No apps are connected yet.');
+  const facts = [
+    'About the user:\n' + about.map((l) => `- ${l}`).join('\n'),
+    files.length ? 'Files: ' + files.map((f) => f.name).join(', ') : '',
+    past.length ? 'Earlier in this chat:\n' + past.reverse().map((p) => `User: ${p.ask}\nYou: ${p.answer.slice(0, 3000)}`).join('\n\n') : '',
+  ].filter(Boolean).join('\n\n');
+  return { w, role, mem, facts, tools: apps.tools, files: files.map((f) => ({ name: f.name as string, data: Buffer.from(f.data) })) };
+}
+/** Files and pictures of a run on their way to the database. */
+const keep = (userId: string, taskId: string, runId: string, names = new Set<string>(), shift = 0) => ({
+  onFrame: async (n: number, url: string, jpg: Buffer) => void (await q('insert into frames (run_id, n, url, jpg) values ($1, $2, $3, $4) on conflict do nothing', [runId, n + shift, url, jpg])),
+  async onFile(name: string, data: Buffer) {
+    name = fileName(name);
+    if (names.has(name) || data.length > 4_000_000) return;
+    names.add(name);
+    await q('insert into files (id, user_id, task_id, run_id, name, size, data, made) values ($1, $2, $3, $4, $5, $6, $7, true)', [newId(), userId, taskId, runId, name, data.length, data]);
+  },
+  onLive: async (l: unknown) => void (await q(`update runs set live = $2::jsonb where id = $1 and status = 'working'`, [runId, l && JSON.stringify(l)])),
+});
+/** Remembers what the user said about themself. */
+const remember = (userId: string, runId: string, ask: string, mem: Row[]) =>
+  learn(ask, mem.map((m) => m.line)).then(async (l) => {
+    if (mem.length < 40) for (const line of l.lines) if (!mem.some((m) => m.line.toLowerCase() === line.toLowerCase())) await q('insert into memory (id, user_id, line) values ($1, $2, $3)', [newId(), userId, line]);
+    await q('update runs set cost_usd = cost_usd + $2 where id = $1', [runId, l.usd]);
+  }).catch((e) => console.error('LEARN', String(e).slice(0, 200)));
+
+async function perform(userId: string, taskId: string, runId: string, x: Extra = {}) {
+  const skip = x.via === 'discord' ? x.via : undefined;
+  const { steps, save, rest } = stepsOf(runId);
   const [task] = await q('select t.worker, t.title, t.via, r.ask, exists (select 1 from plans where task_id = t.id) as planned from tasks t join runs r on r.task_id = t.id where t.id = $1 and r.id = $2', [taskId, runId]);
   if (!task) return;
   const ask: string = task.ask;
   try {
-    const w = await workerOf(userId, task.worker);
-    const role = w.role!;
-    const [mem, past, files, [me]] = await Promise.all([
-      q('select line from memory where user_id = $1 order by at limit 40', [userId]),
-      q(`select ask, answer from runs where task_id = $1 and id <> $2 and status = 'done' order by created_at desc limit 3`, [taskId, runId]),
-      q('select name, data from files where task_id = $1 order by made, at desc limit 12', [taskId]),
-      q('select name, tz from users where id = $1', [userId]),
-    ]);
-    let asked = 0;
-    const apps = await appTools(userId, role.apps, async (app, action, args, summary) => {
-      if (++asked > 10) throw new Error('Too many approvals in one task.');
-      await q('insert into approvals (id, user_id, task_id, run_id, app, action, args, summary) values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)', [newId(), userId, taskId, runId, app, action, JSON.stringify(args), summary.slice(0, 300)]);
-      return 'The user has been asked. It happens only if they approve. Do not ask for the same thing again.';
-    });
-    const now = new Intl.DateTimeFormat('en-US', { timeZone: me.tz, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
-    const about = [`Name: ${me.name}`, `Local time: ${now} (${me.tz})`, ...mem.map((m) => m.line)];
-    if (role.apps.length) about.push(apps.names.length ? `Connected apps: ${apps.names.join(', ')}` : 'No apps are connected yet.');
-    const full = [
-      'About the user:\n' + about.map((l) => `- ${l}`).join('\n'),
-      files.length ? 'Files: ' + files.map((f) => f.name).join(', ') : '',
-      past.length ? 'Earlier in this chat:\n' + past.reverse().map((p) => `User: ${p.ask}\nYou: ${p.answer.slice(0, 3000)}`).join('\n\n') : '',
-      `The request now:\n${ask}`,
-    ].filter(Boolean).join('\n\n');
-    const names = new Set<string>();
+    const { w, role, mem, facts, tools, files } = await brief(userId, taskId, runId, task.worker);
     const r = await work({
-      role: { about: role.about, web: role.web, check: role.check, tools: apps.tools },
+      role: { about: role.about, web: role.web, check: role.check, tools },
       desk: role.desk,
       lend: role.web ? () => lendBrowser(userId) : undefined,
       documents: role.documents,
-      ask: full,
-      files: files.map((f) => ({ name: f.name, data: Buffer.from(f.data) })),
+      ask: `${facts}\n\nThe request now:\n${ask}`,
+      files,
       maxUsd: (w.micros / 1e6) * 0.85,
       onStep(s) {
         steps[s.n] = { ...s, text: s.text.slice(0, 300) };
         save();
       },
-      onFrame: async (n, url, jpg) => void (await q('insert into frames (run_id, n, url, jpg) values ($1, $2, $3, $4) on conflict do nothing', [runId, n, url, jpg])),
-      async onFile(name, data) {
-        name = fileName(name);
-        if (names.has(name) || data.length > 4_000_000) return;
-        names.add(name);
-        await q('insert into files (id, user_id, task_id, run_id, name, size, data, made) values ($1, $2, $3, $4, $5, $6, $7, true)', [newId(), userId, taskId, runId, name, data.length, data]);
-      },
+      ...keep(userId, taskId, runId),
       onHelp: async (reason) => {
         if (x.onHelp) return x.onHelp(reason, taskId);
         // Someone who started it on the website sees it there.
         if (task.via !== 'web' || task.planned) await notify(userId, `${task.title}\n\n${w.name} needs you for one step. ${reason} You have four minutes.`, { task: taskId, only: task.planned ? undefined : task.via });
       },
-      onLive: async (l) => void (await q(`update runs set live = $2::jsonb where id = $1 and status = 'working'`, [runId, l && JSON.stringify(l)])),
     });
-    await saving;
+    await rest();
     if (r.error) alarm('RUN', runId, r.error);
     const ok = !r.error;
     if (!(await finish(userId, taskId, runId, { answer: r.answer, error: ok ? undefined : `${w.name} could not finish this one. Your money is back on your balance.`, usd: r.usd }))) return;
-    if (ok) {
-      await learn(ask, mem.map((m) => m.line)).then(async (l) => {
-        if (mem.length < 40) for (const line of l.lines) if (!mem.some((m) => m.line.toLowerCase() === line.toLowerCase())) await q('insert into memory (id, user_id, line) values ($1, $2, $3)', [newId(), userId, line]);
-        await q('update runs set cost_usd = cost_usd + $2 where id = $1', [runId, l.usd]);
-      }).catch((e) => console.error('LEARN', String(e).slice(0, 200)));
-    }
+    if (ok) await remember(userId, runId, ask, mem);
     await tell(userId, taskId, runId, skip);
   } catch (e) {
     alarm('RUN', runId, e);
-    await saving;
+    await rest();
     if (await finish(userId, taskId, runId, { answer: '', error: 'The worker could not start. Your money is back on your balance.', usd: 0 })) await tell(userId, taskId, runId, skip);
   }
 }
 
+interface Part { title: string; job: string; state?: 'done' | 'failed' | 'skipped'; note?: string; tries?: number }
+/** A server may work for 800 seconds. A new part starts only while there is room for all of it. */
+const SHIFT = 470_000;
+const REPORT = `You finish a big task whose parts were done one after another. You get the request and what each part found.
+Answer the request itself, in plain English: the result first, then what it rests on. Keep numbers, names, dates and addresses exactly as the parts give them, and add nothing they do not say. Where parts disagree or a part is missing, say so.
+If the parts together are more than a page, save the full version with save_document, unless the user asked for something else, and keep the answer to the main points. End with "Sources:" and the addresses that matter most, when the parts name any.`;
+/**
+ * Works through a big task part by part. Every finished part is saved, so when this server's time is up,
+ * or it breaks, the schedule goes on with the next part on another one.
+ */
+export async function performBig(userId: string, taskId: string, runId: string) {
+  const began = Date.now();
+  const [task] = await q(`select t.worker, r.ask, r.job, r.steps, r.price::float8 as price from tasks t join runs r on r.task_id = t.id where t.id = $1 and r.id = $2 and r.status = 'working'`, [taskId, runId]);
+  if (!task) return;
+  const ask: string = task.ask;
+  const parts: Part[] = task.job.parts;
+  // Steps of a part that broke off halfway start over.
+  const { steps, save, rest } = stepsOf(runId, (task.steps as (Note | null)[]).filter((s): s is Note => !!s && s.do === 'part' && s.state !== 'start').map((s, n) => ({ ...s, n })));
+  const store = () => q(`update runs set job = jsonb_set(job, '{parts}', $2::jsonb), busy_until = now() + interval '7 minutes' where id = $1 and status = 'working' returning coalesce((job->>'wrap')::boolean, false) as wrap, cost_usd as usd`, [runId, JSON.stringify(parts)]);
+  const spend = (usd: number) => q('update runs set cost_usd = cost_usd + $2 where id = $1', [runId, usd]);
+  const budget = (task.price / 1e6) * 0.85;
+  try {
+    if (!parts.length) {
+      const { w, facts } = await brief(userId, taskId, runId, task.worker);
+      const p = await split(`${facts}\n\nThe request:\n${ask}`, w.name);
+      parts.push(...p.parts);
+      await spend(p.usd);
+    }
+    for (const [i, part] of parts.entries()) {
+      if (part.state) continue;
+      if (Date.now() - began > SHIFT) {
+        await rest();
+        await q('update runs set busy_until = now() where id = $1', [runId]);
+        return;
+      }
+      const head: Note = { n: steps.length, do: 'part', text: part.title, state: 'start', part: i };
+      part.tries = (part.tries ?? 0) + 1;
+      const [now] = await store();
+      if (!now) return; // Closed meanwhile.
+      if (now.wrap || part.tries > 2 || now.usd > budget - 0.03) {
+        part.state = now.wrap ? 'skipped' : 'failed';
+        steps.push({ ...head, state: 'failed' });
+        save();
+        continue;
+      }
+      steps.push(head);
+      save();
+      const { role, facts, tools, files } = await brief(userId, taskId, runId, task.worker);
+      const before = parts.slice(0, i).filter((p) => p.note).map((p) => `## ${p.title}\n${p.note!.slice(0, 5000)}`).join('\n\n');
+      const base = steps.length;
+      // Work on a file from an earlier part gives a newer version of it.
+      const older = new Set(files.map((f) => f.name));
+      const k = keep(userId, taskId, runId, new Set(), i * 100);
+      const r = await work({
+        role: { about: `${role.about}\nYou are doing one part of a bigger job. Do only this part and report everything the next worker needs: numbers, names, dates and addresses.`, web: role.web, check: role.check, tools },
+        desk: role.desk, documents: role.documents, alone: true, files,
+        ask: `${facts}\n\nThe whole request, for context only:\n${ask}${before ? `\n\nWhat earlier parts found:\n${before.slice(-16_000)}` : ''}\n\nThe request now:\n${part.job}`,
+        maxUsd: Math.min(0.12, Math.max(0.02, (budget - 0.03 - now.usd) / parts.slice(i).filter((p) => !p.state).length)),
+        onStep(s) {
+          steps[base + s.n] = { ...s, n: base + s.n, text: s.text.slice(0, 300), part: i };
+          save();
+        },
+        ...k,
+        async onFile(name, data) {
+          if (older.has(fileName(name))) await q('delete from files where task_id = $1 and run_id = $2 and name = $3 and made', [taskId, runId, fileName(name)]);
+          await k.onFile(name, data);
+        },
+      }).catch((e) => ({ answer: '', error: String(e), usd: 0 }));
+      if (r.error) alarm('PART', runId, r.error);
+      await spend(r.usd);
+      part.state = r.answer && !r.error ? 'done' : 'failed';
+      part.note = r.answer.slice(0, 8000);
+      steps[base - 1] = { ...head, state: part.state };
+      save();
+      await rest();
+      await store();
+    }
+    const done = parts.filter((p) => p.state === 'done');
+    if (!done.length) throw new Error('No part of a big task could be done.');
+    if (Date.now() - began > SHIFT) {
+      await rest();
+      await q('update runs set busy_until = now() where id = $1', [runId]);
+      return;
+    }
+    await store();
+    const { role, mem, facts, files } = await brief(userId, taskId, runId, task.worker);
+    const base = steps.length;
+    const missing = parts.filter((p) => p.state !== 'done').map((p) => `- ${p.title}: ${p.state === 'skipped' ? 'left out, because the user asked to finish early' : 'could not be done'}`);
+    const r = await work({
+      role: { about: REPORT }, documents: true, alone: true, files,
+      ask: `${facts}\n\nThe worker's own rules for its answers:\n${role.about.slice(0, 1500)}\n\nThe request:\n${ask}\n\nWhat the parts found:\n${done.map((p) => `## ${p.title}\n${p.note}`).join('\n\n').slice(0, 40_000)}${missing.length ? `\n\nParts that are missing:\n${missing.join('\n')}` : ''}`,
+      maxUsd: 0.06,
+      onStep(s) {
+        steps[base + s.n] = { ...s, n: base + s.n, text: s.text.slice(0, 300) };
+        save();
+      },
+      ...keep(userId, taskId, runId, new Set(), 900),
+    });
+    await rest();
+    if (r.error) alarm('RUN', runId, r.error);
+    if (!(await finish(userId, taskId, runId, { answer: r.answer, error: r.error ? 'The parts were done, but the report could not be finished. Your money is back on your balance.' : undefined, usd: r.usd }))) return;
+    if (!r.error) await remember(userId, runId, ask, mem);
+    await tell(userId, taskId, runId);
+  } catch (e) {
+    alarm('RUN', runId, e);
+    await rest();
+    if (await finish(userId, taskId, runId, { answer: '', error: 'This big task could not be done. Your money is back on your balance.', usd: 0 })) await tell(userId, taskId, runId);
+  }
+}
+/** Leaves out the parts that have not started and writes the answer from what is there. */
+export async function wrapUp(userId: string, id: string) {
+  const [r] = await q(`update runs r set job = jsonb_set(r.job, '{wrap}', 'true') from tasks t where t.id = r.task_id and t.id = $1 and t.user_id = $2 and r.status = 'working' and r.job is not null returning r.id`, [id, userId]);
+  if (!r) throw new Say('This task is already finished.', 409);
+}
+
 /** Writes to the user's chat app about a task that came from there, ran by itself, or needs an approval. */
 async function tell(userId: string, taskId: string, runId: string, skip?: 'discord') {
-  const [r] = await q(`select t.title, t.via, r.answer, r.error, exists (select 1 from plans where task_id = t.id) as planned from runs r join tasks t on t.id = r.task_id where r.id = $1`, [runId]);
+  const [r] = await q(`select t.title, t.via, r.answer, r.error, r.job is not null as big, exists (select 1 from plans where task_id = t.id) as planned from runs r join tasks t on t.id = r.task_id where r.id = $1`, [runId]);
   if (!r) return;
   const wait = await q(`select id, task_id, summary, args from approvals where run_id = $1 and status = 'waiting' order by at`, [runId]);
-  if (r.planned || (r.via !== 'web' && r.via !== skip)) await notify(userId, `${r.planned ? r.title + '\n\n' : ''}${r.error ?? r.answer}`, { task: taskId, only: r.planned ? undefined : r.via });
+  // Nobody waits half an hour in front of the page, so a big task always says when it is done.
+  const all = r.planned || r.big;
+  if (all || (r.via !== 'web' && r.via !== skip)) await notify(userId, `${all ? r.title + '\n\n' : ''}${r.error ?? r.answer}`, { task: taskId, only: all ? undefined : r.via });
   for (const a of wait) await notify(userId, '', { approval: a, task: taskId, skip });
 }
 
@@ -252,12 +396,43 @@ export async function decide(userId: string, id: string, yes: boolean) {
   return { result, task: a.task_id as string };
 }
 
+/** A request about a coin or a wallet as something to look at, or the reason why not. */
+async function quickWatch(ask: string, found: { address: string } | { coin: string }, w: Watch): Promise<Quick | string> {
+  // "5%" is a move, not a price.
+  const move = ask.match(/(\d+(?:\.\d+)?)\s*%/);
+  const rule = move || w.number === null || w.number <= 0 || (w.rule !== 'below' && w.rule !== 'above') ? 'changes' : w.rule;
+  const number = move ? Math.max(0.5, Number(move[1])) : rule === 'changes' ? null : w.number;
+  const make = (kind: Quick['kind'], id: string, name: string, x: Partial<Quick> = {}): Quick => ({ kind, id, name, url: linkOf(id, kind), what: kind === 'coin' ? `${name} price` : name, rule, number, text: null, ...x });
+  if ('coin' in found) return make('coin', found.coin, found.coin);
+  const says = /\b(token|coin|price|market cap)\b/i.test(ask) || rule !== 'changes' || !!move;
+  if (!/\bwallet\b/i.test(ask)) {
+    const t = await findToken(found.address);
+    if (t) return make('coin', found.address, t.name, { net: t.net, url: t.url });
+    if (says) return tokensOpen() ? 'I could not find a market for that token.' : 'Tokens by their address are not open yet. Name a coin such as ETH, or say that this is a wallet.';
+  }
+  return make('wallet', found.address, 'Wallet ' + short(found.address), { rule: 'changes', number: null });
+}
+
 async function setUpWatch(userId: string, taskId: string, runId: string, ask: string) {
   let usd = 0;
   const fail = (error: string) => finish(userId, taskId, runId, { answer: '', error, usd });
   try {
     const p = await planWatch(ask);
     usd += p.aiUsd;
+    const coin = findCoin(ask);
+    if (coin) {
+      const quick = await quickWatch(ask, coin, p.watch);
+      if (typeof quick === 'string') return await fail(`${quick} Your money is back on your balance.`);
+      const r = await lookQuick(quick);
+      if (!r.seen) return await fail(`${r.message} Your money is back on your balance.`);
+      const every = QUICK_MIN[quick.kind];
+      await tx(async (t) => {
+        await t('insert into watches (task_id, watch, seen, every_min, next_at, paid_until) values ($1, $2::jsonb, $3::jsonb, $4, $5, $6)', [taskId, JSON.stringify(quick), JSON.stringify(r.seen), every, iso(Date.now() + every * 60_000), iso(Date.now() + DAY)]);
+        await t('insert into checks (task_id, status, message, alert) values ($1, $2, $3, $4)', [taskId, r.status, r.message, r.alert]);
+      });
+      await finish(userId, taskId, runId, { answer: r.message, usd }, 'watching');
+      return;
+    }
     const w = p.watch;
     if (w.url && !/^https?:\/\//i.test(w.url)) w.url = 'https://' + w.url;
     if (!w.url) return await fail('I need the full address of the page to watch. Your money is back on your balance.');
@@ -297,16 +472,20 @@ async function look(w: Row) {
       throw e;
     }
   }
-  const r = await lookAt(w.watch as Watch, (w.seen ?? undefined) as Seen | undefined).catch((e) => ({ status: 'failed' as const, alert: false, message: String(e?.message ?? e).slice(0, 200), seen: undefined, read: 'none' as const, usd: 0 }));
+  const quick = w.watch.kind ? (w.watch as Quick) : undefined;
+  const r = quick ? { ...(await lookQuick(quick, (w.seen ?? undefined) as QuickSeen | undefined)), read: 'none' as const, usd: 0 } : await lookAt(w.watch as Watch, (w.seen ?? undefined) as Seen | undefined).catch((e) => ({ status: 'failed' as const, alert: false, message: String(e?.message ?? e).slice(0, 200), seen: undefined, read: 'none' as const, usd: 0 }));
   const bad = r.status === 'failed' || r.status === 'unclear';
+  // An exchange or a network that is down comes back by itself, so these get a day of tries.
+  const most = quick ? Math.ceil(DAY / 60_000 / w.every_min) : 5;
   const every = r.read === 'browser' ? Math.max(w.every_min, BROWSER_MIN) : w.every_min;
   await tx(async (t) => {
     await t('update watches set seen = coalesce($2::jsonb, seen), every_min = $3, next_at = $4, locked_until = null, fails = $5 where task_id = $1', [w.task_id, r.seen ? JSON.stringify(r.seen) : null, every, iso(Date.now() + every * 60_000), bad ? w.fails + 1 : 0]);
-    await t('insert into checks (task_id, status, message, alert, cost_usd) values ($1, $2, $3, $4, $5)', [w.task_id, r.status, r.message, r.alert, r.usd]);
+    // Looked at every few minutes, so only what matters is written down.
+    if (!quick || r.alert || (bad && !w.fails)) await t('insert into checks (task_id, status, message, alert, cost_usd) values ($1, $2, $3, $4, $5)', [w.task_id, r.status, r.message, r.alert, r.usd]);
     if (r.alert) await t('update tasks set unread = true, updated_at = now() where id = $1', [w.task_id]);
   });
   if (r.alert) await notify(w.user_id, `${w.title}\n\n${r.message}`, { task: w.task_id });
-  if (bad && w.fails + 1 >= 5) await stop('This watch is off because the page could not be read five times in a row.');
+  if (bad && w.fails + 1 >= most) await stop(quick ? `This watch is off because ${quick.name} could not be read for a day.` : 'This watch is off because the page could not be read five times in a row.');
 }
 
 /** Starts one scheduled task. Its row was claimed by tick(). */
@@ -327,12 +506,17 @@ async function runPlan(p: Row) {
 
 /** Runs every minute: looks at pages that are due and closes tasks whose server went away. */
 export async function tick(most = 12) {
-  const due = await q(
+  // First, so that a part has this server's whole time.
+  const jobs = await q(`update runs r set busy_until = now() + interval '7 minutes' from tasks t where t.id = r.task_id and r.id in (select id from runs where status = 'working' and job is not null and busy_until < now() order by busy_until limit 5 for update skip locked) returning r.id, r.task_id, t.user_id`);
+  const big = Promise.all(jobs.map((j) => performBig(j.user_id, j.task_id, j.id).catch((e) => alarm('BIG', j.id, e))));
+  const claim = (n: number, which: string) => q(
     `update watches w set locked_until = now() + interval '5 minutes' from tasks t
-     where t.id = w.task_id and w.task_id in (select task_id from watches where is_on and next_at <= now() and (locked_until is null or locked_until < now()) order by next_at limit $1 for update skip locked)
+     where t.id = w.task_id and w.task_id in (select task_id from watches where is_on and ${which} and next_at <= now() and (locked_until is null or locked_until < now()) order by next_at limit $1 for update skip locked)
      returning w.*, t.user_id, t.title`,
-    [most],
+    [n],
   );
+  const [pages, quicks] = await Promise.all([claim(most, `watch->>'kind' is null`), claim(200, `watch->>'kind' is not null`)]);
+  const due = [...quicks, ...pages];
   await Promise.all(due.map((w) => look(w).catch((e) => alarm('LOOK', w.task_id, e))));
   const plans = await q(
     `update plans p set locked_until = now() + interval '5 minutes' from tasks t
@@ -345,7 +529,7 @@ export async function tick(most = 12) {
   await tendDiscord().catch((e) => alarm('DISCORD', String(e).slice(0, 300)));
   await tendDesks().catch((e) => alarm('DESKS', e));
   await ensureImage().catch((e) => alarm('IMAGE', e));
-  const lost = await q(`select r.id, r.task_id, t.user_id from runs r join tasks t on t.id = r.task_id where r.status = 'working' and r.created_at < now() - interval '14 minutes' limit 20`);
+  const lost = await q(`select r.id, r.task_id, t.user_id from runs r join tasks t on t.id = r.task_id where r.status = 'working' and r.created_at < now() - (case when r.job is null then interval '14 minutes' else interval '80 minutes' end) limit 20`);
   for (const r of lost) await finish(r.user_id, r.task_id, r.id, { answer: '', error: 'The worker stopped before it was done. Your money is back on your balance.', usd: 0 });
   await q(`update approvals set status = 'failed', result = 'We could not see whether this went through. Look in the app before you try again.' where status = 'doing' and done_at < now() - interval '3 minutes'`);
   await q(`delete from proofs where expires_at < now()`);
@@ -356,7 +540,8 @@ export async function tick(most = 12) {
   await q(`delete from faults where last_at < now() - interval '30 days'`);
   await q(`insert into settings (key, value) values ('tick', now()::text) on conflict (key) do update set value = excluded.value`);
   await q(`delete from frames where at < now() - interval '30 days'`);
-  return { looked: due.length, started: plans.length, closed: lost.length };
+  await big;
+  return { looked: due.length, started: plans.length, closed: lost.length, parts: jobs.length };
 }
 
 /** Switches a scheduled task on or off, or changes its time. */
@@ -369,11 +554,11 @@ export async function setPlan(userId: string, id: string, o: { on?: boolean; spe
 }
 
 export async function setWatch(userId: string, id: string, o: { on?: boolean; every?: number }) {
-  const [w] = await q('select w.is_on from watches w join tasks t on t.id = w.task_id where w.task_id = $1 and t.user_id = $2', [id, userId]);
+  const [w] = await q(`select w.is_on, w.watch->>'kind' as kind from watches w join tasks t on t.id = w.task_id where w.task_id = $1 and t.user_id = $2`, [id, userId]);
   if (!w) throw new Say('That watch is gone.', 404);
   if (o.every !== undefined) {
-    if (!EVERY.includes(o.every as never)) throw new Say('Choose every 2 hours, every 6 hours or every day.');
-    await q(`update watches set every_min = $2, next_at = now() + $2 * interval '1 minute' where task_id = $1`, [id, o.every]);
+    if (!(w.kind ? QUICK_EVERY : EVERY).includes(o.every as never) || (w.kind === 'wallet' && o.every < QUICK_MIN.wallet)) throw new Say('Choose how often from the list.');
+    await q(`update watches set every_min = $2::int, next_at = now() + $2::int * interval '1 minute' where task_id = $1`, [id, o.every]);
   }
   if (o.on !== undefined && o.on !== w.is_on) {
     await q(`update watches set is_on = $2, fails = 0, locked_until = null, next_at = case when $2 then now() else next_at end where task_id = $1`, [id, o.on]);
@@ -397,7 +582,7 @@ export async function overview(userId: string) {
     q('select id, line from memory where user_id = $1 order by at', [userId]),
     q(`select at, micros::float8 as micros from ledger where user_id = $1 and at > now() - interval '7 days' and (micros < 0 or ref like 'back:%')`, [userId]),
   ]);
-  return { balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week };
+  return { balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week };
 }
 
 export async function taskView(userId: string, id: string) {
@@ -405,7 +590,7 @@ export async function taskView(userId: string, id: string) {
   if (!task) throw new Say('That task is gone.', 404);
   if (task.unread) await q('update tasks set unread = false where id = $1', [id]);
   const [runs, frames, files, approvals, [plan], watch, checks] = await Promise.all([
-    q('select id, ask, status, steps, answer, error, price::float8 as price, live, created_at, done_at from runs where task_id = $1 order by created_at', [id]),
+    q(`select id, ask, status, steps, answer, error, price::float8 as price, live, jsonb_array_length(job->'parts') as parts, coalesce((job->>'wrap')::boolean, false) as wrap, created_at, done_at from runs where task_id = $1 order by created_at`, [id]),
     q('select f.run_id as run, f.n, f.url from frames f join runs r on r.id = f.run_id where r.task_id = $1 order by f.at', [id]),
     q('select id, run_id as run, name, size, made from files where task_id = $1 order by at', [id]),
     q('select id, run_id as run, app, action, args, summary, status, result from approvals where task_id = $1 order by at', [id]),

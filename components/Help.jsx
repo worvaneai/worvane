@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { WORKERS } from '@/lib/workers';
+import { BIG_MICROS, WORKERS } from '@/lib/workers';
 import { Ic, Mark, P, api } from './bits';
 
 const CSS = `
@@ -44,13 +44,14 @@ export function Help({ signedIn, free, email, x }) {
       <div>
         <h1 style={{ fontSize: 'clamp(40px, 5.4vw, 62px)', lineHeight: 1.06 }}>Help</h1>
         <p style={{ color: '#A2ABBA', margin: '12px 0 34px', fontSize: 18 }}>The questions people ask first. Yours is not here? Write to us.</p>
-        <Q q="What does a task cost?"><p>One price per task. It covers the AI and the computer, and you see it before you start.</p><div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '6px 20px', maxWidth: 330, color: '#ECEEF2' }}>{Object.values(WORKERS).map((w) => [<span key={w.name}>{w.name}</span>, <span key={w.name + 'p'} style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{usd(w.micros)}{w.name === 'Web Monitor' && ' a day'}</span>])}</div><p>There is no subscription, and your balance does not expire.</p></Q>
+        <Q q="What does a task cost?"><p>One price per task. It covers the AI and the computer, and you see it before you start.</p><div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '6px 20px', maxWidth: 330, color: '#ECEEF2' }}>{Object.values(WORKERS).map((w) => [<span key={w.name}>{w.name}</span>, <span key={w.name + 'p'} style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{usd(w.micros)}{w.name === 'Web Monitor' && ' a day'}</span>])}<span>Big task</span><span style={{ textAlign: 'right' }}>{usd(BIG_MICROS)}</span></div><p>There is no subscription, and your balance does not expire.</p></Q>
         {free && <Q q="Is the first task really free?"><p>Yes. A new account gets enough for one task by any worker. It is given once per person, and there is a limited number each day.</p><p>It does not cover a cloud computer of your own.</p></Q>}
         <Q q="What happens when a worker cannot finish?"><p>The price goes back to your balance by itself, and the task says what went wrong.</p></Q>
         <Q q="How do I add money?"><p>Open Balance, choose $5, $20 or $50, then a coin and a network. The page shows which ones are open.</p><p>Send exactly the amount shown, on the network shown. Crypto payments cannot be reversed.</p></Q>
         <Q q="I paid, but my balance did not change"><p>Most payments show within a few minutes, once the network has confirmed them. The page finds them by the exact amount, so a different amount is not found by itself.</p><p>If it has been over 30 minutes, send us the transaction link from your wallet with the form on this page.</p></Q>
         <Q q="Can a worker send or buy something without me?"><p>No. Before it sends, adds or changes anything in your apps, it shows you the exact words and waits for your approval. It has no access to your wallet or your balance.</p></Q>
-        <Q q="How big can a task be?"><p>A worker has about four minutes, which is enough for a comparison, a chart or a page of text. Split a bigger job into parts: you can reply in the same task, and it remembers what came before. Each reply is a task of its own, with its own price.</p></Q>
+        <Q q="How big can a task be?"><p>A normal task takes up to about four minutes, which is enough for a comparison, a chart or a page of text.</p><p>For more, switch on Big task before you start. Researcher, Data Analyst, Writer or a worker of your own then splits the job into up to six parts and works through them, up to about half an hour, and writes one answer at the end. You can close the page meanwhile, or press Finish now to get what is there.</p></Q>
+        <Q q="What can Web Monitor watch?"><p>A public web page, checked every two hours. A coin such as BTC, ETH or SOL, checked every five minutes: say a price to cross, or how many percent it should move. A wallet address, checked every ten minutes: you hear when it sends something, or when its ETH, USDC or USDT change on Base, Ethereum or Arbitrum. For a Solana wallet it is SOL and new transactions.</p><p>Prices come from Coinbase and Kraken. An alert can be late, so do not trade on it alone.</p></Q>
         <Q q="Can I trust the answers?"><p>Workers read real pages and link to them, but they can be wrong or out of date. Check prices, dates and rules at the source before you act on them.</p></Q>
         <Q q="Who can see my tasks and files?"><p>They are tied to your account. Task text goes to an AI model so it can do the work. The <Link href="/privacy">privacy policy</Link> says what is kept, where, and for how long.</p></Q>
         <Q q="How do I use Claude Code or Codex here?"><p>Make a computer on the Computer page and open either one there. You sign in with your own account, so what it uses is billed by its maker. The computer is billed by the hour while it is on.</p></Q>

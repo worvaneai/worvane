@@ -2,7 +2,7 @@ import { after } from 'next/server';
 import { mustUser } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { Say, body, limit, route, str, zone } from '@/lib/http';
-import { replyTask, setPlan, setWatch, taskView } from '@/lib/tasks';
+import { replyTask, setPlan, setWatch, taskView, wrapUp } from '@/lib/tasks';
 import { readSpec } from '@/lib/workers';
 
 export const maxDuration = 800;
@@ -25,6 +25,10 @@ export const POST = route(async (req, { params }: P) => {
 export const PATCH = route(async (req, { params }: P) => {
   const u = await mustUser();
   const b = await body(req);
+  if (b.wrap) {
+    await wrapUp(u.id, (await params).id);
+    return { ok: true };
+  }
   if (b.plan) {
     const spec = b.repeat ? readSpec(b.repeat) : undefined;
     if (b.repeat && !spec) throw new Say('Choose a day and a time.');

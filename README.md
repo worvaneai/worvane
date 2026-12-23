@@ -29,6 +29,7 @@ Tests: `CHROME=<path to chromium> npm test`. They use a local browser, a local t
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | no | GitHub |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_NAME`, `TELEGRAM_SECRET` | no | Telegram |
 | `DISCORD_BOT_TOKEN` | no | Discord. The address, the ways to add it and the commands are set at Discord by the schedule within a minute |
+| `TOKEN_PRICES` | no | `dexscreener` lets Web Monitor watch tokens by their address. Read their API terms first: https://docs.dexscreener.com/api/api-terms-and-conditions |
 | `DISCORD_SERVER` | no | Invite link to your own server. Discord lets the bot write first only to people who share a server with it |
 
 The return address for Google, Notion and GitHub is `SITE_URL/api/connect/back`.
