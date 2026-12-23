@@ -16,6 +16,7 @@ export async function searchWeb(query: string, key: string, fetcher: typeof fetc
       max_tokens: 1800,
       reasoning: { enabled: false },
       usage: { include: true },
+      provider: { data_collection: 'deny' },
       tools: [{ type: 'openrouter:web_search', parameters: { engine: 'parallel', mode: 'fast', max_results: 6, max_characters: 12_000 } }],
       messages: [
         {

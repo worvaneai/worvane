@@ -12,10 +12,12 @@
     "@noble/curves": "^2.5.2",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@scure/base": "^2.5.1",
+    "@solana/web3.js": "^1.99.0",
     "@vercel/functions": "^4.0.7",
     "@vercel/sandbox": "^5.4.1",
     "@vercel/schedules": "^0.1.0",
     "ai": "^7.1.18",
+    "mppx": "^0.23.9",
     "next": "^16.5.3",
     "pg": "^8.23.1",
     "react": "^19.3.1",
@@ -28,6 +30,7 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
+    "ganache": "^7.9.2",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   },
@@ -35,5 +38,10 @@
   "type": "module",
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "@vercel/schedules": {
+      "zod": "$zod"
+    }
   }
 }

@@ -1,10 +1,11 @@
 import { after } from 'next/server';
 import { mustUser } from '@/lib/auth';
 import { q } from '@/lib/db';
-import { Say, body, limit, route, str } from '@/lib/http';
-import { replyTask, setWatch, taskView } from '@/lib/tasks';
+import { Say, body, limit, route, str, zone } from '@/lib/http';
+import { replyTask, setPlan, setWatch, taskView } from '@/lib/tasks';
+import { readSpec } from '@/lib/workers';
 
-export const maxDuration = 300;
+export const maxDuration = 800;
 type P = { params: Promise<{ id: string }> };
 
 export const GET = route(async (_req, { params }: P) => taskView((await mustUser()).id, (await params).id));
@@ -12,17 +13,24 @@ export const GET = route(async (_req, { params }: P) => taskView((await mustUser
 /** A reply in the chat. */
 export const POST = route(async (req, { params }: P) => {
   const u = await mustUser();
-  const ask = str((await body(req)).ask, 1500);
+  const b = await body(req);
+  const ask = str(b.ask, 6000);
   if (ask.length < 2) throw new Say('Write a message first.');
   await limit(`task:${u.id}`, 30, 3600);
-  after(await replyTask(u.id, (await params).id, ask));
+  after(await replyTask(u.id, (await params).id, ask, Array.isArray(b.files) ? b.files.filter((x): x is string => typeof x === 'string').slice(0, 6) : []));
   return { ok: true };
 });
 
-/** Switches a watch on or off, or changes how often it looks. */
+/** Switches a watch or a scheduled task on or off, or changes when it runs. */
 export const PATCH = route(async (req, { params }: P) => {
   const u = await mustUser();
   const b = await body(req);
+  if (b.plan) {
+    const spec = b.repeat ? readSpec(b.repeat) : undefined;
+    if (b.repeat && !spec) throw new Say('Choose a day and a time.');
+    await setPlan(u.id, (await params).id, { on: typeof b.on === 'boolean' ? b.on : undefined, spec, tz: b.tz ? zone(b.tz) : undefined });
+    return { ok: true };
+  }
   await setWatch(u.id, (await params).id, { on: typeof b.on === 'boolean' ? b.on : undefined, every: typeof b.every === 'number' ? b.every : undefined });
   return { ok: true };
 });

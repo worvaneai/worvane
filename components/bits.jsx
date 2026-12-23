@@ -19,7 +19,7 @@ export const P = {
   tasks: 'M4 5.5h16v11H9.500L5 20v-3.500H4z', sched: 'M4.500 6h15v14h-15zM4.500 10h15M8.500 3.500V7M15.500 3.500V7', file: 'M6 3.500h8l4 4v13H6zM14 3.500v4h4',
   mem: 'M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3zM9 9.500h6M9 13h4', pay: 'M4 7h16v12H4zM4 7l11-3v3M15.500 13h1', plus: 'M12 5v14M5 12h14', back: 'M19 12H5M11 6l-6 6 6 6',
   up: 'M12 19V5M6 11l6-6 6 6', lock: 'M7 11V8a5 5 0 0 1 10 0v3M5.500 11h13v9h-13z', menu: 'M4 8.500h16M4 15.500h16', ok: 'M5 12.500l4.500 4.500L19 7.500', out: 'M14 4.500H5.500v15H14M10 12h10M16.500 8.500L20 12l-3.500 3.500',
-  clock: 'M12 7v5l3 2M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17', x: 'M7 7l10 10M17 7L7 17', search: 'M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M16 16l4 4', down: 'M12 4.500V15M7 10.500l5 5 5-5M5 19.500h14', bin: 'M5 7h14M9.500 7V4.500h5V7M7 7l1 13h8l1-13', bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4',
+  clock: 'M12 7v5l3 2M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17', x: 'M7 7l10 10M17 7L7 17', search: 'M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M16 16l4 4', down: 'M12 4.500V15M7 10.500l5 5 5-5M5 19.500h14', bin: 'M5 7h14M9.500 7V4.500h5V7M7 7l1 13h8l1-13', workers: 'M8.500 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 19.500c.4-3.500 2.700-5.500 6-5.500s5.600 2 6 5.500M16 5a3.300 3.300 0 0 1 0 6.300M17.500 14.300c2.300.6 3.700 2.400 4 5.200', apps: 'M4.500 4.500h6v6h-6zM13.500 4.500h6v6h-6zM4.500 13.500h6v6h-6zM13.500 13.500h6v6h-6z', me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.500 20c.6-4 3.500-6 7.500-6s6.900 2 7.500 6', clip: 'M19 11.500l-7.300 7.300a4.600 4.600 0 0 1-6.500-6.500l7.600-7.600a3.100 3.100 0 0 1 4.400 4.400l-7.500 7.500a1.500 1.500 0 0 1-2.200-2.200l6.800-6.800', bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4',
 };
 
 /** Calls the site's own API. Errors carry the text meant for the user. */
@@ -34,6 +34,14 @@ export async function api(path, method = 'GET', data) {
   if (r.ok) return b;
   if (b.code === 'signed-out') location.href = '/sign-in';
   throw Object.assign(new Error(b.error ?? 'Something went wrong. Please try again.'), { code: b.code });
+}
+
+export async function upload(file) {
+  if (file.size > 4_000_000) throw new Error('That file is too large. The most is 4 MB.');
+  const r = await fetch('/api/files?name=' + encodeURIComponent(file.name), { method: 'POST', body: file }).catch(() => null);
+  const b = await r?.json().catch(() => ({}));
+  if (!r?.ok) throw new Error(b?.error ?? 'The file could not be added. Please try again.');
+  return b;
 }
 
 /* Answers come from a model that read the open web: only text, lists, bold and http links are drawn. */

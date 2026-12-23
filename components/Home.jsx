@@ -26,7 +26,7 @@ const J = [
 const c = J[s.j], cu = c.cur[Math.min(4, Math.floor(k / 1.4))], fin = k >= 6;
 const F = ['Large room, 4th floor', 'Thursday, 2 pm to 3 pm', 'Dana, Marcus and Priya'], L = F.map((x, i) => F.slice(0, i).join('').length);
 const fv = s.fv || F.map((x, i) => x.slice(0, Math.max(0, s.fk - L[i])));
-const T = [['Gmail', '/a/gmail.svg', 'Can read and draft'], ['Calendar', '/a/googlecalendar.svg', 'Can read and suggest times'], ['Sheets', '/a/googlesheets.svg', 'Can edit two files'], ['Notion', '/a/notion.svg', 'Can read'], ['GitHub', '/a/github.svg', 'Can open pull requests']];
+const T = [['Gmail', '/a/gmail.svg', 'Can read and draft'], ['Calendar', '/a/googlecalendar.svg', 'Can read and suggest times'], ['Sheets', '/a/googlesheets.svg', 'Can read, edits when you approve'], ['Notion', '/a/notion.svg', 'Can read'], ['GitHub', '/a/github.svg', 'Can read, asks before it writes']];
 const on = (b) => b ? '#4C7FBF' : '#39424F';
 return {
 menu: s.menu, toggleMenu: set({ menu: !s.menu }),
@@ -41,8 +41,9 @@ fWho: s.fh ? 'You have the mouse' : 'Assistant is typing', fLb: s.fh ? 'Hand bac
 form: ['Room', 'When', 'Who is coming'].map((l, i) => ({ l, v: fv[i], ro: !s.fh, bc: !s.fh && s.fk >= L[i] && s.fk < L[i] + F[i].length ? '#4C7FBF' : '#CBD2DC', set: (e) => { const n = fv.slice(); n[i] = e.target.value; if (s.fh) this.setState({ fv: n }); } })),
 apT: s.ap === 'y' ? 'Approved. It is on its way.' : s.ap === 'n' ? 'Rejected. The draft is saved.' : 'Send this email?', apA: !s.ap, apB: !!s.ap, apY: set({ ap: 'y' }), apN: set({ ap: 'n' }), apR: set({ ap: '' }),
 tools: T.map((t, i) => ({ n: t[0], i: t[1], s: s.tl[i] ? t[2] : 'No access', on: !!s.tl[i], bg: on(s.tl[i]), ln: i === 4 ? 'transparent' : '#222833', flip: () => { const n = s.tl.slice(); n[i] = n[i] ? 0 : 1; this.setState({ tl: n }); } })),
-agents: ['Worvane', 'Claude Code', 'Codex'].map((n, i) => ({ n, on: i === s.ag, bc: i === s.ag ? '#F6F3F0' : '#38414F', bg: i === s.ag ? '#F6F3F0' : 'transparent', fg: i === s.ag ? '#11151C' : '#ECEEF2', pick: set({ ag: i }) })),
-agNote: ['AI included in the task price', 'Uses your own Claude subscription', 'Uses your own ChatGPT subscription'][s.ag],
+agents: ['Recipe Scout', 'Bug Triage', 'Rent Finder'].map((n, i) => ({ n, on: i === s.ag, bc: i === s.ag ? '#F6F3F0' : '#38414F', bg: i === s.ag ? '#F6F3F0' : 'transparent', fg: i === s.ag ? '#11151C' : '#ECEEF2', pick: set({ ag: i }) })),
+agJob: ['Three quick dinners for four, no pork, with a shopping list by aisle.', 'Read new issues every morning and say which three matter most.', 'Two bedrooms near a train stop, under $2,400, sorted by commute.'][s.ag],
+agNote: ['May use the web and files', 'May use GitHub', 'May use the web'][s.ag],
 sched: [['Morning summary', 'Every day at 07:00'], ['Price watch', 'Every two hours'], ['Weekly report', 'Fridays at 16:00']].map((x, i) => ({ n: x[0], t: x[1], on: !!s.sc[i], bg: on(s.sc[i]), flip: () => { const n = s.sc.slice(); n[i] = n[i] ? 0 : 1; this.setState({ sc: n }); } })),
 mem: ['Keeps mornings free for deep work', 'Prefers window seats', 'Reports in US dollars', 'Dana handles contracts'].map((t) => ({ t })),
 team: [['Researcher', 'Reads the sources, checks them against each other, and gives one answer with links.', '$0.08'], ['Assistant', 'Sorts the inbox, drafts replies and keeps the calendar straight.', '$0.05'], ['Web Monitor', 'Watches a page day and night and writes when it changes.', '$0.02'], ['Data Analyst', 'Cleans a messy spreadsheet and turns it into a chart you can show.', '$0.06'], ['Writer', 'Turns rough notes into a page that sounds like you.', '$0.06']].map((x) => ({ n: x[0], t: x[1], p: x[2] })),
@@ -167,11 +168,11 @@ return (
 <button className="sw" role="switch" aria-checked={t.on} aria-label={t.n} onClick={t.flip} style={{ background: t.bg }} /></div></F>)}</div></div></div>
 <div className="row" style={{ borderBottom: "1px solid #222833" }}>
 <div>
-<h3 style={{ fontSize: "23px", fontWeight: "500", letterSpacing: "-0.015em" }}>Bring your own agent</h3>
-<p style={{ color: "#A2ABBA", marginTop: "10px" }}>Already on Claude Code or Codex? Run it here with your own subscription.</p></div>
+<h3 style={{ fontSize: "23px", fontWeight: "500", letterSpacing: "-0.015em" }}>Make a worker of your own</h3>
+<p style={{ color: "#A2ABBA", marginTop: "10px" }}>Describe the job in plain words and choose what it may use. It is ready at once.</p></div>
 <div style={{ background: "url('/a/sky.webp') center / cover", border: "1px solid #2B323E", borderRadius: "18px", padding: "clamp(16px, 3.4vw, 46px)" }}>
 <div style={{ borderRadius: "14px", background: "#171C25", boxShadow: "0 24px 50px -20px rgba(0,0,0,0.6)", padding: "18px" }}>
-<div style={{ minHeight: "66px", paddingBottom: "12px", boxSizing: "border-box" }}>Fix the failing test in the checkout service<span className="caret" /></div>
+<div style={{ minHeight: "66px", paddingBottom: "12px", boxSizing: "border-box" }}>{v.agJob}<span className="caret" /></div>
 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
 {(v.agents || []).map((a, i_) => <F key={a.key ?? i_}>
 <button className="b" onClick={a.pick} aria-pressed={a.on} style={{ height: "40px", padding: "0 15px", borderRadius: "9px", border: `1px solid ${a.bc}`, background: a.bg, color: a.fg, fontSize: "15px", fontWeight: "500", cursor: "pointer" }}>{a.n}</button></F>)}</div>
@@ -182,7 +183,7 @@ return (
 <div className="three" style={{ marginTop: "clamp(30px, 3.6vw, 48px)" }}>
 <div style={{ background: "#12161D", border: "1px solid #222833", borderRadius: "18px", padding: "24px" }}>
 <h3 style={{ fontSize: "19px", fontWeight: "500" }}>It keeps a schedule</h3>
-<p style={{ color: "#A2ABBA", marginTop: "4px", minHeight: "52px" }}>Hourly, every Friday, or when a page changes.</p>
+<p style={{ color: "#A2ABBA", marginTop: "4px", minHeight: "52px" }}>Every morning, every Friday, or when a page changes.</p>
 <div style={{ marginTop: "18px" }}>
 {(v.sched || []).map((s, i_) => <F key={s.key ?? i_}>
 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", padding: "13px 0", borderTop: "1px solid #222833" }}>
@@ -197,7 +198,7 @@ return (
 <div style={{ justifySelf: "end", maxWidth: "84%", background: "#27415F", borderRadius: "13px 13px 4px 13px", padding: "9px 13px" }}>Tell me if Tokyo drops below $600</div>
 <div style={{ justifySelf: "start", maxWidth: "84%", background: "#212834", borderRadius: "13px 13px 13px 4px", padding: "9px 13px" }}>Watching. I check every two hours.</div>
 <div style={{ fontSize: "13.5px", color: "#8E98A8", textAlign: "center", padding: "3px 0" }}>02:10</div>
-<div style={{ justifySelf: "start", maxWidth: "84%", background: "#212834", borderRadius: "13px 13px 13px 4px", padding: "9px 13px" }}>It is $588 now, down from $742. Shall I hold a seat?</div></div></div>
+<div style={{ justifySelf: "start", maxWidth: "84%", background: "#212834", borderRadius: "13px 13px 13px 4px", padding: "9px 13px" }}>It is $588 now, down from $742.</div></div></div>
 <div style={{ background: "#12161D", border: "1px solid #222833", borderRadius: "18px", padding: "24px" }}>
 <h3 style={{ fontSize: "19px", fontWeight: "500" }}>It remembers</h3>
 <p style={{ color: "#A2ABBA", marginTop: "4px", minHeight: "52px" }}>Read what it knows about you, and edit any line.</p>
@@ -205,7 +206,7 @@ return (
 <div style={{ padding: "10px 15px", borderBottom: "1px solid #222833", color: "#A2ABBA", fontSize: "14.5px" }}>Memory</div>
 {(v.mem || []).map((m, i_) => <F key={m.key ?? i_}>
 <div style={{ padding: "11px 15px", borderBottom: "1px solid #1A202A", fontSize: "15.5px" }}>{m.t}</div></F>)}</div></div></div>
-<div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "14px 30px", marginTop: "34px", color: "#C3CAD5" }}><span style={{ color: "#A2ABBA" }}>Talk to it on</span><span style={{ display: "inline-flex", alignItems: "center", gap: "9px" }}><img src="/a/telegram.svg" alt="" width="22" height="22" />Telegram</span><span style={{ display: "inline-flex", alignItems: "center", gap: "9px" }}><img src="/a/whatsapp.svg" alt="" width="22" height="22" />WhatsApp</span><span style={{ display: "inline-flex", alignItems: "center", gap: "9px" }}><img src="/a/discord.svg" alt="" width="22" height="22" />Discord</span><span style={{ display: "inline-flex", alignItems: "center", gap: "9px" }}><img src="/a/gmail.svg" alt="" width="22" height="22" />Gmail</span></div></section>
+<div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "14px 30px", marginTop: "34px", color: "#C3CAD5" }}><span style={{ color: "#A2ABBA" }}>Alerts and approvals also reach you on</span><span style={{ display: "inline-flex", alignItems: "center", gap: "9px" }}><img src="/a/telegram.svg" alt="" width="22" height="22" />Telegram</span></div></section>
 <section id="workers" className="wrap" style={{ paddingTop: "clamp(88px, 10vw, 150px)" }}>
 <h2 style={{ fontFamily: "'Newsreader', Georgia, serif", fontWeight: "400", letterSpacing: "-0.024em", textWrap: "balance", margin: "0", fontSize: "clamp(36px, 4.1vw, 56px)", lineHeight: "1.08" }}>Five are ready to start</h2>
 <div style={{ marginTop: "clamp(26px, 3vw, 42px)", borderBottom: "1px solid #222833" }}>
@@ -213,7 +214,7 @@ return (
 <div className="wk">
 <h3 style={{ fontSize: "21px", fontWeight: "500", letterSpacing: "-0.012em" }}>{w.n}</h3>
 <p style={{ color: "#A2ABBA" }}>{w.t}</p><span style={{ textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{w.p}</span></div></F>)}</div>
-<p style={{ color: "#A2ABBA", marginTop: "16px" }}>Example prices for one task. You can also describe a worker of your own.</p></section>
+<p style={{ color: "#A2ABBA", marginTop: "16px" }}>The price of one task, computer and AI included. Web Monitor is per page and day.</p></section>
 <section id="pricing" className="wrap pr" style={{ paddingTop: "clamp(88px, 10vw, 150px)", paddingBottom: "clamp(88px, 10vw, 150px)" }}>
 <div>
 <h2 style={{ fontFamily: "'Newsreader', Georgia, serif", fontWeight: "400", letterSpacing: "-0.024em", textWrap: "balance", margin: "0", fontSize: "clamp(36px, 4.1vw, 56px)", lineHeight: "1.08" }}>Pay by the task</h2>

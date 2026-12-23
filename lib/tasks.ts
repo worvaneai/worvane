@@ -1,9 +1,16 @@
 import type { StepNote } from '../worker/worker';
 import type { Seen, Watch } from '../worker/monitor';
-import { q, tx, type Row } from './db';
-import { engine } from './engine';
+import { appTools, doAction } from './apps';
+import { q, tx, type Q, type Row } from './db';
+import { fileName, learn, lookAt, planWatch, work } from './engine';
 import { Say, newId } from './http';
-import { WORKERS, charge, refund, type WorkerId } from './money';
+import { ensureImage } from './image';
+import { flow } from './flow';
+import { charge, refund } from './money';
+import { checkOrders } from './pay';
+import { notify } from './notify';
+import { ROLES, ownRole } from './roles';
+import { OWN_MICROS, WORKERS, nextRun, type Spec } from './workers';
 
 const DAY = 86_400_000;
 export const EVERY = [120, 360, 1440] as const;
@@ -26,58 +33,99 @@ async function notTooMany(userId: string) {
   if (r.n >= 3) throw new Say('Three tasks are already running. Wait for one to finish.', 429);
 }
 
+type RoleSet = { about: string; web?: boolean; check?: boolean; desk?: boolean; documents?: boolean; apps: string[] };
+/** A worker by its id: one of ours, or "my:" and the id of one the user made. */
+export async function workerOf(userId: string, id: string): Promise<{ name: string; micros: number; role?: RoleSet }> {
+  if (Object.hasOwn(WORKERS, id)) return { ...WORKERS[id as keyof typeof WORKERS], role: ROLES[id as keyof typeof ROLES] };
+  const [w] = id.startsWith('my:') ? await q('select name, about, uses from workers where id = $1 and user_id = $2', [id.slice(3), userId]) : [];
+  if (!w) throw new Say('That worker is gone. Pick another one.');
+  return { name: w.name, micros: OWN_MICROS, role: ownRole(w.name, w.about, w.uses) };
+}
+
+/** Hands uploaded files to a task. Only the user's own files that no task has yet. */
+async function attach(t: Q, userId: string, taskId: string, runId: string, ids: string[]) {
+  if (!ids.length) return;
+  const r = await t('update files set task_id = $3, run_id = $4 where user_id = $1 and id = any($2::text[]) and task_id is null returning id', [userId, ids, taskId, runId]);
+  if (r.length !== ids.length) throw new Say('A file is gone. Add it again.');
+}
+export interface Extra {
+  files?: string[];
+  spec?: Spec;
+  tz?: string;
+  via?: 'web' | 'telegram';
+}
+
 /** Books the task and takes the money. "work" is what still has to happen after the answer went out. */
-export async function startTask(userId: string, worker: WorkerId, ask: string): Promise<{ id: string; work: () => Promise<void> }> {
+export async function startTask(userId: string, worker: string, ask: string, x: Extra = {}): Promise<{ id: string; work: () => Promise<void> }> {
+  const w = await workerOf(userId, worker);
   if (worker === 'monitor') {
     if (!/\b(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+/i.test(ask)) throw new Say('Add the address of the page to watch, for example shop.com/item.');
-    const [w] = await q('select count(*)::int as n from watches w join tasks t on t.id = w.task_id where t.user_id = $1 and w.is_on', [userId]);
-    if (w.n >= 20) throw new Say('You already have 20 pages under watch. Switch one off first.');
+    const [n] = await q('select count(*)::int as n from watches w join tasks t on t.id = w.task_id where t.user_id = $1 and w.is_on', [userId]);
+    if (n.n >= 20) throw new Say('You already have 20 pages under watch. Switch one off first.');
   }
   await notTooMany(userId);
   await underDailyCap();
   const id = newId();
   const run = newId();
-  const { micros } = WORKERS[worker];
+  const next = x.spec && worker !== 'monitor' ? nextRun(x.spec, x.tz ?? 'UTC', Date.now()) : undefined;
+  if (next) {
+    const [n] = await q('select count(*)::int as n from plans p join tasks t on t.id = p.task_id where t.user_id = $1 and p.is_on', [userId]);
+    if (n.n >= 20) throw new Say('You already have 20 scheduled tasks. Switch one off first.');
+  }
   await tx(async (t) => {
-    await charge(t, userId, micros, titleOf(ask), run);
-    await t(`insert into tasks (id, user_id, worker, title, status) values ($1, $2, $3, $4, 'working')`, [id, userId, worker, titleOf(ask)]);
-    await t(`insert into runs (id, task_id, ask, status, price) values ($1, $2, $3, 'working', $4)`, [run, id, ask, micros]);
+    await charge(t, userId, w.micros, titleOf(ask), run);
+    await t(`insert into tasks (id, user_id, worker, title, status, via) values ($1, $2, $3, $4, 'working', $5)`, [id, userId, worker, titleOf(ask), x.via ?? 'web']);
+    await t(`insert into runs (id, task_id, ask, status, price) values ($1, $2, $3, 'working', $4)`, [run, id, ask, w.micros]);
+    await attach(t, userId, id, run, worker === 'monitor' ? [] : (x.files ?? []));
+    if (next) await t('insert into plans (task_id, ask, spec, tz, next_at) values ($1, $2, $3::jsonb, $4, $5)', [id, ask, JSON.stringify(x.spec), x.tz ?? 'UTC', iso(next)]);
   });
-  return { id, work: () => (worker === 'monitor' ? setUpWatch(userId, id, run, ask) : research(userId, id, run, ask)) };
+  return { id, work: async () => void (await (worker === 'monitor' ? setUpWatch(userId, id, run, ask) : perform(userId, id, run))) };
 }
 
-/** Another message in a finished Researcher task. It is a new run with its own price. */
-export async function replyTask(userId: string, id: string, ask: string) {
+/** Another message in a task. It is a new run with its own price. */
+export async function replyTask(userId: string, id: string, ask: string, files: string[] = []) {
   const [task] = await q('select id, worker, status, title from tasks where id = $1 and user_id = $2', [id, userId]);
   if (!task) throw new Say('That task is gone.', 404);
-  if (task.worker !== 'researcher') throw new Say('Start a new watch to follow something else.');
+  if (task.worker === 'monitor') throw new Say('Start a new watch to follow something else.');
   if (task.status === 'working') throw new Say('Wait until this answer is finished.');
+  const w = await workerOf(userId, task.worker);
   await notTooMany(userId);
   await underDailyCap();
   const run = newId();
-  const { micros } = WORKERS.researcher;
   await tx(async (t) => {
-    await charge(t, userId, micros, titleOf(ask), run);
+    await charge(t, userId, w.micros, titleOf(ask), run);
     const [free] = await t(`update tasks set status = 'working', updated_at = now() where id = $1 and status <> 'working' returning id`, [id]);
     if (!free) throw new Say('Wait until this answer is finished.');
-    await t(`insert into runs (id, task_id, ask, status, price) values ($1, $2, $3, 'working', $4)`, [run, id, ask, micros]);
+    await t(`insert into runs (id, task_id, ask, status, price) values ($1, $2, $3, 'working', $4)`, [run, id, ask, w.micros]);
+    await attach(t, userId, id, run, files);
   });
-  return () => research(userId, id, run, ask);
+  return () => perform(userId, id, run);
 }
 
 /** Closes a run once. A run that failed is paid back in full. */
-async function finish(userId: string, taskId: string, runId: string, r: { answer: string; error?: string; usd: number }, status?: string) {
-  await tx(async (t) => {
+async function finish(userId: string, taskId: string, runId: string, r: { answer: string; error?: string; usd: number }, status?: string): Promise<boolean> {
+  return tx(async (t) => {
     const ok = !!r.answer && !r.error;
-    const [run] = await t(`update runs set status = $2, answer = $3, error = $4, cost_usd = cost_usd + $5, done_at = now() where id = $1 and status = 'working' returning price::float8 as price, ask`, [runId, ok ? 'done' : 'failed', r.answer, r.error ?? null, r.usd]);
-    if (!run) return;
-    if (!ok) await refund(t, userId, run.price, titleOf(run.ask), runId);
-    // A failed reply does not undo the answers before it.
-    await t(`update tasks set status = case when $2 = 'failed' and exists (select 1 from runs where task_id = $1 and status = 'done') then 'done' else $2 end, unread = true, updated_at = now() where id = $1`, [taskId, ok ? (status ?? 'done') : 'failed']);
+    const [run] = await t(`update runs set status = $2, answer = $3, error = $4, cost_usd = cost_usd + $5, live = null, done_at = now() where id = $1 and status = 'working' returning price::float8 as price, ask`, [runId, ok ? 'done' : 'failed', r.answer, r.error ?? null, r.usd]);
+    if (!run) return false;
+    if (!ok) {
+      await refund(t, userId, run.price, titleOf(run.ask), runId);
+      // Nothing that a failed run prepared may still be sent.
+      await t(`update approvals set status = 'rejected', result = 'The task did not finish.', done_at = now() where run_id = $1 and status = 'waiting'`, [runId]);
+    }
+    await settle(t, taskId, ok ? status : 'failed');
+    return true;
   });
 }
+/** Works out what a task shows after something in it ended. A failed reply does not undo the answers before it. */
+const settle = (t: Q, taskId: string, status?: string) =>
+  t(`update tasks set unread = true, updated_at = now(), status = case
+       when exists (select 1 from approvals where task_id = $1 and status = 'waiting') then 'waiting'
+       when $2::text = 'failed' and not exists (select 1 from runs where task_id = $1 and status = 'done') then 'failed'
+       when $2::text is not null and $2::text <> 'failed' then $2::text else 'done' end
+     where id = $1`, [taskId, status ?? null]);
 
-async function research(userId: string, taskId: string, runId: string, ask: string) {
+async function perform(userId: string, taskId: string, runId: string) {
   const steps: StepNote[] = [];
   // One write at a time, always with the newest list.
   let saving: Promise<unknown> = Promise.resolve();
@@ -90,43 +138,115 @@ async function research(userId: string, taskId: string, runId: string, ask: stri
       return q(`update runs set steps = $2::jsonb where id = $1 and status = 'working'`, [runId, JSON.stringify(steps)]);
     }).catch((e) => console.error('STEP', String(e).slice(0, 200)));
   };
+  const [task] = await q('select t.worker, t.title, t.via, r.ask from tasks t join runs r on r.task_id = t.id where t.id = $1 and r.id = $2', [taskId, runId]);
+  if (!task) return;
+  const ask: string = task.ask;
   try {
-    const mem = await q('select line from memory where user_id = $1 order by at limit 30', [userId]);
-    const past = await q(`select ask, answer from runs where task_id = $1 and id <> $2 and status = 'done' order by created_at desc limit 3`, [taskId, runId]);
+    const w = await workerOf(userId, task.worker);
+    const role = w.role!;
+    const [mem, past, files, [me]] = await Promise.all([
+      q('select line from memory where user_id = $1 order by at limit 40', [userId]),
+      q(`select ask, answer from runs where task_id = $1 and id <> $2 and status = 'done' order by created_at desc limit 3`, [taskId, runId]),
+      q('select name, data from files where task_id = $1 order by made, at desc limit 12', [taskId]),
+      q('select name, tz from users where id = $1', [userId]),
+    ]);
+    let asked = 0;
+    const apps = await appTools(userId, role.apps, async (app, action, args, summary) => {
+      if (++asked > 10) throw new Error('Too many approvals in one task.');
+      await q('insert into approvals (id, user_id, task_id, run_id, app, action, args, summary) values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)', [newId(), userId, taskId, runId, app, action, JSON.stringify(args), summary.slice(0, 300)]);
+      return 'The user has been asked. It happens only if they approve. Do not ask for the same thing again.';
+    });
+    const now = new Intl.DateTimeFormat('en-US', { timeZone: me.tz, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
+    const about = [`Name: ${me.name}`, `Local time: ${now} (${me.tz})`, ...mem.map((m) => m.line)];
+    if (role.apps.length) about.push(apps.names.length ? `Connected apps: ${apps.names.join(', ')}` : 'No apps are connected yet.');
     const full = [
-      mem.length ? 'About the user:\n' + mem.map((m) => `- ${m.line}`).join('\n') : '',
+      'About the user:\n' + about.map((l) => `- ${l}`).join('\n'),
+      files.length ? 'Files: ' + files.map((f) => f.name).join(', ') : '',
       past.length ? 'Earlier in this chat:\n' + past.reverse().map((p) => `User: ${p.ask}\nYou: ${p.answer.slice(0, 3000)}`).join('\n\n') : '',
-      mem.length || past.length ? `The request now:\n${ask}` : ask,
+      `The request now:\n${ask}`,
     ].filter(Boolean).join('\n\n');
-    const r = await engine().research({
+    const names = new Set<string>();
+    const r = await work({
+      role: { about: role.about, web: role.web, check: role.check, tools: apps.tools },
+      desk: role.desk,
+      documents: role.documents,
       ask: full,
+      files: files.map((f) => ({ name: f.name, data: Buffer.from(f.data) })),
+      maxUsd: (w.micros / 1e6) * 0.85,
       onStep(s) {
         steps[s.n] = { ...s, text: s.text.slice(0, 300) };
         save();
       },
       onFrame: async (n, url, jpg) => void (await q('insert into frames (run_id, n, url, jpg) values ($1, $2, $3, $4) on conflict do nothing', [runId, n, url, jpg])),
+      async onFile(name, data) {
+        name = fileName(name);
+        if (names.has(name) || data.length > 4_000_000) return;
+        names.add(name);
+        await q('insert into files (id, user_id, task_id, run_id, name, size, data, made) values ($1, $2, $3, $4, $5, $6, $7, true)', [newId(), userId, taskId, runId, name, data.length, data]);
+      },
+      onLive: async (l) => void (await q(`update runs set live = $2::jsonb where id = $1 and status = 'working'`, [runId, l && JSON.stringify(l)])),
     });
     await saving;
     if (r.error) console.error('RUN', runId, r.error);
-    await finish(userId, taskId, runId, { answer: r.answer, error: r.error ? 'The worker could not finish this one. Your money is back on your balance.' : undefined, usd: r.usd });
+    const ok = !r.error;
+    if (!(await finish(userId, taskId, runId, { answer: r.answer, error: ok ? undefined : `${w.name} could not finish this one. Your money is back on your balance.`, usd: r.usd }))) return;
+    if (ok) {
+      await learn(ask, mem.map((m) => m.line)).then(async (l) => {
+        if (mem.length < 40) for (const line of l.lines) if (!mem.some((m) => m.line.toLowerCase() === line.toLowerCase())) await q('insert into memory (id, user_id, line) values ($1, $2, $3)', [newId(), userId, line]);
+        await q('update runs set cost_usd = cost_usd + $2 where id = $1', [runId, l.usd]);
+      }).catch((e) => console.error('LEARN', String(e).slice(0, 200)));
+    }
+    await tell(userId, taskId, runId);
   } catch (e) {
     console.error('RUN', runId, e);
     await saving;
-    await finish(userId, taskId, runId, { answer: '', error: 'The worker could not start. Your money is back on your balance.', usd: 0 });
+    if (await finish(userId, taskId, runId, { answer: '', error: 'The worker could not start. Your money is back on your balance.', usd: 0 })) await tell(userId, taskId, runId);
   }
+}
+
+/** Writes to the user's chat app about a task that came from there, ran by itself, or needs an approval. */
+async function tell(userId: string, taskId: string, runId: string) {
+  const [r] = await q(`select t.title, t.via, r.answer, r.error, exists (select 1 from plans where task_id = t.id) as planned from runs r join tasks t on t.id = r.task_id where r.id = $1`, [runId]);
+  if (!r) return;
+  const wait = await q(`select id, summary, args from approvals where run_id = $1 and status = 'waiting' order by at`, [runId]);
+  if (r.via === 'telegram' || r.planned) await notify(userId, `${r.planned ? r.title + '\n\n' : ''}${r.error ?? r.answer}`, { task: taskId });
+  for (const a of wait) await notify(userId, `${a.summary}${a.args.text ? '\n\n' + a.args.text : ''}`, { approve: a.id });
+}
+
+/** The user's answer to a worker that asked first. An approved action runs once, with the values the user saw. */
+export async function decide(userId: string, id: string, yes: boolean) {
+  const [a] = await q(`update approvals set status = $3, done_at = now() where id = $1 and user_id = $2 and status = 'waiting' returning *`, [id, userId, yes ? 'doing' : 'rejected']);
+  if (!a) throw new Say('This was already answered.', 409);
+  let result = 'Rejected. Nothing was done.';
+  if (yes) {
+    try {
+      result = await doAction(userId, a.app, a.action, a.args);
+      await q(`update approvals set status = 'done', result = $2 where id = $1`, [id, result]);
+    } catch (e) {
+      console.error('ACTION', id, e);
+      result = e instanceof Say ? e.message : `It did not work. ${String((e as Error).message ?? e).slice(0, 200)}`;
+      await q(`update approvals set status = 'failed', result = $2 where id = $1`, [id, result]);
+    }
+  } else await q('update approvals set result = $2 where id = $1', [id, result]);
+  const [run] = await q(`select 1 from runs where task_id = $1 and status = 'working'`, [a.task_id]);
+  if (!run) {
+    await settle(q, a.task_id);
+    await q('update tasks set unread = false where id = $1', [a.task_id]);
+  }
+  return { result, task: a.task_id as string };
 }
 
 async function setUpWatch(userId: string, taskId: string, runId: string, ask: string) {
   let usd = 0;
   const fail = (error: string) => finish(userId, taskId, runId, { answer: '', error, usd });
   try {
-    const p = await engine().plan(ask);
+    const p = await planWatch(ask);
     usd += p.aiUsd;
     const w = p.watch;
     if (w.url && !/^https?:\/\//i.test(w.url)) w.url = 'https://' + w.url;
     if (!w.url) return await fail('I need the full address of the page to watch. Your money is back on your balance.');
     if ((w.rule === 'below' || w.rule === 'above') && w.number === null) w.rule = 'changes';
-    const r = await engine().look(w);
+    const r = await lookAt(w);
     usd += r.usd;
     if (!r.seen) return await fail(`${r.message} Your money is back on your balance.`);
     const every = r.read === 'browser' ? BROWSER_MIN : EVERY[0];
@@ -147,6 +267,7 @@ async function look(w: Row) {
     await q('update watches set is_on = false, locked_until = null where task_id = $1', [w.task_id]);
     await q(`update tasks set status = 'paused', unread = true, updated_at = now() where id = $1`, [w.task_id]);
     await q(`insert into checks (task_id, status, message, alert) values ($1, 'paused', $2, true)`, [w.task_id, message]);
+    await notify(w.user_id, `${w.title}\n\n${message}`, { task: w.task_id });
   };
   if (new Date(w.paid_until).getTime() <= Date.now()) {
     const until = iso(Date.now() + DAY);
@@ -160,7 +281,7 @@ async function look(w: Row) {
       throw e;
     }
   }
-  const r = await engine().look(w.watch as Watch, (w.seen ?? undefined) as Seen | undefined).catch((e) => ({ status: 'failed' as const, alert: false, message: String(e?.message ?? e).slice(0, 200), seen: undefined, read: 'none' as const, usd: 0 }));
+  const r = await lookAt(w.watch as Watch, (w.seen ?? undefined) as Seen | undefined).catch((e) => ({ status: 'failed' as const, alert: false, message: String(e?.message ?? e).slice(0, 200), seen: undefined, read: 'none' as const, usd: 0 }));
   const bad = r.status === 'failed' || r.status === 'unclear';
   const every = r.read === 'browser' ? Math.max(w.every_min, BROWSER_MIN) : w.every_min;
   await tx(async (t) => {
@@ -168,7 +289,24 @@ async function look(w: Row) {
     await t('insert into checks (task_id, status, message, alert, cost_usd) values ($1, $2, $3, $4, $5)', [w.task_id, r.status, r.message, r.alert, r.usd]);
     if (r.alert) await t('update tasks set unread = true, updated_at = now() where id = $1', [w.task_id]);
   });
+  if (r.alert) await notify(w.user_id, `${w.title}\n\n${r.message}`, { task: w.task_id });
   if (bad && w.fails + 1 >= 5) await stop('This watch is off because the page could not be read five times in a row.');
+}
+
+/** Starts one scheduled task. Its row was claimed by tick(). */
+async function runPlan(p: Row) {
+  const after = (note: string | null, on = true) => q('update plans set next_at = $2, locked_until = null, is_on = $3, note = $4 where task_id = $1', [p.task_id, iso(nextRun(p.spec, p.tz, Date.now())), on, note]);
+  try {
+    const go = await replyTask(p.user_id, p.task_id, p.ask);
+    await after(null);
+    await go();
+  } catch (e) {
+    if (!(e instanceof Say)) throw e;
+    // No money: it stops until the user switches it on again. Anything else: this turn is skipped.
+    const broke = e.code === 'balance';
+    await after(broke ? 'Off, because your balance ran out.' : `Skipped last time. ${e.message}`, !broke);
+    if (broke) await notify(p.user_id, `${p.title}\n\nThis task is off because your balance ran out.`, { task: p.task_id });
+  }
 }
 
 /** Runs every minute: looks at pages that are due and closes tasks whose server went away. */
@@ -180,13 +318,33 @@ export async function tick(most = 12) {
     [most],
   );
   await Promise.all(due.map((w) => look(w).catch((e) => console.error('LOOK', w.task_id, e))));
-  const lost = await q(`select r.id, r.task_id, t.user_id from runs r join tasks t on t.id = r.task_id where r.status = 'working' and r.created_at < now() - interval '7 minutes' limit 20`);
+  const plans = await q(
+    `update plans p set locked_until = now() + interval '5 minutes' from tasks t
+     where t.id = p.task_id and p.task_id in (select task_id from plans where is_on and next_at <= now() and (locked_until is null or locked_until < now()) order by next_at limit 6 for update skip locked)
+     returning p.*, t.user_id, t.title`,
+  );
+  await Promise.all(plans.map((p) => runPlan(p).catch((e) => console.error('PLAN', p.task_id, e))));
+  await checkOrders().catch((e) => console.error('ORDERS', e));
+  await flow().catch((e) => console.error('FLOW', e));
+  await ensureImage().catch((e) => console.error('IMAGE', e));
+  const lost = await q(`select r.id, r.task_id, t.user_id from runs r join tasks t on t.id = r.task_id where r.status = 'working' and r.created_at < now() - interval '14 minutes' limit 20`);
   for (const r of lost) await finish(r.user_id, r.task_id, r.id, { answer: '', error: 'The worker stopped before it was done. Your money is back on your balance.', usd: 0 });
+  await q(`update approvals set status = 'failed', result = 'We could not see whether this went through. Look in the app before you try again.' where status = 'doing' and done_at < now() - interval '3 minutes'`);
   await q(`delete from proofs where expires_at < now()`);
   await q(`delete from sessions where expires_at < now()`);
   await q(`delete from limits where until < now()`);
+  await q(`delete from files where task_id is null and at < now() - interval '1 day'`);
   await q(`delete from frames where at < now() - interval '30 days'`);
-  return { looked: due.length, closed: lost.length };
+  return { looked: due.length, started: plans.length, closed: lost.length };
+}
+
+/** Switches a scheduled task on or off, or changes its time. */
+export async function setPlan(userId: string, id: string, o: { on?: boolean; spec?: Spec; tz?: string }) {
+  const [p] = await q('select p.* from plans p join tasks t on t.id = p.task_id where p.task_id = $1 and t.user_id = $2', [id, userId]);
+  if (!p) throw new Say('That schedule is gone.', 404);
+  const spec = o.spec ?? p.spec;
+  const tz = o.tz ?? p.tz;
+  await q('update plans set is_on = $2, spec = $3::jsonb, tz = $4, next_at = $5, note = null where task_id = $1', [id, o.on ?? p.is_on, JSON.stringify(spec), tz, iso(nextRun(spec, tz, Date.now()))]);
 }
 
 export async function setWatch(userId: string, id: string, o: { on?: boolean; every?: number }) {
@@ -204,28 +362,35 @@ export async function setWatch(userId: string, id: string, o: { on?: boolean; ev
 
 /** Everything the dashboard shows. */
 export async function overview(userId: string) {
-  const [[money], tasks, watches, ledger, memory, week] = await Promise.all([
+  const [[money], tasks, watches, plans, approvals, files, workers, ledger, memory, week] = await Promise.all([
     q('select coalesce(sum(micros), 0)::float8 as n from ledger where user_id = $1', [userId]),
     q(`select t.id, t.worker, t.title, t.status, t.unread, t.updated_at, coalesce(-(select sum(l.micros) from ledger l where l.user_id = t.user_id and (l.ref in (select r.id from runs r where r.task_id = t.id) or l.ref in (select 'back:' || r.id from runs r where r.task_id = t.id) or l.ref like 'watch:' || t.id || ':%')), 0)::float8 as spent,
          case when t.unread then (select c.message from checks c where c.task_id = t.id and c.alert order by c.id desc limit 1) end as alert
        from tasks t where t.user_id = $1 order by t.updated_at desc limit 60`, [userId]),
     q('select w.task_id as id, t.title, w.watch, w.every_min, w.is_on, w.next_at, w.seen from watches w join tasks t on t.id = w.task_id where t.user_id = $1 order by w.is_on desc, w.next_at limit 60', [userId]),
+    q('select p.task_id as id, t.title, t.worker, p.spec, p.is_on, p.next_at, p.note from plans p join tasks t on t.id = p.task_id where t.user_id = $1 order by p.is_on desc, p.next_at limit 60', [userId]),
+    q(`select a.id, a.task_id as task, a.app, a.summary, a.args, a.at, t.worker from approvals a join tasks t on t.id = a.task_id where a.user_id = $1 and a.status = 'waiting' order by a.at desc limit 20`, [userId]),
+    q('select f.id, f.name, f.size, f.at, f.task_id as task, f.made, t.worker from files f join tasks t on t.id = f.task_id where f.user_id = $1 order by f.at desc limit 100', [userId]),
+    q('select id, name, about, uses from workers where user_id = $1 order by at', [userId]),
     q('select id::int as id, micros::float8 as micros, label, at from ledger where user_id = $1 order by id desc limit 30', [userId]),
     q('select id, line from memory where user_id = $1 order by at', [userId]),
     q(`select at, micros::float8 as micros from ledger where user_id = $1 and at > now() - interval '7 days' and (micros < 0 or ref like 'back:%')`, [userId]),
   ]);
-  return { balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), ledger, memory, week };
+  return { balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week };
 }
 
 export async function taskView(userId: string, id: string) {
   const [task] = await q('select id, worker, title, status, unread, created_at from tasks where id = $1 and user_id = $2', [id, userId]);
   if (!task) throw new Say('That task is gone.', 404);
   if (task.unread) await q('update tasks set unread = false where id = $1', [id]);
-  const [runs, frames, watch, checks] = await Promise.all([
-    q('select id, ask, status, steps, answer, error, price::float8 as price, created_at, done_at from runs where task_id = $1 order by created_at', [id]),
+  const [runs, frames, files, approvals, [plan], watch, checks] = await Promise.all([
+    q('select id, ask, status, steps, answer, error, price::float8 as price, live, created_at, done_at from runs where task_id = $1 order by created_at', [id]),
     q('select f.run_id as run, f.n, f.url from frames f join runs r on r.id = f.run_id where r.task_id = $1 order by f.at', [id]),
+    q('select id, run_id as run, name, size, made from files where task_id = $1 order by at', [id]),
+    q('select id, run_id as run, app, action, args, summary, status, result from approvals where task_id = $1 order by at', [id]),
+    q('select spec, is_on as on, next_at as next, note from plans where task_id = $1', [id]),
     q('select watch, seen, every_min, is_on, next_at from watches where task_id = $1', [id]),
     q('select id::int as id, at, status, message, alert from checks where task_id = $1 order by id desc limit 40', [id]),
   ]);
-  return { ...task, runs, frames, checks, watch: watch[0] ? { ...watch[0].watch, value: watch[0].seen?.value, every: watch[0].every_min, on: watch[0].is_on, next: watch[0].next_at } : null };
+  return { ...task, runs, frames, files, approvals, plan: plan ?? null, checks, watch: watch[0] ? { ...watch[0].watch, value: watch[0].seen?.value, every: watch[0].every_min, on: watch[0].is_on, next: watch[0].next_at } : null };
 }

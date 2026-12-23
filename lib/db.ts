@@ -9,14 +9,14 @@ interface Db {
 
 /** Money is kept in micro-dollars, 1,000,000 to the dollar, and only ever added to the ledger. */
 const SCHEMA = `
-create table if not exists users (id text primary key, name text not null default '', first_worker text, created_at timestamptz not null default now());
+create table if not exists users (id text primary key, name text not null default '', first_worker text, tz text not null default 'UTC', created_at timestamptz not null default now());
 create table if not exists identities (kind text not null, value text not null, user_id text not null references users(id) on delete cascade, primary key (kind, value));
 create table if not exists sessions (hash text primary key, user_id text not null references users(id) on delete cascade, expires_at timestamptz not null);
 create table if not exists proofs (id text primary key, kind text not null, value text not null, secret text not null, tries int not null default 0, expires_at timestamptz not null);
 create table if not exists limits (key text primary key, n int not null, until timestamptz not null);
-create table if not exists tasks (id text primary key, user_id text not null references users(id) on delete cascade, worker text not null, title text not null, status text not null, unread boolean not null default false, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table if not exists tasks (id text primary key, user_id text not null references users(id) on delete cascade, worker text not null, title text not null, status text not null, via text not null default 'web', unread boolean not null default false, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
 create index if not exists tasks_user on tasks (user_id, updated_at desc);
-create table if not exists runs (id text primary key, task_id text not null references tasks(id) on delete cascade, ask text not null, status text not null, steps jsonb not null default '[]', answer text not null default '', error text, price bigint not null default 0, cost_usd float8 not null default 0, created_at timestamptz not null default now(), done_at timestamptz);
+create table if not exists runs (id text primary key, task_id text not null references tasks(id) on delete cascade, ask text not null, status text not null, steps jsonb not null default '[]', answer text not null default '', error text, price bigint not null default 0, cost_usd float8 not null default 0, live jsonb, created_at timestamptz not null default now(), done_at timestamptz);
 create index if not exists runs_task on runs (task_id, created_at);
 create index if not exists runs_open on runs (created_at) where status = 'working';
 create table if not exists frames (run_id text not null references runs(id) on delete cascade, n int not null, url text not null, jpg bytea not null, at timestamptz not null default now(), primary key (run_id, n));
@@ -26,6 +26,21 @@ create table if not exists checks (id bigint generated always as identity primar
 create index if not exists checks_task on checks (task_id, id desc);
 create table if not exists ledger (id bigint generated always as identity primary key, user_id text not null references users(id) on delete cascade, micros bigint not null, label text not null, ref text not null unique, at timestamptz not null default now());
 create index if not exists ledger_user on ledger (user_id, id desc);
+create table if not exists orders (id text primary key, user_id text not null references users(id) on delete cascade, usd_micros bigint not null, coin text not null, chain text not null, units text not null, price float8 not null, status text not null default 'open', tx text, note text, created_at timestamptz not null default now(), expires_at timestamptz not null, seen_at timestamptz, paid_at timestamptz);
+create unique index if not exists orders_tx on orders (chain, tx) where tx is not null;
+create unique index if not exists orders_units on orders (chain, coin, units) where status <> 'paid';
+create table if not exists moves (id text primary key, kind text not null, usd float8 not null, what text not null, status text not null default 'sent', tx text, note text, at timestamptz not null default now());
+create table if not exists settings (key text primary key, value text not null);
+create table if not exists files (id text primary key, user_id text not null references users(id) on delete cascade, task_id text references tasks(id) on delete cascade, run_id text references runs(id) on delete cascade, name text not null, size int not null, data bytea not null, made boolean not null default false, at timestamptz not null default now());
+create index if not exists files_user on files (user_id, at desc);
+create index if not exists files_task on files (task_id);
+create table if not exists workers (id text primary key, user_id text not null references users(id) on delete cascade, name text not null, about text not null, uses jsonb not null default '[]', at timestamptz not null default now());
+create table if not exists apps (user_id text not null references users(id) on delete cascade, app text not null, label text not null default '', secret text not null, is_on boolean not null default true, at timestamptz not null default now(), primary key (user_id, app));
+create table if not exists approvals (id text primary key, user_id text not null references users(id) on delete cascade, task_id text not null references tasks(id) on delete cascade, run_id text not null references runs(id) on delete cascade, app text not null, action text not null, args jsonb not null, summary text not null, status text not null default 'waiting', result text, at timestamptz not null default now(), done_at timestamptz);
+create index if not exists approvals_user on approvals (user_id, status);
+create table if not exists plans (task_id text primary key references tasks(id) on delete cascade, ask text not null, spec jsonb not null, tz text not null, is_on boolean not null default true, next_at timestamptz not null, locked_until timestamptz, note text);
+create index if not exists plans_due on plans (next_at) where is_on;
+create table if not exists chats (kind text not null, chat text not null, user_id text not null references users(id) on delete cascade, at timestamptz not null default now(), primary key (kind, chat));
 create table if not exists memory (id text primary key, user_id text not null references users(id) on delete cascade, line text not null, at timestamptz not null default now());
 `;
 

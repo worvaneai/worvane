@@ -49,3 +49,18 @@ export async function limit(key: string, most: number, seconds: number) {
   if (r.n > most) throw new Say('Too many tries. Wait a few minutes and try again.', 429);
 }
 export const ip = (req: Request) => (req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0] ?? 'local').trim();
+
+/** The address people see, also behind a proxy. */
+export const originOf = (req: Request) => {
+  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? new URL(req.url).host;
+  return `${req.headers.get('x-forwarded-proto') ?? (/^(localhost|127\.)/.test(host) ? 'http' : 'https')}://${host}`;
+};
+export const zone = (v: unknown) => {
+  const s = str(v, 60);
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: s || 'UTC' });
+    return s || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+};

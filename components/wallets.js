@@ -55,3 +55,35 @@ export const walletApps = () => {
     { name: 'Open in Phantom', icon: '/a/sol.svg', href: 'https://phantom.app/ul/browse/' + encodeURIComponent('https://' + here) + '?ref=' + encodeURIComponent('https://' + location.host) },
   ];
 };
+
+/** Pays an order from a wallet. The user sees and confirms the amount there. */
+export async function payWith(w, o, api) {
+  try {
+    if (w.kind === 'eth') {
+      const [from] = await w.provider.request({ method: 'eth_requestAccounts' });
+      const chainId = '0x' + o.chainId.toString(16);
+      if ((await w.provider.request({ method: 'eth_chainId' })) !== chainId) {
+        try {
+          await w.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
+        } catch (e) {
+          if (refused(e)) throw e;
+          throw new Error('Switch your wallet to the network shown here, then try again.');
+        }
+      }
+      const pad = (h) => h.replace(/^0x/, '').toLowerCase().padStart(64, '0');
+      const units = '0x' + BigInt(o.units).toString(16);
+      const tx = await w.provider.request({ method: 'eth_sendTransaction', params: [o.token ? { from, to: o.token, value: '0x0', data: '0xa9059cbb' + pad(o.address) + pad(units) } : { from, to: o.address, value: units }] });
+      return await api('pay/' + o.id, 'POST', { tx });
+    }
+    const c = await w.provider.connect();
+    const from = (c?.publicKey ?? w.provider.publicKey).toString();
+    const { tx } = await api('pay/' + o.id, 'POST', { from });
+    const { Transaction } = await import('@solana/web3.js');
+    const r = await w.provider.signAndSendTransaction(Transaction.from(Uint8Array.from(atob(tx), (x) => x.charCodeAt(0))));
+    return await api('pay/' + o.id, 'POST', { tx: r.signature ?? r });
+  } catch (e) {
+    if (refused(e)) throw new Error('You closed the request in your wallet. Nothing was sent.');
+    if (/insufficient/i.test(e?.message ?? '')) throw new Error('Your wallet does not hold enough for this payment and its network fee.');
+    throw e;
+  }
+}

@@ -1,20 +1,21 @@
 import { after } from 'next/server';
 import { mustUser } from '@/lib/auth';
-import { Say, body, limit, route, str } from '@/lib/http';
-import { WORKERS, type WorkerId } from '@/lib/money';
+import { Say, body, limit, route, str, zone } from '@/lib/http';
 import { startTask } from '@/lib/tasks';
+import { readSpec } from '@/lib/workers';
 
-export const maxDuration = 300;
+export const maxDuration = 800;
+
+const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 6) : []);
 
 export const POST = route(async (req) => {
   const u = await mustUser();
   const b = await body(req);
-  const worker = str(b.worker, 20);
-  const ask = str(b.ask, 1500);
-  if (!Object.hasOwn(WORKERS, worker)) throw new Say('That worker is not ready yet.');
+  const worker = str(b.worker, 40);
+  const ask = str(b.ask, 6000);
   if (ask.length < 4) throw new Say('Say what you need in a few words.');
   await limit(`task:${u.id}`, 30, 3600);
-  const { id, work } = await startTask(u.id, worker as WorkerId, ask);
+  const { id, work } = await startTask(u.id, worker, ask, { files: ids(b.files), spec: readSpec(b.repeat), tz: zone(b.tz ?? u.tz) });
   after(work);
   return { id };
 });

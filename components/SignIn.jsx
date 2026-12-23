@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Ic, Mark, P, api } from './bits';
 import { Scene } from './Scene';
+import { WORKERS } from '@/lib/workers';
 import { walletApps, walletSignIn, watchWallets } from './wallets';
 
 const CSS = `
@@ -30,9 +31,9 @@ input::placeholder{color:#97A1B0;opacity:1}
 @media (max-width:900px){.two{grid-template-columns:minmax(0,1fr);min-height:0}.pic{height:204px;order:-1}.pic .sc{left:calc(50% - 250px);top:-345px;width:1440px!important}.pic::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,28,44,.72),rgba(22,28,44,.18) 48%,rgba(11,14,19,0) 70%,#0B0E13 100%)}.frm{padding:0 20px 30px}.in{margin:0 auto;padding:30px 0 34px}.top{position:absolute;top:20px;left:20px;z-index:3}}
 @media (prefers-reduced-motion:reduce){.rot,.trn{animation:none}}
 `;
-const WORKERS = [['researcher', 'Researcher', 'Finds and compares sources'], ['monitor', 'Web Monitor', 'Watches a page for changes']];
+const KINDS = Object.entries(WORKERS).map(([id, w]) => [id, w.name, w.does]);
 
-export function SignIn({ email: mail, setup }) {
+export function SignIn({ email: mail, google, setup }) {
   const go = useRouter();
   const [step, setStep] = useState(setup ? 'setup' : 'start');
   const [wallets, setWallets] = useState(null);
@@ -44,6 +45,11 @@ export function SignIn({ email: mail, setup }) {
   const [wait, setWait] = useState('');
   const [err, setErr] = useState('');
   useEffect(() => {
+    const note = new URLSearchParams(location.search).get('note');
+    if (note) {
+      setErr(note.slice(0, 200));
+      history.replaceState(null, '', '/sign-in');
+    }
     if (/Android|iPhone|iPad/i.test(navigator.userAgent)) setPhone(walletApps());
     return watchWallets(setWallets);
   }, []);
@@ -61,7 +67,7 @@ export function SignIn({ email: mail, setup }) {
   };
   const entered = (r) => (r.isNew ? setStep('setup') : (go.push('/app'), go.refresh()));
   const list = wallets ?? [];
-  const chooseW = WORKERS.find((w) => w[0] === first)[1];
+  const chooseW = KINDS.find((w) => w[0] === first)[1];
 
   return (
     <main style={{ background: '#0B0E13', fontSize: 16, lineHeight: 1.5, position: 'relative' }}>
@@ -75,8 +81,9 @@ export function SignIn({ email: mail, setup }) {
 
             {!wait && step === 'start' && <>
               <h1>Sign in to Worvane</h1>
-              <p className="sub">No subscription and no password. {mail ? 'New here? The same buttons make your account.' : 'New here? Your wallet makes your account.'}</p>
+              <p className="sub">No subscription and no password. New here? The same button makes your account.</p>
               <div style={{ display: 'grid', gap: 10, marginTop: 28 }}>
+                {google && <a className="b opt" href="/api/connect?app=login" style={{ justifyContent: 'center' }}><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.080 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.650-.389-3.917z" /><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z" /><path fill="#4CAF50" d="M24 44c5.166 0 9.860-1.977 13.409-5.192l-6.190-5.238A11.910 11.910 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" /><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.040 12.040 0 0 1-4.087 5.571l6.193 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.650-.389-3.917z" /></svg>Continue with Google</a>}
                 {list.map((w) => <button key={w.key} className="b opt" onClick={run('Waiting for your wallet', async () => entered(await walletSignIn(w, api)))}><img src={w.icon} alt="" width="30" height="30" style={{ borderRadius: 7 }} />{w.name}</button>)}
                 {!list.length && phone.map((a) => <a key={a.name} className="b opt" href={a.href}><img src={a.icon} alt="" width="30" height="30" />{a.name}</a>)}
                 {!list.length && !phone.length && wallets && <div style={{ border: '1px solid #2B323E', borderRadius: 13, padding: '16px 18px', color: '#C3CAD5' }}>No wallet found in this browser. Add <a href="https://metamask.io/download" target="_blank" rel="noopener noreferrer">MetaMask</a> or <a href="https://phantom.com/download" target="_blank" rel="noopener noreferrer">Phantom</a>, then reload this page.</div>}
@@ -104,12 +111,12 @@ export function SignIn({ email: mail, setup }) {
               <button className="lnk" onClick={() => { setErr(''); setStep('start'); }}>Use another email</button>
             </>}
 
-            {!wait && step === 'setup' && <form onSubmit={run('Setting things up', async () => { await api('me', 'PATCH', { name, first }); go.push('/app'); go.refresh(); await new Promise((r) => setTimeout(r, 4000)); })}>
-              <h1>Pick your first worker</h1><p className="sub">You can use both later. More are on the way.</p>
+            {!wait && step === 'setup' && <form onSubmit={run('Setting things up', async () => { await api('me', 'PATCH', { name, first, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); go.push('/app'); go.refresh(); await new Promise((r) => setTimeout(r, 4000)); })}>
+              <h1>Pick your first worker</h1><p className="sub">You can use all five later.</p>
               <label className="lbl" htmlFor="nm" style={{ marginTop: 24 }}>Your name</label>
               <input id="nm" className="fld" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
               <div style={{ border: '1px solid #2B323E', borderRadius: 14, overflow: 'hidden', marginTop: 16 }}>
-                {WORKERS.map(([id, n, t], i) => <button key={id} type="button" className="b" aria-pressed={first === id} onClick={() => setFirst(id)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 64, padding: '8px 16px', border: 0, boxShadow: i ? 'inset 0 1px 0 #222833' : 'none', background: first === id ? '#1E232C' : '#11151C', color: '#FFFFFF', fontSize: 16, textAlign: 'left', cursor: 'pointer' }}>
+                {KINDS.map(([id, n, t], i) => <button key={id} type="button" className="b" aria-pressed={first === id} onClick={() => setFirst(id)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 64, padding: '8px 16px', border: 0, boxShadow: i ? 'inset 0 1px 0 #222833' : 'none', background: first === id ? '#1E232C' : '#11151C', color: '#FFFFFF', fontSize: 16, textAlign: 'left', cursor: 'pointer' }}>
                   <span style={{ flex: 1, lineHeight: 1.35 }}><span style={{ display: 'block', fontWeight: 500 }}>{n}</span><span style={{ display: 'block', color: '#A2ABBA', fontSize: 15 }}>{t}</span></span>
                   <span style={{ color: '#F0B48C', opacity: first === id ? 1 : 0 }}><Ic d={P.ok} size={20} w={2.2} /></span>
                 </button>)}

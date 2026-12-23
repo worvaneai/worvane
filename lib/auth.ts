@@ -16,18 +16,25 @@ export interface User {
   id: string;
   name: string;
   first_worker: string | null;
+  tz: string;
 }
 
 export async function user(): Promise<User | undefined> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return;
-  const [u] = await q('select u.id, u.name, u.first_worker from sessions s join users u on u.id = s.user_id where s.hash = $1 and s.expires_at > now()', [sha(token)]);
+  const [u] = await q('select u.id, u.name, u.first_worker, u.tz from sessions s join users u on u.id = s.user_id where s.hash = $1 and s.expires_at > now()', [sha(token)]);
   return u as User | undefined;
 }
 export async function mustUser() {
   const u = await user();
   if (!u) throw new Say('Please sign in again.', 401, 'signed-out');
   return u;
+}
+
+/** The wallets or emails in OWNER, separated by commas. */
+export async function isOwner(userId: string) {
+  const mine = (process.env.OWNER ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return !!mine.length && (await q('select value from identities where user_id = $1', [userId])).some((r) => mine.includes(r.value.toLowerCase()));
 }
 
 async function openSession(userId: string) {
@@ -43,7 +50,7 @@ export async function signOut() {
 }
 
 /** Finds the account behind a proven email or wallet, or makes one. */
-export async function enter(kind: 'email' | 'eth' | 'sol', value: string) {
+export async function enter(kind: 'email' | 'eth' | 'sol' | 'google', value: string) {
   const u = await tx(async (t) => {
     const [had] = await t('select u.id, u.name from identities i join users u on u.id = i.user_id where i.kind = $1 and i.value = $2', [kind, value]);
     if (had) return { id: had.id as string, isNew: !had.name };
@@ -104,6 +111,7 @@ export async function walletCheck(id: string, signature: string) {
 
 /* Email */
 
+export const googleReady = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 export const emailReady = () => !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 export async function sendCode(email: string) {
   if (!emailReady()) throw new Say('Email sign-in is not open yet. Please use a wallet.', 503);
@@ -128,4 +136,23 @@ export async function checkCode(email: string, code: string) {
   if (!timingSafeEqual(Buffer.from(p.secret), Buffer.from(sha(id + code)))) throw new Say('That code is not right.', 401);
   await q('delete from proofs where id = $1', [id]);
   return enter('email', email);
+}
+
+/* Google sign-in and app connections */
+
+const STATE = 'wv_state';
+/** One-time state for a trip to another site. It is tied to this browser by a cookie, so nobody can finish someone else's trip. */
+export async function leave(kind: 'login' | 'app', value: string, note: string) {
+  const state = randomBytes(24).toString('base64url');
+  await q(`insert into proofs (id, kind, value, secret, expires_at) values ($1, $2, $3, $4, now() + interval '15 minutes')`, ['go:' + state, kind, value, note]);
+  (await cookies()).set(STATE, state, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/api/connect', maxAge: 900 });
+  return state;
+}
+export async function returned(state: string) {
+  const jar = await cookies();
+  const mine = jar.get(STATE)?.value;
+  jar.delete({ name: STATE, path: '/api/connect' });
+  if (!state || state !== mine) return;
+  const [p] = await q('delete from proofs where id = $1 and expires_at > now() returning kind, value, secret', ['go:' + state]);
+  return p as { kind: 'login' | 'app'; value: string; secret: string } | undefined;
 }

@@ -1,0 +1,52 @@
+import { spawn, execFile, type ChildProcess } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { MockLanguageModelV4 } from 'ai/test';
+import { computerOn } from '../worker/computer';
+
+let port = 20_000 + Math.floor(Math.random() * 20_000);
+export let opened = 0;
+/** The worker's computer, played by a folder on this machine. */
+export async function localComputer() {
+  opened++;
+  const root = mkdtempSync(join(tmpdir(), 'wv-'));
+  const my = String(port++);
+  let py: ChildProcess | undefined;
+  return computerOn({
+    root, python: 'python3', liveUrl: () => 'http://127.0.0.1:' + my,
+    exec: (cmd, args, o) => new Promise((ok) => execFile(cmd, args, { cwd: o.cwd ?? root, timeout: o.ms, maxBuffer: 2e7 }, (e: any, out, err) => ok({ code: e ? (e.code ?? 1) : 0, out: e ? out + err : out }))),
+    start: async (args, env) => { py = spawn('python3', args, { cwd: root, env: { ...process.env, NODE_OPTIONS: '', ...env }, stdio: 'ignore' }); },
+    write: async (files) => { for (const f of files) { mkdirSync(dirname(join(root, f.path)), { recursive: true }); writeFileSync(join(root, f.path), f.content); } },
+    read: async (p) => { try { return readFileSync(join(root, p)); } catch { return undefined; } },
+    stop: async () => { py?.kill(); rmSync(root, { recursive: true, force: true }); return { cpuMs: 1000, ms: 5000 }; },
+  }, my, process.env.CHROME ? [process.env.CHROME] : []);
+}
+const usage = { inputTokens: { total: 1000, noCache: 1000, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 50, text: 50, reasoning: 0 } };
+export const call = (toolName: string, input: object) => ({ content: [{ type: 'tool-call' as const, toolCallId: String(Math.random()), toolName, input: JSON.stringify(input) }], finishReason: { unified: 'tool-calls' as const, raw: undefined }, usage, warnings: [] });
+export const say = (text: string) => ({ content: [{ type: 'text' as const, text }], finishReason: { unified: 'stop' as const, raw: undefined }, usage, warnings: [] });
+
+/** What the model answers next, per kind of question. */
+export const script = { work: [] as any[], plan: {} as any, read: [] as any[], learn: [] as string[], route: 'researcher', page: 'page', asks: [] as string[], tools: [] as string[] };
+const model = new MockLanguageModelV4({
+  doGenerate: async (o: any) => {
+    const sys = String(o.prompt[0]?.content ?? '');
+    const user = o.prompt.filter((m: any) => m.role === 'user').flatMap((m: any) => m.content).map((c: any) => c.text).join('\n');
+    if (/remember about its user/.test(sys)) return say(JSON.stringify({ lines: script.learn })) as any;
+    if (/set up a page monitor/.test(sys)) return say(JSON.stringify(script.plan)) as any;
+    if (/read one value from a page/.test(sys)) return say(JSON.stringify(script.read.shift())) as any;
+    if (/Pick the worker/.test(sys)) return say(JSON.stringify({ worker: script.route })) as any;
+    script.asks.push(sys + '\n' + user + '\n' + JSON.stringify(o.prompt.filter((m: any) => m.role === 'tool')));
+    script.tools = (o.tools ?? []).map((t: any) => t.name);
+    if (process.env.TRACE) console.log('TOOL', JSON.stringify(o.prompt.filter((m: any) => m.role === 'tool').at(-1) ?? '').slice(0, 260));
+    const next = script.work.shift() ?? say('Yes.');
+    if (next instanceof Error) throw next;
+    return typeof next === 'function' ? next(o) : next;
+  },
+});
+(globalThis as any).__worvaneParts = {
+  model: () => model,
+  search: async (q: string) => ({ text: `Result for ${q}`, usd: 0.001 }),
+  open: localComputer,
+  direct: async () => { if ((script.page as any) instanceof Error) throw script.page; return script.page; },
+};

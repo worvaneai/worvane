@@ -1,12 +1,6 @@
 import type { Q } from './db';
 import { Say } from './http';
 
-export const WORKERS = {
-  researcher: { name: 'Researcher', micros: 80_000 },
-  monitor: { name: 'Web Monitor', micros: 20_000 },
-} as const;
-export type WorkerId = keyof typeof WORKERS;
-
 export const addMoney = (t: Q, userId: string, micros: number, label: string, ref: string) =>
   t('insert into ledger (user_id, micros, label, ref) values ($1, $2, $3, $4) on conflict (ref) do nothing', [userId, micros, label.slice(0, 120), ref]);
 

@@ -1,4 +1,5 @@
 import { Sandbox } from '@vercel/sandbox';
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -6,51 +7,157 @@ export type Action =
   | { do: 'open'; url: string }
   | { do: 'find'; text: string }
   | { do: 'links'; text: string };
-
-export interface Computer {
-  act(a: Action): Promise<string>;
-  /** A picture of the screen, as JPEG. */
-  shot?(): Promise<Buffer | undefined>;
-  close(): Promise<{ cpuMs: number; ms: number }>;
+export interface FileIn {
+  name: string;
+  data: Buffer;
+}
+export interface Live {
+  url: string;
+  token: string;
 }
 
-/** A ready image with Python, Playwright and Chromium. Rebuild it before it expires on 29 Dec 2026. */
-const BASE = process.env.WORKER_BASE ?? 'snap_4af326e60927626a24eb31bfbc06';
+export interface Computer {
+  /** Uses the browser. */
+  act(a: Action): Promise<string>;
+  close(): Promise<{ cpuMs: number; ms: number }>;
+  /** A picture of the screen, as JPEG. */
+  shot?(): Promise<Buffer | undefined>;
+  /** Whether the user holds the mouse, and whether they used it since the worker last looked. */
+  state?(): Promise<{ hold: boolean; used: boolean }>;
+  /** Runs a program in the work folder. */
+  sh?(cmd: string, args: string[], ms: number): Promise<{ code: number; out: string }>;
+  put?(files: FileIn[]): Promise<void>;
+  /** Files in the work folder, with their size and time of change. */
+  list?(): Promise<{ name: string; size: number; at: string }[]>;
+  get?(name: string): Promise<Buffer | undefined>;
+  /** Address for watching the screen and taking over. Set once the browser runs. */
+  live?: Live;
+}
+
+/** What a computer has to offer. The rest is the same on every kind. */
+export interface Machine {
+  exec(cmd: string, args: string[], o: { cwd?: string; ms: number }): Promise<{ code: number; out: string }>;
+  start(args: string[], env: Record<string, string>): Promise<void>;
+  write(files: { path: string; content: Buffer }[]): Promise<void>;
+  read(path: string): Promise<Buffer | undefined>;
+  python: string;
+  liveUrl(): string;
+  stop(): Promise<{ cpuMs: number; ms: number }>;
+  root: string;
+}
+
+const code = (name: string) => readFileSync(join(process.cwd(), 'worker', name));
+const PORT = '8800';
+
+export async function computerOn(m: Machine, port = PORT, chrome: string[] = []): Promise<Computer> {
+  const token = randomBytes(24).toString('base64url');
+  const work = m.root + '/work';
+  let up: Promise<void> | undefined;
+  const ask = (a: object, s = 60) => m.exec('curl', ['-s', '-m', String(s), '-XPOST', `127.0.0.1:${port}/?t=${token}`, '--data-binary', JSON.stringify(a)], { ms: (s + 5) * 1000 }).then((r) => r.out);
+  /** The browser starts the first time it is needed. */
+  const browser = () => (up ??= (async () => {
+    await m.write([{ path: 'browser.py', content: code('browser.py') }]);
+    await m.start(['browser.py', port, ...chrome], { BROWSER_TOKEN: token });
+    for (let i = 0; i < 40; i++) {
+      if ((await ask({ do: 'state' }, 3)).startsWith('{')) {
+        self.live = { url: m.liveUrl(), token };
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    throw new Error('The browser did not start.');
+  })().catch((e) => {
+    up = undefined;
+    throw e;
+  }));
+  let filed = false;
+  const files = async () => {
+    if (filed) return;
+    filed = true;
+    await m.exec('mkdir', ['-p', work], { ms: 10_000 });
+    await m.write([{ path: 'files.py', content: code('files.py') }]);
+  };
+  const self: Computer = {
+    async act(a) {
+      await browser();
+      // While the user holds the mouse, the worker waits, but not for ever.
+      for (const until = Date.now() + 300_000; ; ) {
+        const r = (await ask(a)) || 'ERROR the browser did not answer';
+        if (r !== 'HOLD') return r;
+        if (Date.now() > until) return 'ERROR the user still has the browser';
+        await new Promise((x) => setTimeout(x, 1200));
+      }
+    },
+    async shot() {
+      if (!up) return;
+      const b = await ask({ do: 'shot' }, 12);
+      return b && !b.startsWith('ERROR') ? Buffer.from(b, 'base64') : undefined;
+    },
+    async state() {
+      await browser();
+      return JSON.parse(await ask({ do: 'state' }, 10));
+    },
+    async sh(cmd, args, ms) {
+      await files();
+      return m.exec(cmd === 'python' ? m.python : cmd, args, { cwd: work, ms });
+    },
+    async put(list) {
+      await files();
+      await m.write(list.map((f) => ({ path: 'work/' + f.name, content: f.data })));
+    },
+    async list() {
+      if (!filed) return [];
+      const r = await m.exec('find', ['.', '-maxdepth', '2', '-type', 'f', '-not', '-name', '.*', '-printf', '%s\t%T@\t%P\n'], { cwd: work, ms: 10_000 });
+      return r.out.split('\n').filter(Boolean).map((l) => l.split('\t')).map(([size, at, name]) => ({ size: Number(size), at, name }));
+    },
+    get: (name) => m.read('work/' + name),
+    close: () => m.stop(),
+  };
+  return self;
+}
+
+/** Cuts a program's output in the middle, where it matters least. */
+export const cut = (s: string, most = 9000) => (s.length <= most ? s : s.slice(0, most * 0.7) + '\n... cut ...\n' + s.slice(-most * 0.3));
 
 /** Starts a fresh cloud computer. It holds no keys and is thrown away after the task. */
-export async function openComputer(): Promise<Computer> {
+export async function openComputer(image: string, minutes = 13): Promise<Computer> {
   const box = await Sandbox.create({
-    source: { type: 'snapshot', snapshotId: BASE },
+    source: { type: 'snapshot', snapshotId: image },
     persistent: false,
-    timeout: 5 * 60_000,
+    timeout: minutes * 60_000,
+    ports: [Number(PORT)],
     resources: { vcpus: 2 },
     networkPolicy: { allow: ['*'], subnets: { deny: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16'] } },
   });
-  try {
-    const sh = async (cmd: string) => {
-      const r = await box.runCommand('bash', ['-c', cmd]);
-      if (r.exitCode !== 0) throw new Error('Computer setup failed: ' + (await r.stderr()).slice(-300));
-    };
-    await box.writeFiles([{ path: 'browser.py', content: readFileSync(join(process.cwd(), 'worker/browser.py')) }]);
-    await box.runCommand({ cmd: '.v/bin/python', args: ['browser.py', '8800'], detached: true });
-    await sh('for i in $(seq 40); do curl -s -o /dev/null -XPOST 127.0.0.1:8800 -d "{\\"do\\":\\"\\"}" && exit 0; sleep 0.5; done; exit 1');
-  } catch (e) {
-    await box.stop();
-    throw e;
-  }
-  return {
-    async act(a) {
-      const r = await box.runCommand('curl', ['-s', '-m', '60', '-XPOST', '127.0.0.1:8800', '--data-binary', JSON.stringify(a)]);
-      return (await r.stdout()) || 'ERROR the browser did not answer';
+  const root = '/vercel/sandbox';
+  return computerOn({
+    root,
+    python: root + '/.v/bin/python',
+    async exec(cmd, args, o) {
+      const r = await box.runCommand({ cmd: 'timeout', args: [String(Math.ceil(o.ms / 1000)), cmd, ...args], cwd: o.cwd ?? root });
+      const [out, err] = await Promise.all([r.stdout(), r.stderr()]);
+      return { code: r.exitCode, out: r.exitCode === 0 ? out : out + err };
     },
-    async shot() {
-      const r = await box.runCommand('curl', ['-s', '-m', '12', '-XPOST', '127.0.0.1:8800', '--data-binary', '{"do":"shot"}']);
-      const b = await r.stdout();
-      return b && !b.startsWith('ERROR') ? Buffer.from(b, 'base64') : undefined;
-    },
-    async close() {
+    start: async (args, env) => void (await box.runCommand({ cmd: '.v/bin/python', args, env, cwd: root, detached: true })),
+    write: (files) => box.writeFiles(files),
+    read: async (path) => (await box.readFileToBuffer({ path }).catch(() => null)) ?? undefined,
+    liveUrl: () => box.domain(Number(PORT)),
+    async stop() {
       await box.stop();
       return { cpuMs: box.totalActiveCpuDurationMs ?? box.activeCpuUsageMs ?? 0, ms: box.totalDurationMs ?? 0 };
     },
-  };
+  });
+}
+
+/** Adds what files need to the first image (Python, Playwright, Chromium) and keeps the result without an end date. */
+export async function buildImage(from: string): Promise<string> {
+  const box = await Sandbox.create({ source: { type: 'snapshot', snapshotId: from }, persistent: false, timeout: 10 * 60_000, resources: { vcpus: 2 } });
+  try {
+    const r = await box.runCommand('.v/bin/python', ['-m', 'pip', 'install', '-q', 'pandas', 'openpyxl', 'matplotlib', 'python-docx', 'pypdf', 'reportlab']);
+    if (r.exitCode !== 0) throw new Error('Image: ' + (await r.stderr()).slice(-400));
+    return (await box.snapshot({ expiration: 0 })).snapshotId;
+  } catch (e) {
+    await box.stop().catch(() => {});
+    throw e;
+  }
 }

@@ -8,7 +8,7 @@ AI workers with a computer of their own, paid per task.
 ## Run it here
 
 `npm install`, then `STARTER_CREDIT_USD=1 npm run dev`. Without `DATABASE_URL` a small database runs inside the process.
-Tests: `CHROME=<path to chromium> npm test`
+Tests: `CHROME=<path to chromium> npm test`. They use a local browser, a local test chain and a scripted model, never real money.
 
 ## Settings in Vercel (Production)
 
@@ -16,9 +16,32 @@ Tests: `CHROME=<path to chromium> npm test`
 |---|---|---|
 | `DATABASE_URL` | yes | Postgres. Tables are made on first use |
 | `OPENROUTER_API_KEY` | yes | AI and web search |
+| `APP_SECRET` | yes, for apps | Any long random text. Encrypts the access to users' apps. Never change it later |
+| `SITE_URL` | yes, for Telegram | Public address, such as https://worvane.com |
 | `STARTER_CREDIT_USD` | no | Credit for a new account, 0 when absent |
 | `DAILY_CAP_USD` | no | Most that all tasks may use in AI and computers per day, 5 when absent |
-| `RESEND_API_KEY`, `EMAIL_FROM` | no | Turns on sign-in by email code |
-| `SITE_URL` | no | Public address |
+| `OWNER` | no | Your wallet address or email. Opens /app/owner |
+| `RESEND_API_KEY`, `EMAIL_FROM` | no | Sign-in by email code |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google sign-in, Gmail, Calendar, Sheets |
+| `NOTION_CLIENT_ID`, `NOTION_CLIENT_SECRET` | no | Notion |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | no | GitHub |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_NAME`, `TELEGRAM_SECRET` | no | Telegram |
 
-The image that workers start from expires on 29 Dec 2026 (`worker/computer.ts`).
+The return address for Google, Notion and GitHub is `SITE_URL/api/connect/back`.
+
+### Payments
+
+| Name | What for |
+|---|---|
+| `PAY_KEY_EVM`, `PAY_KEY_SOL` | Keys of the server's own small wallet, made only for this |
+| `TREASURY_EVM`, `TREASURY_SOL` | Your treasury addresses. Addresses only, never keys |
+| `OPENROUTER_MANAGEMENT_KEY` | Buys AI credit |
+| `FLOAT_USD` 15, `CREDIT_LOW_USD` 5, `CREDIT_BUY_USD` 5, `CREDIT_DAY_USD` 20 | What stays in the server wallet, when to buy credit, how much, and the most per day |
+| `RPC_BASE`, `RPC_ARBITRUM`, `RPC_ETHEREUM`, `RPC_SOLANA`, `RPC_TEMPO` | Own network nodes. Public ones are used when absent |
+| `RELAY_API_KEY` | Needed from 23 Feb 2027, when the open Relay address closes |
+
+A network without its key and treasury address does not show up on the Balance page.
+
+## The workers' computer
+
+`lib/image.ts` builds the lasting image (Python, Chromium, pandas, documents) from the first one on the first scheduled minute. The first one expires on 29 Dec 2026, so the site has to go online before that, or the first image has to be made again.

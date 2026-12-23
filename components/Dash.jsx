@@ -2,7 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Answer, Ic, Mark, P, api } from './bits';
+import { OWN_MICROS, REPEAT, WORKERS } from '@/lib/workers';
+import { Answer, Ic, Mark, P, api, upload } from './bits';
+import { LiveScreen } from './Computer';
+import { AddMoney } from './Pay';
 import { Scene } from './Scene';
 
 const CSS = `
@@ -33,26 +36,29 @@ button,input,textarea,select{font-family:inherit}p,h1,h2,h3{margin:0}p{text-wrap
 .sw{position:relative;width:42px;height:26px;border-radius:99px;border:0;padding:0;cursor:pointer;flex:none;transition:background .2s;background:#39424F}.sw[aria-checked=true]{background:#4C7FBF}.sw::before{content:'';position:absolute;inset:-9px}.sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}.sw[aria-checked=true]::after{transform:translateX(16px)}
 .sel{height:38px;border-radius:9px;border:1px solid #38414F;background:#171C25;color:#fff;font-size:15px;padding:0 9px}
 .tv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);height:calc(100vh - 55px);height:calc(100dvh - 55px)}
+.tv.alone{grid-template-columns:minmax(0,1fr)}.tv.alone>.chat{width:100%;max-width:800px;margin:0 auto}
 .chat{display:flex;flex-direction:column;min-width:0;min-height:0}.talk{flex:1;overflow:auto;padding:24px 22px;display:flex;flex-direction:column;gap:18px;box-sizing:border-box}
 .me{align-self:flex-end;max-width:84%;background:#27415F;border-radius:15px 15px 4px 15px;padding:11px 15px;white-space:pre-wrap;overflow-wrap:anywhere}
 .pane{border-left:1px solid #222833;background:#11151C;display:flex;flex-direction:column;min-width:0;min-height:0;padding:0 12px 12px}
 .ans{line-height:1.6;overflow-wrap:anywhere}.ans>*+*{margin-top:12px}.ans ul,.ans ol{margin-bottom:0;padding-left:22px}.ans li+li{margin-top:6px}.ans h3{font-size:17px;font-weight:600}.ans a{color:#A9C8EC;text-underline-offset:3px;text-decoration-color:#4C6E93}
 .tbl{overflow-x:auto}.tbl table{border-collapse:collapse;font-size:15px}.tbl th,.tbl td{text-align:left;padding:8px 14px 8px 0;border-bottom:1px solid #2B323E;vertical-align:top}.tbl th{font-weight:500;color:#C3CAD5}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+.in{width:100%;box-sizing:border-box;border:1px solid #38414F;border-radius:12px;background:#11151C;color:#fff;font-size:16px;padding:0 15px;height:48px}
+.chip{height:38px;padding:0 13px;border-radius:9px;border:1px solid #38414F;background:transparent;color:#fff;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;max-width:100%}.chip[aria-pressed=true]{border-color:#F0B48C;background:#2A2622}
+.ask{border:1px solid #6B5140;background:#1B1816;border-radius:15px;padding:16px 18px}
+.quo{white-space:pre-wrap;overflow-wrap:anywhere;color:#EADFD6;margin-top:12px;max-height:260px;overflow:auto}
 .err{color:#F0B48C;font-size:15px}
 textarea::placeholder,input::placeholder{color:#97A1B0;opacity:1}
 @media (max-width:900px){
 .shell{grid-template-columns:minmax(0,1fr);min-height:0}.side,.dk{display:none!important}.ph{display:block!important}.mob{display:flex!important}
 .pg{padding:22px 20px 48px}.cols{grid-template-columns:minmax(0,1fr)}
-.tv{grid-template-columns:minmax(0,1fr);height:calc(100vh - 188px);height:calc(100dvh - 188px)}.off{display:none!important}.pane{border-left:0}.hide{display:none!important}
+.tv{grid-template-columns:minmax(0,1fr);height:calc(100vh - 188px);height:calc(100dvh - 188px)}.tv.alone{height:calc(100vh - 125px);height:calc(100dvh - 125px)}.off{display:none!important}.pane{border-left:0}.hide{display:none!important}
 }
 @media (prefers-reduced-motion:reduce){.rot,.trn{animation:none}}
 `;
-const W = { researcher: { n: 'Researcher', q: '$0.08, computer and AI included', ph: 'Describe a task' }, monitor: { n: 'Web Monitor', q: '$0.02 a day, computer and AI included', ph: 'Tell me when ... on shop.com/item' } };
 const EVERY = { 120: 'every 2 hours', 360: 'every 6 hours', 1440: 'every day' };
-const EXAMPLES = {
-  researcher: ['Compare three e-readers under $150', 'Which US airports have the longest security lines?'],
-  monitor: ['Tell me when the price drops below $150 on ', 'Tell me when the headline changes on '],
-};
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const APP = { gmail: ['Gmail', 'gmail'], calendar: ['Calendar', 'googlecalendar'], sheets: ['Sheets', 'googlesheets'], notion: ['Notion', 'notion'], github: ['GitHub', 'github'] };
 const usd = (m) => (m < 0 ? '-' : '') + '$' + (Math.abs(m) / 1e6).toFixed(2);
 const clock = (d) => new Date(d).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
 const day = (d) => {
@@ -64,6 +70,13 @@ const day = (d) => {
 };
 const when = (d) => `${day(d)}, ${clock(d)}`;
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+/** The same inside a sentence. */
+const soon = (d) => when(d).replace(/^(Today|Tomorrow)/, (w) => w.toLowerCase());
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const nth = (n) => n + (n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+const spoken = (s) => ({ day: 'every day', weekday: 'every weekday', week: `every ${DAYS[s.day]}`, month: `on the ${nth(s.day)} of every month` })[s.every] + ' at ' + s.at;
+/** Any worker by its id, also one the user made, or made and deleted. */
+const workerOf = (d, id) => WORKERS[id] ?? { name: d.workers.find((w) => 'my:' + w.id === id)?.name ?? 'Your worker', micros: OWN_MICROS, files: d.workers.find((w) => 'my:' + w.id === id)?.uses.includes('files'), hint: 'Describe a task', examples: [], apps: [] };
 
 export function Dash({ first }) {
   const go = useRouter();
@@ -75,7 +88,10 @@ export function Dash({ first }) {
   const [ready, setReady] = useState(false);
   const load = useCallback(() => api('me').then(setD, () => {}), []);
   const busy = d.tasks.some((t) => t.status === 'working');
-  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    setReady(true);
+    if (zone() !== first.user.tz) api('me', 'PATCH', { tz: zone() }).catch(() => {});
+  }, []); // eslint-disable-line
   useEffect(() => {
     setMenu(false);
     load();
@@ -88,9 +104,10 @@ export function Dash({ first }) {
     await api('auth/out', 'POST').catch(() => {});
     location.href = '/';
   };
-  const NAV = [['home', '/app', 'Tasks', P.tasks], ['schedule', '/app/schedule', 'Schedule', P.sched], ['files', '/app/files', 'Files', P.file], ['memory', '/app/memory', 'Memory', P.mem], ['balance', '/app/balance', 'Balance', P.pay]];
-  const nav = NAV.map(([k, to, n, i]) => <Link key={k} className="nav nv" href={to} aria-current={view === k || (view === 't' && k === 'home') ? 'page' : undefined}><Ic d={i} />{n}</Link>);
-  const props = { d, setD, load, go, ready };
+  const NAV = [['home', '/app', 'Tasks', P.tasks], ['schedule', '/app/schedule', 'Schedule', P.sched], ['workers', '/app/workers', 'Workers', P.workers], ['files', '/app/files', 'Files', P.file], ['apps', '/app/apps', 'Apps', P.apps], ['memory', '/app/memory', 'Memory', P.mem], ['balance', '/app/balance', 'Balance', P.pay]];
+  const nav = NAV.map(([k, to, n, i]) => <Link key={k} className="nav nv" href={to} aria-current={view === k || (view === 't' && k === 'home') ? 'page' : undefined}><Ic d={i} />{n}{k === 'home' && d.approvals.length > 0 && <span className="num" aria-label={`${d.approvals.length} waiting for you`} style={{ marginLeft: 'auto', background: '#F0B48C', color: '#22130A', borderRadius: 99, fontSize: 13, fontWeight: 600, minWidth: 20, height: 20, lineHeight: '20px', textAlign: 'center' }}>{d.approvals.length}</span>}</Link>);
+  const props = { d, setD, load, go, ready, out };
+  const View = { schedule: Schedule, workers: Workers, files: Files, apps: Apps, memory: Memory, balance: Balance, account: Account, owner: Owner }[view] ?? Home;
 
   return (
     <div style={{ background: '#0B0E13', fontSize: 16, lineHeight: 1.5, position: 'relative' }}>
@@ -104,8 +121,8 @@ export function Dash({ first }) {
       </div>
       {menu && <>
         <button onClick={() => setMenu(false)} aria-label="Close menu" style={{ position: 'fixed', inset: 0, zIndex: 20, border: 0, background: 'rgba(5,8,12,0.66)' }} />
-        <nav aria-label="Main" style={{ position: 'absolute', zIndex: 21, top: 76, left: 16, right: 16, background: '#151A22', border: '1px solid #2B323E', borderRadius: 16, padding: 8 }} className="big">
-          {nav}<button className="nav nv" onClick={out}><Ic d={P.out} />Sign out</button>
+        <nav aria-label="Main" style={{ position: 'absolute', zIndex: 21, top: 76, left: 16, right: 16, background: '#151A22', border: '1px solid #2B323E', borderRadius: 16, padding: 8 }}>
+          {nav}<Link className="nav nv" href="/app/account" aria-current={view === 'account' ? 'page' : undefined}><Ic d={P.me} />Account</Link>
         </nav>
       </>}
       <div className="shell">
@@ -113,36 +130,92 @@ export function Dash({ first }) {
           <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '4px 10px 18px', fontSize: 18, fontWeight: 600, textDecoration: 'none', color: '#FFFFFF' }}><Mark />Worvane</Link>
           <Link className="b btn" href="/app" style={{ height: 44, borderRadius: 11, flex: 'none' }}><Ic d={P.plus} size={17} />New task</Link>
           <nav aria-label="Main" style={{ marginTop: 16 }}>{nav}</nav>
-          <div style={{ flex: 1, minHeight: 40 }} />
+          <div style={{ flex: 1, minHeight: 30 }} />
           <div style={{ border: '1px solid #2B323E', borderRadius: 14, padding: '15px 16px', background: '#151A22' }}>
             <div className="mu sm">Balance</div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}><span className="num" style={{ fontSize: 25, fontWeight: 500, letterSpacing: '-0.02em' }}>{usd(d.balance)}</span><Link className="b btn gh" href="/app/balance" style={{ height: 36, padding: '0 14px', borderRadius: 9, fontSize: 15 }}>Add</Link></div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 4px 0 12px' }}><span className="cut" style={{ flex: 1 }}>{d.user.name}</span><button className="sq" onClick={out} aria-label="Sign out" title="Sign out"><Ic d={P.out} /></button></div>
+          <Link className="nav nv" href="/app/account" aria-current={view === 'account' ? 'page' : undefined} style={{ marginTop: 8, flex: 'none' }}><Ic d={P.me} /><span className="cut">{d.user.name}</span></Link>
         </aside>
-        <main style={{ minWidth: 0 }}>
-          {view === 't' && id ? <Task key={id} id={id} {...props} /> : view === 'schedule' ? <Schedule {...props} /> : view === 'files' ? <Files {...props} /> : view === 'memory' ? <Memory {...props} /> : view === 'balance' ? <Balance {...props} /> : <Home {...props} />}
-        </main>
+        <main style={{ minWidth: 0 }}>{view === 't' && id ? <Task key={id} id={id} {...props} /> : <View {...props} />}</main>
       </div>
     </div>
   );
 }
 
-const LABEL = { working: 'working', done: 'finished', failed: 'not finished, money returned', watching: 'watching', paused: 'switched off' };
+/** Something a worker wants to do outside Worvane, with the exact words or values. */
+function Approval({ a, done, name }) {
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  const answer = async (yes) => {
+    setBusy(yes ? 'y' : 'n');
+    try { setNote((await api('approvals/' + a.id, 'POST', { yes })).result); } catch (e) { setNote(e.message); }
+    setBusy('');
+    done();
+  };
+  const x = a.args;
+  const facts = [x.subject && ['Subject', x.subject], x.from && ['From', x.from.replace('T', ' ').slice(0, 16)], x.to && x.from && ['Until', x.to.replace('T', ' ').slice(0, 16)], x.guests?.length && ['Guests', x.guests.join(', ')], x.place && ['Place', x.place], x.files && ['Files', x.files.map((f) => f.path).join(', ')], x.link && ['Sheet', x.link]].filter(Boolean);
+  const waiting = !note && (!a.status || a.status === 'waiting');
+  return <div className="ask"><div style={{ display: 'flex', alignItems: 'center', gap: 13 }}><span style={{ display: 'grid', placeItems: 'center', width: 40, height: 40, borderRadius: 10, background: '#FFFFFF', flex: 'none' }}><img src={`/a/${APP[a.app]?.[1]}.svg`} alt="" width="22" height="22" /></span><div style={{ lineHeight: 1.38, minWidth: 0 }}><div style={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{a.summary}</div>{name && <div className="sm" style={{ color: '#C3B3A6' }}>{name}</div>}</div></div>
+    {facts.length > 0 && <div className="sm" style={{ marginTop: 12, color: '#DCCFC5', display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr)', gap: '3px 14px' }}>{facts.map(([k, v]) => [<span key={k} style={{ color: '#B09F92' }}>{k}</span>, <span key={k + 'v'} style={{ overflowWrap: 'anywhere' }}>{v}</span>])}</div>}
+    {x.text && <p className="quo">{x.text}</p>}
+    {x.rows && <div className="tbl" style={{ marginTop: 12, maxHeight: 220, overflow: 'auto' }}><table><tbody>{x.rows.slice(0, 30).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table>{x.rows.length > 30 && <p className="sm" style={{ color: '#B09F92' }}>And {x.rows.length - 30} more rows.</p>}</div>}
+    {x.files && x.files.map((f) => <details key={f.path} style={{ marginTop: 10 }}><summary style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>{f.path}</summary><pre className="quo sm" style={{ fontFamily: 'ui-monospace, monospace', margin: '8px 0 0' }}>{f.content}</pre></details>)}
+    {waiting ? <div style={{ display: 'flex', gap: 9, marginTop: 15 }}><button className="b btn" disabled={!!busy} onClick={() => answer(true)}>{busy === 'y' ? 'One moment' : 'Approve'}</button><button className="b btn" disabled={!!busy} onClick={() => answer(false)} style={{ background: '#34302D', color: '#FFFFFF' }}>Reject</button></div> : <p role="status" style={{ marginTop: 12, color: '#DCCFC5' }}>{note || a.result || 'Working on it'}</p>}
+  </div>;
+}
+
+/** Files that wait to go in with a message. */
+function useFiles() {
+  const [files, setFiles] = useState([]);
+  const [err, setErr] = useState('');
+  const add = async (list) => {
+    setErr('');
+    for (const f of [...list].slice(0, 6 - files.length)) {
+      const key = Math.random();
+      setFiles((l) => [...l, { key, name: f.name }]);
+      try {
+        const r = await upload(f);
+        setFiles((l) => l.map((x) => (x.key === key ? { ...x, id: r.id, name: r.name } : x)));
+      } catch (e) {
+        setErr(e.message);
+        setFiles((l) => l.filter((x) => x.key !== key));
+      }
+    }
+  };
+  return { files, err, add, clear: () => setFiles([]), drop: (key) => setFiles((l) => l.filter((x) => x.key !== key)), ids: files.map((f) => f.id).filter(Boolean), wait: files.some((f) => !f.id) };
+}
+const FileChips = ({ f }) => f.files.map((x) => <span key={x.key} className="chip" style={{ paddingRight: 4, cursor: 'default' }}><Ic d={P.file} size={16} /><span className="cut">{x.id ? x.name : 'Adding ' + x.name}</span><button type="button" aria-label={'Remove ' + x.name} onClick={() => f.drop(x.key)} className="sq" style={{ width: 28, height: 28 }}><Ic d={P.x} size={15} /></button></span>);
+const FileButton = ({ f, bare }) => <label className={bare ? 'sq' : 'chip'} style={{ position: 'relative', cursor: 'pointer' }}><Ic d={P.clip} size={bare ? 19 : 16} />{!bare && 'Add a file'}<input type="file" multiple aria-label="Add a file" accept=".csv,.tsv,.xlsx,.xlsm,.docx,.pdf,.txt,.md,.json,.html,.xml,.yaml,.yml" onChange={(e) => { f.add(e.target.files); e.target.value = ''; }} style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', cursor: 'pointer', fontSize: 0 }} /></label>;
+
+function When({ v, set }) {
+  return <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8 }}>
+    <select className="sel" aria-label="How often" value={v.every} onChange={(e) => set({ ...v, every: e.target.value, day: e.target.value === 'week' ? 1 : e.target.value === 'month' ? 1 : undefined })}>{Object.entries(REPEAT).filter(([k]) => v.once || k !== 'once').map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+    {v.every === 'week' && <select className="sel" aria-label="Day" value={v.day} onChange={(e) => set({ ...v, day: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6, 0].map((i) => <option key={i} value={i}>{DAYS[i]}</option>)}</select>}
+    {v.every === 'month' && <select className="sel" aria-label="Day" value={v.day} onChange={(e) => set({ ...v, day: Number(e.target.value) })}>{Array.from({ length: 28 }, (_, i) => <option key={i} value={i + 1}>{nth(i + 1)}</option>)}</select>}
+    {v.every !== 'once' && <input className="sel" type="time" aria-label="Time" required value={v.at} onChange={(e) => set({ ...v, at: e.target.value })} />}
+  </span>;
+}
+
+const LABEL = { working: 'working', done: 'finished', failed: 'not finished, money returned', watching: 'watching', paused: 'switched off', waiting: 'needs your approval' };
 function Home({ d, load, go, ready }) {
-  const [w, setW] = useState(d.user.first === 'monitor' ? 'monitor' : 'researcher');
+  const [w, setW] = useState(WORKERS[d.user.first] ? d.user.first : 'researcher');
   const [ask, setAsk] = useState('');
   const [err, setErr] = useState(null);
   const [sending, setSending] = useState(false);
+  const [rep, setRep] = useState({ every: 'once', at: '08:00', once: true });
   const box = useRef(null);
-  const ok = ask.trim().length > 3 && !sending;
+  const f = useFiles();
+  useEffect(() => { const k = new URLSearchParams(location.search).get('worker'); if (k && (WORKERS[k] || k.startsWith('my:'))) { setW(k); box.current?.focus(); } }, []);
+  const k = workerOf(d, w);
+  const ok = ask.trim().length > 3 && !sending && !f.wait;
   const start = async (e) => {
     e?.preventDefault();
     if (!ok) return box.current?.focus();
     setSending(true);
     setErr(null);
     try {
-      const r = await api('tasks', 'POST', { worker: w, ask });
+      const r = await api('tasks', 'POST', { worker: w, ask, files: k.files ? f.ids : [], repeat: w === 'monitor' ? undefined : rep, tz: zone() });
       await load();
       go.push('/app/t/' + r.id);
     } catch (x) {
@@ -151,35 +224,37 @@ function Home({ d, load, go, ready }) {
     }
   };
   const news = d.tasks.filter((t) => t.alert);
-  const next = d.watches.filter((x) => x.on);
+  const next = [...d.watches.map((x) => ({ ...x, sub: host(x.url) })), ...d.plans.map((x) => ({ ...x, sub: workerOf(d, x.worker).name }))].filter((x) => x.on).sort((a, b) => new Date(a.next) - new Date(b.next));
   const nextOf = Object.fromEntries(d.watches.map((x) => [x.id, x]));
   return <>
     <div style={{ position: 'relative', height: 330, overflow: 'hidden' }}><div style={{ position: 'absolute', left: 0, right: 0, top: -255, height: 1000 }}><Scene /></div><div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,14,19,0.42), rgba(11,14,19,0.06) 45%, #0B0E13 99%)' }} /></div>
     <div className="pg" style={{ position: 'relative', marginTop: -292, paddingTop: 0 }}>
       <h1 style={{ fontSize: 'clamp(36px, 3.7vw, 50px)', lineHeight: 1.08, color: '#FFFFFF', textAlign: 'center', textShadow: '0 2px 24px rgba(16,22,36,0.5)' }}>What should we do, {d.user.name.split(' ')[0]}?</h1>
-      <form onSubmit={start} style={{ maxWidth: 760, margin: '24px auto 0', background: '#151A22', border: '1px solid #323A47', borderRadius: 17, padding: 15, boxShadow: '0 30px 70px -24px rgba(0,0,0,0.75)' }}>
-        <textarea ref={box} aria-label="Describe a task" placeholder={W[w].ph} value={ask} maxLength={1500} rows={2} onChange={(e) => { setAsk(e.target.value); setErr(null); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) start(e); }} style={{ display: 'block', width: '100%', boxSizing: 'border-box', border: 0, background: 'transparent', color: '#FFFFFF', fontSize: 17, lineHeight: 1.5, padding: '3px 5px', resize: 'none', outline: 'none', borderRadius: 6, fieldSizing: 'content', maxHeight: 220 }} />
+      <form onSubmit={start} onDragOver={(e) => k.files && e.preventDefault()} onDrop={(e) => { if (k.files && e.dataTransfer.files.length) { e.preventDefault(); f.add(e.dataTransfer.files); } }} style={{ maxWidth: 760, margin: '24px auto 0', background: '#151A22', border: '1px solid #323A47', borderRadius: 17, padding: 15, boxShadow: '0 30px 70px -24px rgba(0,0,0,0.75)' }}>
+        <textarea ref={box} aria-label="Describe a task" placeholder={k.hint} value={ask} maxLength={6000} rows={2} onChange={(e) => { setAsk(e.target.value); setErr(null); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) start(e); }} style={{ display: 'block', width: '100%', boxSizing: 'border-box', border: 0, background: 'transparent', color: '#FFFFFF', fontSize: 17, lineHeight: 1.5, padding: '3px 5px', resize: 'none', outline: 'none', borderRadius: 6, fieldSizing: 'content', maxHeight: 260 }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
-          {Object.entries(W).map(([k, x]) => <button key={k} type="button" className="b" aria-pressed={k === w} onClick={() => { setW(k); setErr(null); }} style={{ height: 38, padding: '0 13px', borderRadius: 9, border: `1px solid ${k === w ? '#F0B48C' : '#38414F'}`, background: k === w ? '#2A2622' : 'transparent', color: '#FFFFFF', fontSize: 15, cursor: 'pointer' }}>{x.n}</button>)}
+          {[...Object.entries(WORKERS), ...d.workers.map((x) => ['my:' + x.id, x])].map(([id, x]) => <button key={id} type="button" className="b chip" aria-pressed={id === w} onClick={() => { setW(id); setErr(null); }}><span className="cut">{x.name}</span></button>)}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14, paddingTop: 14, borderTop: '1px solid #2B323E' }}><span className="mu sm">{W[w].q}</span><button className="b btn" type="submit" disabled={!ok}>{sending ? 'Starting' : 'Start task'}</button></div>
-        {err && <p className="err" role="alert" style={{ marginTop: 12 }}>{err.message}{err.code === 'balance' && <> <Link href="/app/balance">See your balance</Link></>}</p>}
+        {w !== 'monitor' && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>{k.files && <><FileButton f={f} /><FileChips f={f} /></>}<When v={rep} set={setRep} /></div>}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14, paddingTop: 14, borderTop: '1px solid #2B323E' }}><span className="mu sm">{usd(k.micros)}{w === 'monitor' ? ' a day' : rep.every !== 'once' ? ' each time' : ''}, computer and AI included</span><button className="b btn" type="submit" disabled={!ok}>{sending ? 'Starting' : 'Start task'}</button></div>
+        {(err || f.err) && <p className="err" role="alert" style={{ marginTop: 12 }}>{err?.message ?? f.err}{err?.code === 'balance' && <> <Link href="/app/balance">Add money</Link></>}</p>}
       </form>
       <div className="cols" style={{ marginTop: 44 }}>
         <div>
+          {d.approvals.length > 0 && <><h2>Waiting for you</h2><div style={{ display: 'grid', gap: 10, marginBottom: 30 }}>{d.approvals.map((a) => <Approval key={a.id} a={a} name={workerOf(d, a.worker).name} done={() => setTimeout(load, 2500)} />)}</div></>}
           {news.length > 0 && <><h2>New from your workers</h2>
-            {news.map((t) => <Link key={t.id} href={'/app/t/' + t.id} className="b" style={{ display: 'flex', alignItems: 'center', gap: 14, border: '1px solid #6B5140', background: '#1B1816', borderRadius: 15, padding: '16px 18px', marginBottom: 10, textDecoration: 'none' }}><span style={{ color: '#F0B48C', display: 'flex' }}><Ic d={P.bell} size={22} /></span><span style={{ minWidth: 0, lineHeight: 1.4 }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{t.title}</span><span style={{ display: 'block', color: '#DCCFC5', overflowWrap: 'anywhere' }}>{t.alert}</span></span></Link>)}<div style={{ height: 20 }} /></>}
+            {news.map((t) => <Link key={t.id} href={'/app/t/' + t.id} className="b ask" style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10, textDecoration: 'none' }}><span style={{ color: '#F0B48C', display: 'flex' }}><Ic d={P.bell} size={22} /></span><span style={{ minWidth: 0, lineHeight: 1.4 }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{t.title}</span><span style={{ display: 'block', color: '#DCCFC5', overflowWrap: 'anywhere' }}>{t.alert}</span></span></Link>)}<div style={{ height: 20 }} /></>}
           <h2>Tasks</h2>
           {d.tasks.length ? <div className="card" style={{ overflow: 'hidden' }}>{d.tasks.map((t) => <Link key={t.id} href={'/app/t/' + t.id} className="nv ln" style={{ display: 'flex', alignItems: 'center', gap: 15, padding: '14px 18px', textDecoration: 'none' }}>
-            <Mark size={27} turn={t.status === 'working'} done={['done', 'failed', 'paused'].includes(t.status)} color={t.unread ? '#F0B48C' : t.status === 'working' || t.status === 'watching' ? '#FFFFFF' : '#97A1B0'} />
-            <span style={{ flex: 1, minWidth: 0, lineHeight: 1.38 }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{t.title}</span><span className="mu sm" style={{ display: 'block' }}>{W[t.worker]?.n}, {t.status === 'watching' && ready && nextOf[t.id] ? `next check at ${clock(nextOf[t.id].next)}` : LABEL[t.status]}</span></span>
+            <Mark size={27} turn={t.status === 'working'} done={['done', 'failed', 'paused'].includes(t.status)} color={t.unread || t.status === 'waiting' ? '#F0B48C' : t.status === 'working' || t.status === 'watching' ? '#FFFFFF' : '#97A1B0'} />
+            <span style={{ flex: 1, minWidth: 0, lineHeight: 1.38 }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{t.title}</span><span className="mu sm" style={{ display: 'block' }}>{workerOf(d, t.worker).name}, {t.status === 'watching' && ready && nextOf[t.id] ? `next check at ${clock(nextOf[t.id].next)}` : LABEL[t.status]}</span></span>
             <span className="num" style={{ color: '#C3CAD5' }}>{usd(t.spent)}</span>
           </Link>)}</div>
-            : <div className="card" style={{ padding: '20px 20px 12px' }}><p className="mu">Nothing here yet. Try one of these.</p><div style={{ marginTop: 8 }}>{EXAMPLES[w].map((x) => <button key={x} className="nv ln" onClick={() => { setAsk(x); box.current?.focus(); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: 'calc(100% + 20px)', margin: '0 -10px', minHeight: 50, padding: '10px', border: 0, background: 'transparent', color: '#ECEEF2', fontSize: 16, textAlign: 'left', cursor: 'pointer' }}>{x.trim()}{w === 'monitor' && ' ...'}</button>)}</div></div>}
+            : <div className="card" style={{ padding: '20px 20px 12px' }}><p className="mu">{k.examples.length ? 'Nothing here yet. Try one of these.' : 'Nothing here yet.'}</p><div style={{ marginTop: 8 }}>{k.examples.map((x) => <button key={x} className="nv ln" onClick={() => { setAsk(x); box.current?.focus(); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: 'calc(100% + 20px)', margin: '0 -10px', minHeight: 50, padding: '10px', border: 0, background: 'transparent', color: '#ECEEF2', fontSize: 16, textAlign: 'left', cursor: 'pointer' }}>{x.trim()}{w === 'monitor' && ' ...'}</button>)}</div></div>}
         </div>
         <div>
           <h2>Next up</h2>
-          <div className="card" style={{ padding: '4px 18px' }}>{next.length ? next.slice(0, 5).map((s) => <Link key={s.id} href={'/app/t/' + s.id} className="ln" style={{ display: 'block', padding: '13px 0', lineHeight: 1.38, textDecoration: 'none' }}><span style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span className="cut">{s.title}</span><span className="num" style={{ color: '#C3CAD5' }}>{ready && clock(s.next)}</span></span><span className="mu sm cut" style={{ display: 'block' }}>{host(s.url)}</span></Link>) : <p className="mu" style={{ padding: '14px 0' }}>Pages you watch show here with the time of the next check.</p>}</div>
+          <div className="card" style={{ padding: '4px 18px' }}>{next.length ? next.slice(0, 5).map((s) => <Link key={s.id} href={'/app/t/' + s.id} className="ln" style={{ display: 'block', padding: '13px 0', lineHeight: 1.38, textDecoration: 'none' }}><span style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span className="cut">{s.title}</span><span className="num" style={{ color: '#C3CAD5', whiteSpace: 'nowrap' }}>{ready && (day(s.next) === 'Today' ? clock(s.next) : day(s.next))}</span></span><span className="mu sm cut" style={{ display: 'block' }}>{s.sub}</span></Link>) : <p className="mu" style={{ padding: '14px 0' }}>Watched pages and repeating tasks show here with their next time.</p>}</div>
           <h2 style={{ marginTop: 30 }}>Spent this week</h2>
           <Week rows={d.week} ready={ready} />
         </div>
@@ -195,7 +270,18 @@ function Week({ rows, ready }) {
     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 84, marginTop: 14 }}>{days.map((x, i) => <div key={i} title={usd(Math.max(0, sums[i]))} style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: '100%', gap: 6, textAlign: 'center', fontSize: 13, color: '#A2ABBA' }}><div style={{ height: Math.max(3, (Math.max(0, sums[i]) / top) * 60), background: i === 6 ? '#F0B48C' : '#3A5F8C', borderRadius: 4 }} />{ready ? x.toLocaleDateString('en-US', { weekday: 'short' }) : '\u00a0'}</div>)}</div></div>;
 }
 
-const STEP = { search: ['Searching for', 'Searched for'], open: ['Opening', 'Read'], find: ['Looking for', 'Looked for'], links: ['Looking through links for', 'Looked through links for'] };
+
+const STEP = { search: ['Searching for', 'Searched for'], open: ['Opening', 'Read'], find: ['Looking for', 'Looked for'], links: ['Looking through links for', 'Looked through links for'], read_file: ['Reading', 'Read'], save_document: ['Writing', 'Wrote'], mail_search: ['Searching your mail for', 'Searched your mail for'], mail_read: ['Reading an email', 'Read an email'], mail_file: ['Filing emails:', 'Filed emails:'], mail_draft: ['Drafting', 'Drafted'], mail_send: ['Preparing', 'Prepared'], calendar_list: ['Reading your calendar', 'Read your calendar'], calendar_add: ['Preparing', 'Prepared'], sheet_read: ['Reading your sheet', 'Read your sheet'], sheet_write: ['Preparing rows', 'Prepared rows'], notion_search: ['Searching Notion for', 'Searched Notion for'], notion_read: ['Reading a Notion page', 'Read a Notion page'], notion_page: ['Preparing', 'Prepared'], github_list: ['Reading GitHub', 'Read GitHub'], github_read: ['Reading a file on GitHub', 'Read a file on GitHub'], github_issue: ['Preparing', 'Prepared'], github_pr: ['Preparing', 'Prepared'], hand_over: ['Needs you:', 'You helped:'] };
+const FAILED = { open: 'Could not open', python: 'Tried', read_file: 'Could not read', save_document: 'Could not save', hand_over: 'Went on without you:' };
+function stepText(s, now) {
+  const text = s.do === 'open' ? host(s.text) : s.do === 'find' && /[\\|()^*+?[\]]/.test(s.text) ? 'details on the page' : s.text;
+  if (s.state === 'failed') return `${FAILED[s.do] ?? 'Got nothing from'} ${text || 'this step'}`;
+  return s.do === 'python' ? text || 'Working in Python' : `${(STEP[s.do] ?? ['Using ' + s.do, 'Used ' + s.do])[now ? 0 : 1]} ${text}`;
+}
+const PICTURE = /\.(png|jpe?g|webp)$/i;
+const size = (n) => (n > 999_999 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB');
+const FileRow = ({ f }) => <a className="b" href={'/api/files/' + f.id} download style={{ display: 'flex', alignItems: 'center', gap: 13, border: '1px solid #2B323E', borderRadius: 13, padding: '11px 14px', textDecoration: 'none' }}><span style={{ color: '#C3CAD5', display: 'flex' }}><Ic d={P.file} size={20} /></span><span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}><span className="cut" style={{ display: 'block' }}>{f.name}</span><span className="mu sm">{size(f.size)}</span></span><Ic d={P.down} /></a>;
+
 function Task({ id, d, load, go, ready }) {
   const [t, setT] = useState(null);
   const [err, setErr] = useState('');
@@ -205,7 +291,8 @@ function Task({ id, d, load, go, ready }) {
   const [pick, setPick] = useState(null);
   const [sure, setSure] = useState(false);
   const end = useRef(null);
-  const pull = useCallback(() => api('tasks/' + id).then((x) => { setT(x); setErr(''); return x; }, (e) => setErr(e.message)), [id]);
+  const f = useFiles();
+  const pull = useCallback(() => api('tasks/' + id).then((x) => { setT(x); return x; }, (e) => setErr(e.message)), [id]);
   const busy = t?.status === 'working';
   useEffect(() => { pull(); }, [pull]);
   useEffect(() => {
@@ -221,26 +308,34 @@ function Task({ id, d, load, go, ready }) {
   useEffect(() => { if (count > 1) end.current?.scrollIntoView({ block: 'end' }); }, [count]);
 
   if (!t) return <div className="pg"><p className="mu" role="status">{err || 'Opening the task'}</p>{err && <Link className="btn" href="/app" style={{ marginTop: 16 }}>Back to tasks</Link>}</div>;
-  const name = W[t.worker].n;
+  const k = workerOf(d, t.worker);
   const act = async (fn) => {
     setErr('');
     try { await fn(); await pull(); load(); } catch (e) { setErr(e.message); }
   };
   const send = async (e) => {
     e.preventDefault();
-    if (!msg.trim() || sending) return;
+    if (!msg.trim() || sending || f.wait) return;
     setSending(true);
-    await act(async () => { await api('tasks/' + id, 'POST', { ask: msg }); setMsg(''); setPick(null); });
+    await act(async () => { await api('tasks/' + id, 'POST', { ask: msg, files: f.ids }); setMsg(''); f.clear(); setPick(null); });
     setSending(false);
   };
   const remove = async () => {
     try { await api('tasks/' + id, 'DELETE'); await load(); go.push('/app'); } catch (e) { setErr(e.message); setSure(false); }
   };
   const last = t.runs.at(-1);
-  const shown = pick !== null && t.frames[pick] ? pick : t.frames.length - 1;
-  const frame = t.frames[shown];
-  const doing = busy && last.steps.filter(Boolean).at(-1);
+  const steps = last.steps.filter(Boolean);
+  const live = busy && last.live;
+  const help = steps.find((s) => s.do === 'hand_over' && s.state === 'start');
+  const pages = t.frames.map((x) => ({ key: x.run + x.n, src: `/api/tasks/${id}/frame/${x.run}/${x.n}`, url: x.url }));
+  const shown = pick !== null && pages[pick] ? pick : pages.length - 1;
+  const frame = pages[shown];
+  const pictures = t.files.filter((x) => x.made && PICTURE.test(x.name));
+  const doing = busy && steps.at(-1);
   const spent = d.tasks.find((x) => x.id === id)?.spent;
+  // Nothing to show beside the chat: it gets the whole width.
+  const alone = !t.watch && !live && !pages.length && !pictures.length && !(busy && ['researcher'].includes(t.worker));
+  const pane = t.watch ? 'Checks' : pages.length || live || !pictures.length ? 'Computer' : 'Charts';
   return <>
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 54, padding: '0 20px', borderBottom: '1px solid #222833' }}>
       <Link className="sq" href="/app" aria-label="Back to tasks" style={{ marginLeft: -8 }}><Ic d={P.back} size={20} w={1.8} /></Link>
@@ -248,40 +343,48 @@ function Task({ id, d, load, go, ready }) {
       {spent !== undefined && <span className="mu num">{usd(spent)}</span>}
       {!busy && (sure ? <span style={{ display: 'flex', gap: 6 }}><button className="btn" onClick={remove} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>Delete</button><button className="btn gh" onClick={() => setSure(false)} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>Keep</button></span> : <button className="sq" aria-label="Delete this task" onClick={() => setSure(true)}><Ic d={P.bin} /></button>)}
     </div>
-    <div className="mob" style={{ gap: 6, padding: '10px 20px', borderBottom: '1px solid #222833' }}>{[['chat', 'Chat'], ['pc', t.watch ? 'Checks' : 'Computer']].map(([k, n]) => <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} style={{ flex: 1, height: 42, border: 0, borderRadius: 10, background: tab === k ? '#212834' : 'transparent', color: '#FFFFFF', fontSize: 16, cursor: 'pointer' }}>{n}</button>)}</div>
-    <div className="tv">
-      <div className={'chat ' + (tab === 'chat' ? '' : 'off')}>
+    {!alone && <div className="mob" style={{ gap: 6, padding: '10px 20px', borderBottom: '1px solid #222833' }}>{[['chat', 'Chat'], ['pc', pane]].map(([v, n]) => <button key={v} onClick={() => setTab(v)} aria-pressed={tab === v} style={{ flex: 1, height: 42, border: 0, borderRadius: 10, background: tab === v ? '#212834' : 'transparent', color: v === 'pc' && help ? '#F0B48C' : '#FFFFFF', fontSize: 16, cursor: 'pointer' }}>{n}</button>)}</div>}
+    <div className={'tv' + (alone ? ' alone' : '')}>
+      <div className={'chat ' + (tab === 'chat' || alone ? '' : 'off')}>
         <div className="talk">
           {t.runs.map((r) => <div key={r.id} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div className="me">{r.ask}</div>
+            <div className="me">{r.ask}{t.files.filter((x) => x.run === r.id && !x.made).map((x) => <a key={x.id} href={'/api/files/' + x.id} download className="sm" style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 7 }}><Ic d={P.file} size={15} /><span className="cut">{x.name}</span></a>)}</div>
             <div aria-live="polite">
-              {r.steps.filter(Boolean).map((s) => <div key={s.n} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '4px 0', color: s.state === 'start' && r.status === 'working' ? '#ECEEF2' : '#B4BCC9' }}><span style={{ marginTop: 4, display: 'flex', color: s.state === 'done' ? '#8CC9A1' : s.state === 'failed' ? '#F0B48C' : '#97A1B0' }}><Ic d={s.state === 'done' ? P.ok : s.state === 'failed' ? P.x : P.clock} size={17} w={2} /></span><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{s.state === 'failed' ? (s.do === 'open' ? 'Could not open' : 'Got nothing for') : STEP[s.do][s.state === 'start' && r.status === 'working' ? 0 : 1]} {s.do === 'open' ? host(s.text) : s.do === 'find' && /[\\|()^*+?[\]]/.test(s.text) ? 'details on the page' : s.text}</span></div>)}
-              {r.status === 'working' && !r.steps.filter(Boolean).some((s) => s.state === 'start') && <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0' }}><Mark size={17} turn />{t.worker === 'monitor' ? 'Reading the page for the first time' : r.steps.length ? 'Thinking' : 'Opening its computer'}</div>}
+              {r.steps.filter(Boolean).map((s) => { const now = s.state === 'start' && r.status === 'working'; return <div key={s.n} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '4px 0', color: now ? '#ECEEF2' : '#B4BCC9' }}><span style={{ marginTop: 4, display: 'flex', color: s.state === 'done' ? '#8CC9A1' : s.state === 'failed' ? '#F0B48C' : '#97A1B0' }}><Ic d={s.state === 'done' ? P.ok : s.state === 'failed' ? P.x : P.clock} size={17} w={2} /></span><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{stepText(s, now)}</span></div>; })}
+              {r.status === 'working' && !r.steps.filter(Boolean).some((s) => s.state === 'start') && <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0' }}><Mark size={17} turn />{t.worker === 'monitor' ? 'Reading the page for the first time' : r.steps.length ? 'Thinking' : 'Getting started'}</div>}
             </div>
             {r.answer && !r.error && <Answer text={r.answer} />}
-            {r.error && <p style={{ border: '1px solid #6B5140', background: '#1B1816', borderRadius: 14, padding: '14px 17px' }}>{r.error}</p>}
+            {t.files.filter((x) => x.run === r.id && x.made && PICTURE.test(x.name)).map((x) => <a key={x.id} href={'/api/files/' + x.id} download aria-label={'Save ' + x.name}><img src={`/api/files/${x.id}?show`} alt={x.name.replace(PICTURE, '')} style={{ display: 'block', width: '100%', borderRadius: 13, background: '#FFFFFF' }} /></a>)}
+            {t.files.some((x) => x.run === r.id && x.made) && <div style={{ display: 'grid', gap: 8 }}>{t.files.filter((x) => x.run === r.id && x.made).map((x) => <FileRow key={x.id} f={x} />)}</div>}
+            {t.approvals.filter((a) => a.run === r.id).map((a) => <Approval key={a.id} a={a} done={() => { pull(); load(); }} />)}
+            {r.error && <p className="ask">{r.error}</p>}
             {r.status === 'done' && t.worker === 'researcher' && <a className="b btn gh" href={`/api/tasks/${id}/file/${r.id}`} style={{ alignSelf: 'flex-start', height: 38, padding: '0 14px', fontSize: 15 }}><Ic d={P.down} size={16} />Save as file</a>}
           </div>)}
-          {t.watch && t.checks.filter((c) => c.alert).slice(0, 8).reverse().map((c) => <div key={c.id} style={{ border: '1px solid #6B5140', background: '#1B1816', borderRadius: 14, padding: '14px 17px', overflowWrap: 'anywhere' }}>{c.message}<div className="sm" style={{ color: '#C3B3A6', marginTop: 3 }}>{ready && when(c.at)}</div></div>)}
-          {err && <p className="err" role="alert">{err}</p>}
+          {help && <button className="b ask mob" onClick={() => setTab('pc')} style={{ color: '#FFFFFF', fontSize: 16, textAlign: 'left', cursor: 'pointer' }}>{help.text} Open the computer to do it.</button>}
+          {t.watch && t.checks.filter((c) => c.alert).slice(0, 8).reverse().map((c) => <div key={c.id} className="ask" style={{ overflowWrap: 'anywhere' }}>{c.message}<div className="sm" style={{ color: '#C3B3A6', marginTop: 3 }}>{ready && when(c.at)}</div></div>)}
+          {(err || f.err) && <p className="err" role="alert">{err || f.err}</p>}
           <div ref={end} />
         </div>
-        {t.worker === 'researcher' && <form onSubmit={send} style={{ margin: '0 18px 18px', border: '1px solid #323A47', borderRadius: 14, background: '#151A22', padding: '9px 9px 9px 16px', display: 'flex', alignItems: 'center', gap: 10 }}><input aria-label="Reply" placeholder={busy ? 'Researcher is working' : 'Reply to Researcher, $0.08'} disabled={busy} maxLength={1500} value={msg} onChange={(e) => setMsg(e.target.value)} style={{ flex: 1, minWidth: 0, height: 38, border: 0, background: 'transparent', color: '#FFFFFF', fontSize: 16, borderRadius: 6 }} /><button className="b btn" type="submit" aria-label="Send" disabled={busy || sending || !msg.trim()} style={{ width: 40, height: 40, padding: 0 }}><Ic d={P.up} w={2} /></button></form>}
-        {t.watch && <div style={{ margin: '0 18px 18px', border: '1px solid #323A47', borderRadius: 14, background: '#151A22', padding: '13px 16px', display: 'flex', alignItems: 'center', gap: 14 }}><span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}><span style={{ display: 'block' }}>{t.watch.on ? 'Watching' : 'Switched off'}</span><span className="mu sm" style={{ display: 'block' }}>{t.watch.on ? ready && `Next check ${when(t.watch.next).toLowerCase()}` : 'It costs nothing while it is off.'}</span></span><Every w={t.watch} set={(every) => act(() => api('tasks/' + id, 'PATCH', { every }))} /><button className="sw" role="switch" aria-checked={t.watch.on} aria-label="Watch this page" onClick={() => act(() => api('tasks/' + id, 'PATCH', { on: !t.watch.on }))} /></div>}
+        {t.plan && <div style={{ margin: '0 18px 10px', display: 'flex', alignItems: 'center', gap: 12 }}><span className="mu sm" style={{ flex: 1, minWidth: 0 }}>{t.plan.on ? <>Runs {spoken(t.plan.spec)}. {ready && `Next: ${soon(t.plan.next)}.`}</> : t.plan.note ?? 'Does not repeat while this is off.'}</span><button className="sw" role="switch" aria-checked={t.plan.on} aria-label="Repeat this task" onClick={() => act(() => api('tasks/' + id, 'PATCH', { plan: true, on: !t.plan.on }))} /></div>}
+        {t.worker !== 'monitor' && <form onSubmit={send} style={{ margin: '0 18px 18px', border: '1px solid #323A47', borderRadius: 14, background: '#151A22', padding: 9 }}>{f.files.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingBottom: 9 }}><FileChips f={f} /></div>}<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{k.files && <FileButton f={f} bare />}<input aria-label="Reply" placeholder={busy ? `${k.name} is working` : `Reply to ${k.name}, ${usd(k.micros)}`} disabled={busy} maxLength={6000} value={msg} onChange={(e) => setMsg(e.target.value)} style={{ flex: 1, minWidth: 0, height: 38, border: 0, background: 'transparent', color: '#FFFFFF', fontSize: 16, borderRadius: 6, padding: k.files ? 0 : '0 7px' }} /><button className="b btn" type="submit" aria-label="Send" disabled={busy || sending || f.wait || !msg.trim()} style={{ width: 40, height: 40, padding: 0 }}><Ic d={P.up} w={2} /></button></div></form>}
+        {t.watch && <div style={{ margin: '0 18px 18px', border: '1px solid #323A47', borderRadius: 14, background: '#151A22', padding: '13px 16px', display: 'flex', alignItems: 'center', gap: 14 }}><span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}><span style={{ display: 'block' }}>{t.watch.on ? 'Watching' : 'Switched off'}</span><span className="mu sm" style={{ display: 'block' }}>{t.watch.on ? ready && `Next check ${soon(t.watch.next)}` : 'It costs nothing while it is off.'}</span></span><Every w={t.watch} set={(every) => act(() => api('tasks/' + id, 'PATCH', { every }))} /><button className="sw" role="switch" aria-checked={t.watch.on} aria-label="Watch this page" onClick={() => act(() => api('tasks/' + id, 'PATCH', { on: !t.watch.on }))} /></div>}
       </div>
-      <div className={'pane ' + (tab === 'pc' ? '' : 'off')}>
+      {!alone && <div className={'pane ' + (tab === 'pc' ? '' : 'off')} style={{ overflow: 'auto' }}>
         {t.watch ? <>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 58, padding: '0 8px' }}><span style={{ color: '#C3CAD5' }}>Checks</span><a className="cut sm" href={t.watch.url} target="_blank" rel="noopener noreferrer nofollow">{host(t.watch.url)}</a></div>
           <div style={{ flex: 1, overflow: 'auto', borderRadius: 12, background: '#0B0E13', border: '1px solid #222833', padding: '20px 20px 8px' }}><div className="mu sm">{t.watch.what}</div><div style={{ fontSize: 30, fontWeight: 500, letterSpacing: '-0.02em', overflowWrap: 'anywhere', lineHeight: 1.25, margin: '2px 0 14px' }}>{t.watch.value}</div>{t.checks.map((c) => <div key={c.id} className="ln" style={{ display: 'flex', gap: 14, justifyContent: 'space-between', padding: '11px 0' }}><span style={{ minWidth: 0, overflowWrap: 'anywhere', color: c.alert ? '#F0B48C' : '#C3CAD5' }}>{c.message}</span><span className="mu sm num" style={{ whiteSpace: 'nowrap' }}>{ready && when(c.at)}</span></div>)}</div>
+        </> : live ? <LiveScreen key={live.token} live={live} name={k.name} ask={help?.text} /> : pane === 'Charts' ? <>
+          <div style={{ display: 'flex', alignItems: 'center', minHeight: 58, padding: '0 8px', color: '#C3CAD5' }}>Charts</div>
+          <div style={{ display: 'grid', gap: 12 }}>{pictures.map((x) => <img key={x.id} src={`/api/files/${x.id}?show`} alt={x.name.replace(PICTURE, '')} style={{ display: 'block', width: '100%', borderRadius: 12, background: '#FFFFFF' }} />)}</div>
         </> : <>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 58, padding: '0 0 0 8px' }}><span style={{ color: '#C3CAD5' }}>{name}'s computer</span>{t.frames.length > 1 && <span style={{ display: 'flex', alignItems: 'center' }}><button className="sq" aria-label="Page before" disabled={shown <= 0} onClick={() => setPick(shown - 1)} style={{ opacity: shown <= 0 ? 0.35 : 1 }}><Ic d="M14.500 6l-6 6 6 6" /></button><span className="mu sm num">{shown + 1} of {t.frames.length}</span><button className="sq" aria-label="Page after" disabled={shown >= t.frames.length - 1} onClick={() => setPick(shown + 1)} style={{ opacity: shown >= t.frames.length - 1 ? 0.35 : 1 }}><Ic d="M9.500 6l6 6-6 6" /></button></span>}</div>
-          <div style={{ borderRadius: 12, overflow: 'hidden', background: frame ? '#FFFFFF' : '#0B0E13', border: frame ? 0 : '1px solid #222833', color: '#1A212C', display: 'flex', flexDirection: 'column', minHeight: 0, ...(frame ? {} : { flex: 1 }) }}>
-            {frame ? <><div style={{ background: '#E7EAEF', padding: '9px 11px', fontSize: 14, color: '#4A5565' }}><span style={{ display: 'flex', alignItems: 'center', gap: 7, background: '#FFFFFF', borderRadius: 8, padding: '7px 12px' }}><Ic d={P.lock} size={13} /><span className="cut">{frame.url.replace(/^https?:\/\//, '')}</span></span></div><img src={`/api/tasks/${id}/frame/${frame.run}/${frame.n}`} alt={'The page the worker read at ' + host(frame.url)} width="1280" height="800" style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '1280 / 800' }} /></>
-              : <div style={{ margin: 'auto', padding: 24, textAlign: 'center', color: '#A2ABBA' }}><div style={{ display: 'grid', placeItems: 'center', marginBottom: 14 }}><Mark size={34} turn={busy} color="#5B6675" /></div>{busy ? (doing?.do === 'search' ? 'Searching the web. Pages show here when it opens one.' : 'Its screen shows here when it opens a page.') : 'No page pictures for this task.'}</div>}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 58, padding: '0 0 0 8px' }}><span style={{ color: '#C3CAD5' }}>{k.name}'s computer</span>{pages.length > 1 && <span style={{ display: 'flex', alignItems: 'center' }}><button className="sq" aria-label="Page before" disabled={shown <= 0} onClick={() => setPick(shown - 1)} style={{ opacity: shown <= 0 ? 0.35 : 1 }}><Ic d="M14.500 6l-6 6 6 6" /></button><span className="mu sm num">{shown + 1} of {pages.length}</span><button className="sq" aria-label="Page after" disabled={shown >= pages.length - 1} onClick={() => setPick(shown + 1)} style={{ opacity: shown >= pages.length - 1 ? 0.35 : 1 }}><Ic d="M9.500 6l6 6-6 6" /></button></span>}</div>
+          <div style={{ borderRadius: 12, overflow: 'hidden', background: frame ? '#FFFFFF' : '#0B0E13', border: frame ? 0 : '1px solid #222833', color: '#1A212C', display: 'flex', flexDirection: 'column', ...(frame ? { flex: 'none' } : { flex: 1, minHeight: 260 }) }}>
+            {frame ? <><div style={{ background: '#E7EAEF', padding: '9px 11px', fontSize: 14, color: '#4A5565' }}><span style={{ display: 'flex', alignItems: 'center', gap: 7, background: '#FFFFFF', borderRadius: 8, padding: '7px 12px' }}><Ic d={P.lock} size={13} /><span className="cut">{frame.url.replace(/^https?:\/\//, '')}</span></span></div><img src={frame.src} alt={'The page the worker read at ' + host(frame.url)} width="1280" height="800" style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '1280 / 800' }} /></>
+              : <div style={{ margin: 'auto', padding: 24, textAlign: 'center', color: '#A2ABBA' }}><div style={{ display: 'grid', placeItems: 'center', marginBottom: 14 }}><Mark size={34} turn={busy} color="#5B6675" /></div>{busy ? (doing?.do === 'search' ? 'Searching the web. Its screen shows here when it opens a page.' : 'Its screen shows here when it opens a page.') : 'It opened no pages for this task.'}</div>}
           </div>
-          {frame && <p className="mu sm" style={{ padding: '10px 8px 0' }}>{busy ? 'Pages the worker has opened so far.' : 'Pages the worker opened. Pictures are kept for 30 days.'}</p>}
+          {frame && <p className="mu sm" style={{ padding: '10px 8px 0' }}>Pages the worker opened. Pictures are kept for 30 days.</p>}
         </>}
-      </div>
+      </div>}
     </div>
   </>;
 }
@@ -289,32 +392,113 @@ const Every = ({ w, set }) => <select className="sel" aria-label="How often" val
 
 function Schedule({ d, load, ready }) {
   const [err, setErr] = useState('');
+  const [open, setOpen] = useState('');
   const change = async (id, o) => { setErr(''); try { await api('tasks/' + id, 'PATCH', o); await load(); } catch (e) { setErr(e.message); } };
-  return <div className="pg"><h1>Schedule</h1><p className="mu" style={{ marginTop: 6 }}>Pages your workers look at by themselves. Each one costs $0.02 a day while it is on.</p>
+  const row = (s, sub, more, flip) => <div key={s.id} className="ln" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', padding: '15px 0' }}><Link href={'/app/t/' + s.id} style={{ flex: 1, minWidth: 0, lineHeight: 1.4, textDecoration: 'none' }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{s.title}</span><span className="mu sm" style={{ display: 'block', overflowWrap: 'anywhere' }}>{sub}</span></Link><span className="hide num" style={{ color: '#C3CAD5' }}>{s.on ? ready && when(s.next) : 'Off'}</span>{more}<button className="sw" role="switch" aria-checked={s.on} aria-label={s.title} onClick={flip} /></div>;
+  return <div className="pg"><h1>Schedule</h1><p className="mu" style={{ marginTop: 6 }}>Tasks that start by themselves. Each run is paid from your balance.</p>
     {err && <p className="err" role="alert" style={{ marginTop: 14 }}>{err}</p>}
-    <div className="card" style={{ padding: '4px 20px', marginTop: 26 }}>{d.watches.length ? d.watches.map((s) => <div key={s.id} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '15px 0' }}><Link href={'/app/t/' + s.id} style={{ flex: 1, minWidth: 0, lineHeight: 1.4, textDecoration: 'none' }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{s.title}</span><span className="mu sm cut" style={{ display: 'block' }}>{host(s.url)}{s.value ? `, ${s.value} now` : ''}</span></Link><span className="hide num" style={{ color: '#C3CAD5' }}>{s.on ? ready && when(s.next) : 'Off'}</span><span className="hide"><Every w={s} set={(every) => change(s.id, { every })} /></span><button className="sw" role="switch" aria-checked={s.on} aria-label={s.title} onClick={() => change(s.id, { on: !s.on })} /></div>)
-      : <div style={{ padding: '18px 0' }}><p>Nothing is scheduled.</p><p className="mu">Give Web Monitor a page and it will look there every two hours.</p><Link className="btn" href="/app" style={{ marginTop: 14 }}>New task</Link></div>}</div></div>;
+    {d.plans.length > 0 && <><h2 style={{ marginTop: 28 }}>Repeating tasks</h2><div className="card" style={{ padding: '4px 20px' }}>{d.plans.map((s) => <div key={s.id} className="ln">{row(s, s.note ?? `${workerOf(d, s.worker).name}, ${spoken(s.spec)}`, <button className="b btn gh" onClick={() => setOpen(open === s.id ? '' : s.id)} aria-expanded={open === s.id} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>Change</button>, () => change(s.id, { plan: true, on: !s.on }))}{open === s.id && <div style={{ paddingBottom: 15 }}><Retime spec={s.spec} save={async (spec) => { await change(s.id, { plan: true, repeat: spec, tz: zone() }); setOpen(''); }} /></div>}</div>)}</div></>}
+    {d.watches.length > 0 && <><h2 style={{ marginTop: 28 }}>Watched pages, $0.02 a day each</h2><div className="card" style={{ padding: '4px 20px' }}>{d.watches.map((s) => row(s, host(s.url) + (s.value ? `, ${s.value} now` : ''), <span className="hide"><Every w={s} set={(every) => change(s.id, { every })} /></span>, () => change(s.id, { on: !s.on })))}</div></>}
+    {!d.plans.length && !d.watches.length && <div className="card" style={{ padding: '22px 20px', marginTop: 26 }}><p>Nothing is scheduled.</p><p className="mu">Start a task with "Every day" or "Every week", or give Web Monitor a page to watch.</p><Link className="btn" href="/app" style={{ marginTop: 14 }}>New task</Link></div>}</div>;
+}
+function Retime({ spec, save }) {
+  const [v, set] = useState(spec);
+  return <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8 }}><When v={v} set={set} /><button className="b btn" onClick={() => save(v)} style={{ height: 38, fontSize: 15 }}>Save</button></span>;
+}
+function Workers({ d, load, go }) {
+  const [edit, setEdit] = useState(null);
+  const [err, setErr] = useState('');
+  const save = async (e) => {
+    e.preventDefault();
+    setErr('');
+    try { await api('workers', 'POST', edit); await load(); setEdit(null); } catch (x) { setErr(x.message); }
+  };
+  const flip = (u) => setEdit({ ...edit, uses: edit.uses.includes(u) ? edit.uses.filter((x) => x !== u) : [...edit.uses, u] });
+  return <div className="pg"><h1>Workers</h1><p className="mu" style={{ marginTop: 6 }}>Five are ready. Describe a job of your own and you get a sixth.</p>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: 14, marginTop: 26 }}>
+      {Object.entries(WORKERS).map(([id, w]) => <div key={id} className="card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column' }}><div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ fontWeight: 500 }}>{w.name}</span><span className="num mu">{usd(w.micros)}{id === 'monitor' && ' a day'}</span></div><p className="mu" style={{ flex: 1, marginTop: 2 }}>{w.does}</p><Link className="b btn gh" href={'/app?worker=' + id} style={{ height: 38, fontSize: 15, marginTop: 14, alignSelf: 'flex-start' }}>Give it a task</Link></div>)}
+      {d.workers.map((w) => <div key={w.id} className="card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span className="cut" style={{ fontWeight: 500 }}>{w.name}</span><span className="num mu">{usd(OWN_MICROS)}</span></div><p className="mu" style={{ flex: 1, marginTop: 2, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{w.about}</p><div style={{ display: 'flex', gap: 8, marginTop: 14 }}><Link className="b btn gh" href={'/app?worker=my:' + w.id} style={{ height: 38, fontSize: 15 }}>Give it a task</Link><button className="b btn gh" onClick={() => { setErr(''); setEdit(w); }} style={{ height: 38, fontSize: 15 }}>Change</button></div></div>)}
+      {!edit && <button className="b" onClick={() => { setErr(''); setEdit({ name: '', about: '', uses: ['web'] }); }} style={{ minHeight: 132, borderRadius: 18, border: '1px dashed #434D5C', background: 'transparent', color: '#FFFFFF', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9 }}><Ic d={P.plus} />Make a worker</button>}
+    </div>
+    {edit && <form onSubmit={save} className="card" style={{ padding: 22, marginTop: 14 }}><h2 style={{ marginBottom: 14 }}>{edit.id ? 'Change ' + (d.workers.find((w) => w.id === edit.id)?.name ?? 'worker') : 'Your own worker'}</h2>
+      <label htmlFor="wn" style={{ display: 'block', marginBottom: 7 }}>Name</label><input id="wn" className="in" maxLength={30} placeholder="Recipe Scout" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+      <label htmlFor="wa" style={{ display: 'block', margin: '16px 0 7px' }}>What does it do, and how?</label><textarea id="wa" className="in" rows={4} maxLength={1500} placeholder="Finds three quick dinners for four people, no pork, with a shopping list sorted by aisle." value={edit.about} onChange={(e) => setEdit({ ...edit, about: e.target.value })} style={{ height: 'auto', padding: '12px 15px', lineHeight: 1.5, resize: 'vertical' }} />
+      <div style={{ margin: '16px 0 8px' }}>What may it use?</div><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{[['web', 'Web and browser'], ['files', 'Files and Python'], ...Object.entries(APP).map(([k, v]) => [k, v[0], v[1]])].map(([k, n, i]) => <button key={k} type="button" className="b chip" aria-pressed={edit.uses.includes(k)} onClick={() => flip(k)}>{i && <img src={`/a/${i}.svg`} alt="" width="17" height="17" style={k === 'github' || k === 'notion' ? { background: '#fff', borderRadius: 4, padding: 1 } : undefined} />}{n}</button>)}</div>
+      {err && <p className="err" role="alert" style={{ marginTop: 14 }}>{err}</p>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 9, marginTop: 20 }}><button className="b btn" type="submit">Save</button><button className="b btn gh" type="button" onClick={() => setEdit(null)}>Cancel</button>{edit.id && <button className="b btn gh" type="button" onClick={async () => { await api('workers', 'DELETE', { id: edit.id }).catch(() => {}); setEdit(null); load(); }} style={{ marginLeft: 'auto' }}>Delete</button>}</div></form>}
+  </div>;
 }
 function Files({ d, ready }) {
-  const f = d.tasks.filter((t) => t.worker === 'researcher' && t.status === 'done');
-  return <div className="pg"><h1>Files</h1><p className="mu" style={{ marginTop: 6 }}>Everything your workers made, kept until you delete it.</p>
-    <div className="card" style={{ padding: '4px 20px', marginTop: 26 }}>{f.length ? f.map((t) => <Link key={t.id} href={'/app/t/' + t.id} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 15, padding: '15px 0', textDecoration: 'none' }}><span style={{ display: 'grid', placeItems: 'center', width: 40, height: 40, borderRadius: 10, background: '#212834', color: '#C3CAD5', flex: 'none' }}><Ic d={P.file} /></span><span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{t.title}</span><span className="mu sm" style={{ display: 'block' }}>{W[t.worker].n}</span></span><span style={{ color: '#C3CAD5', whiteSpace: 'nowrap' }}>{ready && day(t.updated_at)}</span></Link>) : <p className="mu" style={{ padding: '18px 0' }}>Finished answers show here. You can save each one as a file.</p>}</div></div>;
+  const made = d.files.filter((f) => f.made), mine = d.files.filter((f) => !f.made);
+  const list = (l) => <div className="card" style={{ padding: '4px 20px' }}>{l.map((f) => <div key={f.id} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 15, padding: '13px 0' }}><span style={{ display: 'grid', placeItems: 'center', width: 42, height: 42, borderRadius: 10, background: '#212834', color: '#C3CAD5', flex: 'none', overflow: 'hidden' }}>{PICTURE.test(f.name) ? <img src={`/api/files/${f.id}?show`} alt="" loading="lazy" width="42" height="42" style={{ objectFit: 'cover', background: '#fff' }} /> : <Ic d={P.file} />}</span><Link href={'/app/t/' + f.task} style={{ flex: 1, minWidth: 0, lineHeight: 1.4, textDecoration: 'none' }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{f.name}</span><span className="mu sm" style={{ display: 'block' }}>{workerOf(d, f.worker).name}, {size(f.size)}</span></Link><span className="hide" style={{ color: '#C3CAD5' }}>{ready && day(f.at)}</span><a className="sq" href={'/api/files/' + f.id} download aria-label={'Save ' + f.name}><Ic d={P.down} /></a></div>)}</div>;
+  return <div className="pg"><h1>Files</h1><p className="mu" style={{ marginTop: 6 }}>Everything your workers made, kept until you delete the task.</p>
+    <div style={{ marginTop: 26 }}>{made.length ? list(made) : <div className="card" style={{ padding: '20px' }}><p className="mu">Charts, sheets and documents show here once a worker makes one.</p></div>}</div>
+    {mine.length > 0 && <><h2 style={{ marginTop: 30 }}>Added by you</h2>{list(mine)}</>}</div>;
+}
+function Apps() {
+  const [a, setA] = useState(null);
+  const [note, setNote] = useState('');
+  const load = useCallback(() => api('apps').then(setA, (e) => setNote(e.message)), []);
+  useEffect(() => {
+    const n = new URLSearchParams(location.search).get('note');
+    if (n) { setNote(n.slice(0, 200)); history.replaceState(null, '', '/app/apps'); }
+    load();
+    const f = () => document.hidden || load();
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, [load]);
+  const act = async (m, b) => { setNote(''); try { return await api('apps', m, b); } catch (e) { setNote(e.message); } finally { load(); } };
+  const tg = async () => { const r = await act('POST', { telegram: true }); if (r) location.href = r.url; };
+  const row = (key, icon, n, sub, right) => <div key={key} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 15, padding: '14px 0' }}><span style={{ display: 'grid', placeItems: 'center', width: 42, height: 42, borderRadius: 10, background: '#FFFFFF', flex: 'none' }}><img src={`/a/${icon}.svg`} alt="" width="23" height="23" /></span><div style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}><div style={{ fontWeight: 500 }}>{n}</div><div className="mu sm" style={{ overflowWrap: 'anywhere' }}>{sub}</div></div>{right}</div>;
+  const small = { height: 38, padding: '0 13px', fontSize: 15 };
+  return <div className="pg"><h1>Apps</h1><p className="mu" style={{ marginTop: 6 }}>Switch an app off and every worker loses access at once. Sending and changing always wait for your approval.</p>
+    {note && <p role="status" className="ask" style={{ marginTop: 18 }}>{note}</p>}
+    {a && <><div className="card" style={{ padding: '4px 20px', marginTop: 26 }}>{a.apps.map((x) => row(x.id, x.icon, x.name, x.connected ? (x.on ? x.can + (x.label ? `. ${x.label}` : '') : 'No access') : x.ready ? x.can : 'Opens soon', x.connected ? <span style={{ display: 'flex', alignItems: 'center', gap: 14 }}><button className="b btn gh" style={small} onClick={() => act('DELETE', { app: x.id })}>Disconnect</button><button className="sw" role="switch" aria-checked={x.on} aria-label={x.name} onClick={() => act('PATCH', { app: x.id, on: !x.on })} /></span> : x.ready && <a className="b btn" style={small} href={'/api/connect?app=' + x.id}>Connect</a>))}</div>
+      <h2 style={{ marginTop: 30 }}>Talk to your workers</h2><div className="card" style={{ padding: '4px 20px' }}>{row('tg', 'telegram', 'Telegram', a.telegram.linked ? 'Connected. Alerts and approvals reach you there.' : a.telegram.ready ? 'Send a task from your phone, get alerts and approve there.' : 'Opens soon', a.telegram.linked ? <button className="b btn gh" style={small} onClick={() => act('DELETE', { app: 'telegram' })}>Disconnect</button> : a.telegram.ready && <button className="b btn" style={small} onClick={tg}>Connect</button>)}</div></>}
+  </div>;
 }
 function Memory({ d, setD, load }) {
   const [line, setLine] = useState('');
   const [err, setErr] = useState('');
   const act = async (method, data) => { setErr(''); try { await api('memory', method, data); await load(); return true; } catch (e) { setErr(e.message); return false; } };
   const edit = (id, v) => setD({ ...d, memory: d.memory.map((m) => (m.id === id ? { ...m, line: v } : m)) });
-  return <div className="pg"><h1>Memory</h1><p className="mu" style={{ marginTop: 6 }}>What your workers know about you. They read these lines before each task.</p>
+  return <div className="pg"><h1>Memory</h1><p className="mu" style={{ marginTop: 6 }}>What your workers know about you. They read these lines before each task, and add one when you tell them something that lasts.</p>
     <form onSubmit={async (e) => { e.preventDefault(); if (line.trim() && (await act('POST', { line }))) setLine(''); }} style={{ display: 'flex', gap: 10, marginTop: 26 }}><input aria-label="New memory line" placeholder="Prefers window seats" maxLength={200} value={line} onChange={(e) => setLine(e.target.value)} style={{ flex: 1, minWidth: 0, height: 48, boxSizing: 'border-box', border: '1px solid #38414F', borderRadius: 12, background: '#11151C', color: '#FFFFFF', fontSize: 16, padding: '0 15px' }} /><button className="b btn" type="submit" disabled={!line.trim()} style={{ height: 48, borderRadius: 12 }}>Add</button></form>
     {err && <p className="err" role="alert" style={{ marginTop: 10 }}>{err}</p>}
     {d.memory.length > 0 && <div className="card" style={{ padding: '4px 20px', marginTop: 16 }}>{d.memory.map((m) => <div key={m.id} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0' }}><input aria-label="Memory line" maxLength={200} value={m.line} onChange={(e) => edit(m.id, e.target.value)} onBlur={(e) => e.target.value.trim() ? act('PATCH', { id: m.id, line: e.target.value }) : load()} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} style={{ flex: 1, minWidth: 0, height: 44, border: 0, background: 'transparent', color: '#ECEEF2', fontSize: 16, borderRadius: 6, padding: '0 4px' }} /><button className="b btn gh" onClick={() => act('DELETE', { id: m.id })} style={{ height: 40, padding: '0 14px', fontSize: 15 }}>Remove</button></div>)}</div>}</div>;
 }
-const COINS = [['ETH', 'eth'], ['SOL', 'sol'], ['USDC', 'usdc'], ['USDT', 'usdt']];
-function Balance({ d, ready }) {
+
+function Balance({ d, load, ready }) {
   return <div className="pg"><h1>Balance</h1><div className="cols" style={{ marginTop: 26 }}>
-    <div className="card" style={{ padding: 24 }}><div className="num" style={{ fontSize: 52, fontWeight: 500, letterSpacing: '-0.04em', lineHeight: 1.1 }}>{usd(d.balance)}</div><div className="mu">It does not expire.</div>
-      <div style={{ borderTop: '1px solid #222833', marginTop: 22, paddingTop: 20 }}><div style={{ fontWeight: 500 }}>Adding money opens soon</div><p className="mu" style={{ marginTop: 4 }}>You will be able to add $5, $20 or $50 with any of these.</p><div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 20px', marginTop: 16 }}>{COINS.map(([n, i]) => <span key={n} style={{ display: 'flex', alignItems: 'center', gap: 8 }}><img src={`/a/${i}.svg`} alt="" width="24" height="24" />{n}</span>)}</div></div></div>
+    <div className="card" style={{ padding: 24 }}><div className="num" style={{ fontSize: 52, fontWeight: 500, letterSpacing: '-0.04em', lineHeight: 1.1 }}>{usd(d.balance)}</div><div className="mu">It does not expire.</div><div style={{ borderTop: '1px solid #222833', marginTop: 22, paddingTop: 22 }}><AddMoney load={load} /></div></div>
     <div><h2>Recent</h2><div className="card" style={{ padding: '4px 18px' }}>{d.ledger.length ? d.ledger.map((h) => <div key={h.id} className="ln" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '12px 0', lineHeight: 1.4 }}><span style={{ minWidth: 0 }}><span className="cut" style={{ display: 'block' }}>{h.label}</span><span className="mu sm">{ready ? when(h.at) : '\u00a0'}</span></span><span className="num" style={{ color: h.micros > 0 ? '#8CC9A1' : '#C3CAD5', whiteSpace: 'nowrap' }}>{h.micros > 0 ? '+' : ''}{usd(h.micros)}</span></div>) : <p className="mu" style={{ padding: '14px 0' }}>Nothing yet.</p>}</div></div>
   </div></div>;
+}
+function Account({ d, load, out }) {
+  const [name, setName] = useState(d.user.name);
+  const [ways, setWays] = useState([]);
+  const [note, setNote] = useState('');
+  const [sure, setSure] = useState(null);
+  useEffect(() => { api('account').then((r) => setWays(r.ways), () => {}); }, []);
+  const WAY = { eth: 'Ethereum wallet', sol: 'Solana wallet', email: 'Email' };
+  return <div className="pg"><h1>Account</h1>
+    <form className="card" onSubmit={async (e) => { e.preventDefault(); try { await api('me', 'PATCH', { name }); await load(); setNote('Saved.'); } catch (x) { setNote(x.message); } }} style={{ padding: 22, marginTop: 26, maxWidth: 620 }}><label htmlFor="an" style={{ display: 'block', marginBottom: 7 }}>Your name</label><div style={{ display: 'flex', gap: 9 }}><input id="an" className="in" maxLength={40} value={name} onChange={(e) => { setName(e.target.value); setNote(''); }} /><button className="b btn" type="submit" disabled={!name.trim() || name === d.user.name} style={{ height: 48, borderRadius: 12 }}>Save</button></div><p role="status" className="mu sm" style={{ minHeight: 22, marginTop: 6 }}>{note}</p>
+      {ways.map((w) => <div key={w.value} className="ln" style={{ padding: '11px 0' }}><div className="mu sm">{WAY[w.kind]}</div><div style={{ overflowWrap: 'anywhere' }}>{w.value}</div></div>)}
+      <button className="b btn gh" type="button" onClick={out} style={{ marginTop: 12 }}><Ic d={P.out} />Sign out</button></form>
+    <div className="card" style={{ padding: 22, marginTop: 14, maxWidth: 620 }}><h2 style={{ marginBottom: 4 }}>Delete account</h2><p className="mu">Your tasks, files, memory, connected apps and the {usd(d.balance)} on your balance are gone at once. This cannot be undone.</p>
+      {sure === null ? <button className="b btn gh" onClick={() => setSure('')} style={{ marginTop: 14 }}>Delete my account</button>
+        : <form onSubmit={async (e) => { e.preventDefault(); try { await api('me', 'DELETE', { name: sure }); location.href = '/'; } catch (x) { setNote(x.message); } }} style={{ marginTop: 14 }}><label htmlFor="dn" style={{ display: 'block', marginBottom: 7 }}>Type "{d.user.name}" to delete everything</label><div style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}><input id="dn" className="in" autoComplete="off" value={sure} onChange={(e) => setSure(e.target.value)} style={{ flex: '1 1 200px', width: 'auto' }} /><button className="b btn" type="submit" disabled={sure !== d.user.name} style={{ height: 48 }}>Delete</button><button className="b btn gh" type="button" onClick={() => setSure(null)} style={{ height: 48 }}>Keep it</button></div></form>}</div>
+  </div>;
+}
+/** Money in and out, for the owner only. */
+function Owner({ ready }) {
+  const [o, setO] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { api('owner').then(setO, (e) => setErr(e.message)); }, []);
+  if (!o) return <div className="pg"><p className="mu" role="status">{err || 'Loading'}</p></div>;
+  const $ = (n) => '$' + Number(n).toFixed(2);
+  const box = (n, v, s) => <div className="card" style={{ padding: '18px 20px' }}><div className="mu sm">{n}</div><div className="num" style={{ fontSize: 29, fontWeight: 500, letterSpacing: '-0.02em' }}>{v}</div>{s && <div className="mu sm">{s}</div>}</div>;
+  return <div className="pg"><h1>Money</h1><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 210px), 1fr))', gap: 14, marginTop: 26 }}>
+    {box('Paid in', $(o.paid / 1e6), `${o.users} ${o.users === 1 ? 'account' : 'accounts'}`)}{box('Earned, 7 days', $(o.week.earned / 1e6), `${o.week.tasks} tasks, ${o.week.failed} failed`)}{box('Cost, 7 days', $(o.week.cost), 'AI and computers')}{box('Owed to users', $(o.owed / 1e6), 'Their balances')}{box('AI credit left', o.credit === null ? '?' : $(o.credit), 'OpenRouter')}{box('Server wallet', o.wallet ? $(o.wallet.reduce((n, p) => n + p.usd, 0)) : '?', o.wallet?.map((p) => `${$(p.usd)} ${p.coin} ${p.chain}`).join(', ') || (o.wallet ? 'Empty' : 'Not set up'))}</div>
+    <h2 style={{ marginTop: 30 }}>Movements</h2><div className="card" style={{ padding: '4px 20px' }}>{o.moves.length ? o.moves.map((m) => <div key={m.id} className="ln" style={{ display: 'flex', justifyContent: 'space-between', gap: 14, padding: '12px 0', lineHeight: 1.4 }}><span style={{ minWidth: 0 }}><span style={{ display: 'block' }}>{m.what}</span><span className="mu sm" style={{ overflowWrap: 'anywhere' }}>{ready && when(m.at)}, {{ sent: 'on its way', done: 'done', failed: 'failed' }[m.status]}{m.note ? `. ${m.note}` : ''}</span></span><span className="num">{$(m.usd)}</span></div>) : <p className="mu" style={{ padding: '14px 0' }}>Nothing has moved yet.</p>}</div></div>;
 }
