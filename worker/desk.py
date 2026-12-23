@@ -75,6 +75,9 @@ def cpu():
     return int((sum(map(int, f)) - int(f[3]) - int(f[4])) * 1000 / os.sysconf("SC_CLK_TCK"))
 
 
+FIRST = cpu()  # only the work since this computer was switched on
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -121,7 +124,7 @@ class H(BaseHTTPRequestHandler):
 
     def act(self, path, a, body, post):
         if path == "/stat":
-            return {"cpu": cpu(), "terms": [k for k, t in terms.items() if t.alive]}
+            return {"cpu": cpu() - FIRST, "terms": [k for k, t in terms.items() if t.alive]}
         if path == "/open" and post:
             o = json.loads(body)
             k = o["id"]
