@@ -48,6 +48,8 @@ export interface Machine {
 
 const code = (name: string) => readFileSync(join(process.cwd(), 'worker', name));
 const PORT = '8800';
+/** The folder on a cloud computer where our programs, the browser and the work live. */
+export const ROOT = '/vercel/sandbox';
 /** Used only until the lasting image is there. It expires on 29 Dec 2026. */
 export const FIRST = process.env.WORKER_BASE ?? 'snap_4af326e60927626a24eb31bfbc06';
 
@@ -131,8 +133,8 @@ export async function openComputer(image: string, offline: boolean | string[] = 
     resources: { vcpus: 2 },
     networkPolicy: Array.isArray(offline) ? { allow: offline } : offline ? 'deny-all' : { allow: ['*'], subnets: { deny: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16'] } },
   });
-  const root = '/vercel/sandbox';
-  // The lasting image keeps Chromium in its own folder. The first one had it in the usual place.
+  // The lasting image has a folder of its own for all of this. The first one had it in the home folder.
+  const root = image === FIRST ? '/vercel' : ROOT;
   const browsers: Record<string, string> = image === FIRST ? {} : { PLAYWRIGHT_BROWSERS_PATH: root + '/.browsers' };
   return computerOn({
     root,
@@ -143,8 +145,8 @@ export async function openComputer(image: string, offline: boolean | string[] = 
       return { code: r.exitCode, out: r.exitCode === 0 ? out : out + err };
     },
     start: async (args, env) => void (await box.runCommand({ cmd: '.v/bin/python', args, env: { ...env, ...browsers }, cwd: root, detached: true })),
-    write: (files) => box.writeFiles(files),
-    read: async (path) => (await box.readFileToBuffer({ path }).catch(() => null)) ?? undefined,
+    write: (files) => box.writeFiles(files.map((f) => ({ ...f, path: `${root}/${f.path}` }))),
+    read: async (path) => (await box.readFileToBuffer({ path: `${root}/${path}` }).catch(() => null)) ?? undefined,
     liveUrl: () => box.domain(Number(PORT)),
     async stop() {
       await box.stop();
@@ -156,8 +158,10 @@ export async function openComputer(image: string, offline: boolean | string[] = 
 /** Builds the image that every computer starts from: Vercel's own (with Node, Claude Code and Codex) plus Chromium and what files need. It has no end date. */
 export async function buildImage(): Promise<string> {
   const box = await Sandbox.create({ persistent: false, timeout: 15 * 60_000, resources: { vcpus: 4 } });
-  const root = '/vercel/sandbox';
+  const root = ROOT;
   try {
+    // Vercel's image does not have this folder, whatever its documentation says.
+    await box.runCommand({ cmd: 'mkdir', args: ['-p', root], cwd: '/' });
     const run = async (cmd: string, args: string[], sudo = false) => {
       const r = await box.runCommand({ cmd, args, cwd: root, sudo, env: { PLAYWRIGHT_BROWSERS_PATH: root + '/.browsers' } });
       if (r.exitCode !== 0) throw new Error(`Image, ${args.join(' ').slice(0, 60)}: ${(await r.stderr()).slice(-400)}`);
@@ -167,7 +171,7 @@ export async function buildImage(): Promise<string> {
     await run('.v/bin/python', ['-m', 'playwright', 'install', 'chromium-headless-shell']);
     await run(root + '/.v/bin/python', ['-m', 'playwright', 'install-deps', 'chromium-headless-shell'], true);
     // A look at the result, so that a broken image is never kept.
-    await box.writeFiles([{ path: 'try.py', content: Buffer.from('from playwright.sync_api import sync_playwright as s\nwith s() as p:\n b=p.chromium.launch();g=b.new_page();g.set_content("<h1>ok</h1>");assert g.inner_text("h1")=="ok"\nimport pandas,docx,pypdf,reportlab,openpyxl,matplotlib') }]);
+    await box.writeFiles([{ path: root + '/try.py', content: Buffer.from('from playwright.sync_api import sync_playwright as s\nwith s() as p:\n b=p.chromium.launch();g=b.new_page();g.set_content("<h1>ok</h1>");assert g.inner_text("h1")=="ok"\nimport pandas,docx,pypdf,reportlab,openpyxl,matplotlib') }]);
     await run('.v/bin/python', ['try.py']);
     await run('bash', ['-lc', 'command -v claude && command -v codex']);
     return (await box.snapshot({ expiration: 0 })).snapshotId;

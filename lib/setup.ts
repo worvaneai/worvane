@@ -1,4 +1,5 @@
 import { evmAccount, solKey } from './chain';
+import { IMAGE } from './image';
 import { q } from './db';
 import { discordApp } from './discord';
 import { emailReady } from './mail';
@@ -23,7 +24,7 @@ export async function setup(): Promise<Item[]> {
     if (mine.toLowerCase() === e[treasury]!.toLowerCase()) return item(name, false, '', 'The treasury has to be another wallet than the server\'s.', true);
     return item(name, true, `Server ${mine}. The rest goes to ${e[treasury]}.`, '');
   };
-  const [image] = await q(`select 1 from settings where key = 'image'`);
+  const [image] = await q(`select 1 from settings where key = $1`, [IMAGE]);
   const [paid] = await q(`select 1 from orders where status = 'paid' limit 1`);
   const [swept] = await q(`select 1 from moves where kind = 'sweep' and status = 'done' limit 1`);
   const [tg, dc] = await Promise.all([telegramApp(), discordApp()]);

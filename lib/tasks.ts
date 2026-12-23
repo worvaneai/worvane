@@ -164,8 +164,10 @@ export async function replyTask(userId: string, id: string, ask: string, files: 
 async function finish(userId: string, taskId: string, runId: string, r: { answer: string; error?: string; usd: number }, status?: string): Promise<boolean> {
   return tx(async (t) => {
     const ok = !!r.answer && !r.error;
-    const [run] = await t(`update runs set status = $2, answer = $3, error = $4, cost_usd = cost_usd + $5, live = null, done_at = now() where id = $1 and status = 'working' returning price::float8 as price, ask`, [runId, ok ? 'done' : 'failed', r.answer, r.error ?? null, r.usd]);
+    const [run] = await t(`update runs set status = $2, answer = $3, error = $4, cost_usd = cost_usd + $5, live = null, done_at = now() where id = $1 and status = 'working' returning price::float8 as price, ask, cost_usd::float8 as cost, extract(epoch from now() - created_at)::int as s, (select worker from tasks where id = task_id) as worker`, [runId, ok ? 'done' : 'failed', r.answer, r.error ?? null, r.usd]);
     if (!run) return false;
+    // What the work really cost, next to what the user paid.
+    console.log('RUN', JSON.stringify({ worker: run.worker.startsWith('my:') ? 'own' : run.worker, ok, paid: run.price / 1e6, cost: Number(run.cost.toFixed(4)), s: run.s }));
     if (!ok) {
       await refund(t, userId, run.price, titleOf(run.ask), runId);
       // Nothing that a failed run prepared may still be sent.

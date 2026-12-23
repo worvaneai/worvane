@@ -1,7 +1,7 @@
 import { APIError, Sandbox } from '@vercel/sandbox';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FIRST } from '../worker/computer';
+import { FIRST, ROOT } from '../worker/computer';
 import { imageId } from './image';
 
 /** Where users' own computers run. */
@@ -14,7 +14,6 @@ export interface Host {
   extend(name: string, ms: number): Promise<boolean>;
   drop(name: string): Promise<void>;
 }
-const ROOT = '/vercel/sandbox';
 const code = (name: string) => readFileSync(join(process.cwd(), 'worker', name));
 const gone = (e: unknown) => e instanceof APIError && e.response.status === 404;
 
@@ -36,7 +35,7 @@ export const real: Host = {
     });
     // Our two small servers live outside the user's folder and are written fresh every time.
     await box.runCommand('mkdir', ['-p', `${ROOT}/home`, `${ROOT}/.profile`]);
-    await box.writeFiles([{ path: 'browser.py', content: code('browser.py') }, { path: 'desk.py', content: code('desk.py') }]);
+    await box.writeFiles([{ path: ROOT + '/browser.py', content: code('browser.py') }, { path: ROOT + '/desk.py', content: code('desk.py') }]);
     // A session that ended without warning leaves this behind, and Chromium would refuse the profile.
     await box.runCommand('bash', ['-c', `rm -f ${ROOT}/.profile/Singleton*; pkill -f desk.py; pkill -f browser.py; true`]);
     const py = `${ROOT}/.v/bin/python`;

@@ -57,7 +57,7 @@ async function connect(): Promise<Db> {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (url) {
     const { Pool } = await import('pg');
-    const pool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 5000 });
+    const pool = new Pool({ connectionString: url.replace(/sslmode=(require|prefer|verify-ca)\b/, 'sslmode=verify-full'), max: 5, idleTimeoutMillis: 5000 });
     attachDatabasePool(pool);
     const db: Db = {
       q: async (sql, params) => (await pool.query(sql, params as any[])).rows,
