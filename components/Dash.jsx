@@ -105,8 +105,8 @@ export function Dash({ first }) {
     const t = setInterval(() => document.hidden || load(), busy ? 3000 : 30_000);
     return () => clearInterval(t);
   }, [busy, load]);
-  const out = async () => {
-    await api('auth/out', 'POST').catch(() => {});
+  const out = async (all) => {
+    await api('auth/out', 'POST', { all }).catch(() => {});
     location.href = '/';
   };
   const NAV = [['home', '/app', 'Tasks', P.tasks], ['schedule', '/app/schedule', 'Schedule', P.sched], ['workers', '/app/workers', 'Workers', P.workers], ['computer', '/app/computer', 'Computer', P.pc], ['files', '/app/files', 'Files', P.file], ['apps', '/app/apps', 'Apps', P.apps], ['memory', '/app/memory', 'Memory', P.mem], ['balance', '/app/balance', 'Balance', P.pay]];
@@ -513,7 +513,7 @@ function Account({ d, load, out }) {
   return <div className="pg"><h1>Account</h1>
     <form className="card" onSubmit={async (e) => { e.preventDefault(); try { await api('me', 'PATCH', { name }); await load(); setNote('Saved.'); } catch (x) { setNote(x.message); } }} style={{ padding: 22, marginTop: 26, maxWidth: 620 }}><label htmlFor="an" style={{ display: 'block', marginBottom: 7 }}>Your name</label><div style={{ display: 'flex', gap: 9 }}><input id="an" className="in" maxLength={40} value={name} onChange={(e) => { setName(e.target.value); setNote(''); }} /><button className="b btn" type="submit" disabled={!name.trim() || name === d.user.name} style={{ height: 48, borderRadius: 12 }}>Save</button></div><p role="status" className="mu sm" style={{ minHeight: 22, marginTop: 6 }}>{note}</p>
       {ways.map((w) => <div key={w.value} className="ln" style={{ padding: '11px 0' }}><div className="mu sm">{WAY[w.kind]}</div><div style={{ overflowWrap: 'anywhere' }}>{w.value}</div></div>)}
-      <button className="b btn gh" type="button" onClick={out} style={{ marginTop: 12 }}><Ic d={P.out} />Sign out</button></form>
+      <button className="b btn gh" type="button" onClick={() => out(false)} style={{ marginTop: 12 }}><Ic d={P.out} />Sign out</button> <button className="b btn gh" type="button" onClick={() => out(true)} style={{ marginTop: 12 }}>Sign out on every device</button></form>
     <div className="card" style={{ padding: 22, marginTop: 14, maxWidth: 620 }}><h2 style={{ marginBottom: 4 }}>Delete account</h2><p className="mu">Your tasks, files, memory, connected apps and the {usd(d.balance)} on your balance are gone at once. This cannot be undone.</p>
       {sure === null ? <button className="b btn gh" onClick={() => setSure('')} style={{ marginTop: 14 }}>Delete my account</button>
         : <form onSubmit={async (e) => { e.preventDefault(); try { await api('me', 'DELETE', { name: sure }); location.href = '/'; } catch (x) { setNote(x.message); } }} style={{ marginTop: 14 }}><label htmlFor="dn" style={{ display: 'block', marginBottom: 7 }}>Type "{d.user.name}" to delete everything</label><div style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}><input id="dn" className="in" autoComplete="off" value={sure} onChange={(e) => setSure(e.target.value)} style={{ flex: '1 1 200px', width: 'auto' }} /><button className="b btn" type="submit" disabled={sure !== d.user.name} style={{ height: 48 }}>Delete</button><button className="b btn gh" type="button" onClick={() => setSure(null)} style={{ height: 48 }}>Keep it</button></div></form>}</div>

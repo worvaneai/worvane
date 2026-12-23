@@ -1,7 +1,7 @@
 import { signOut } from '@/lib/auth';
-import { route } from '@/lib/http';
+import { body, route } from '@/lib/http';
 
-export const POST = route(async () => {
-  await signOut();
+export const POST = route(async (req) => {
+  await signOut((await body(req)).all === true);
   return { ok: true };
 });

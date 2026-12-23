@@ -56,8 +56,8 @@ test('workers use the browser with its sign-ins only when allowed', async () => 
   const u = await person(5); let v: any = await on(u);
   const hand = (a: object) => fetch(`${v.way.browser}/hand?t=${v.way.token}`, { method: 'POST', body: JSON.stringify(a) });
   await hand({ do: 'hold', on: true }); await hand({ do: 'go', url: 'http://127.0.0.1:8954/in' }); await hand({ do: 'go', url: 'file:///etc/passwd' }); assert.match(((await (await hand({ do: 'hold', on: false })).json()) as any).url, /8954\/in/);
-  const ask = async () => { script.work = [call('open', { url: 'http://127.0.0.1:8954/' }), say('ok')]; script.asks = []; const t = await startTask(u, 'assistant', 'Look at my page'); await t.work(); assert.equal(((await taskView(u, t.id)) as any).status, 'done'); return script.asks[1]; };
+  const ask = async (words = 'Look at my page http://127.0.0.1:8954/') => { script.work = [call('open', { url: 'http://127.0.0.1:8954/' }), say('ok')]; script.asks = []; const t = await startTask(u, 'assistant', words); await t.work(); assert.equal(((await taskView(u, t.id)) as any).status, 'done'); return script.asks[1]; };
   assert.match(await ask(), /Please sign in/);
-  await setDesk(u, { workers: true }); assert.match(await ask(), /Hello Maya/); assert.match(await ask(), /Hello Maya/, 'given back after each task');
+  await setDesk(u, { workers: true }); assert.match(await ask(), /Hello Maya/); assert.match(await ask('Look around'), /was not opened, because/, 'nobody named that address'); assert.match(await ask(), /Hello Maya/, 'given back after each task');
   await turnOff(u); v = await on(u); assert.match(await ask(), /Hello Maya/, 'still signed in after it was off');
 });

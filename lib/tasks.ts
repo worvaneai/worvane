@@ -17,6 +17,7 @@ import { ROLES, ownRole } from './roles';
 import { BIG_MICROS, OWN_MICROS, WORKERS, canBeBig, nextRun, type Spec } from './workers';
 
 const DAY = 86_400_000;
+const FAILS_DAY = 15;
 export const EVERY = [120, 360, 1440] as const;
 /** Coins and wallets are read without a model, so more often. */
 export const QUICK_EVERY = [5, 10, 60, 1440] as const;
@@ -44,8 +45,10 @@ async function underDailyCap(big = false) {
   if (r.n >= cap * 0.8) void alarm('CAP', `Most of the daily limit of $${cap} is used. Above it, new tasks are refused until tomorrow. You can raise it on your owner page.`);
 }
 async function notTooMany(userId: string) {
-  const [r] = await q(`select count(*)::int as n from runs r join tasks t on t.id = r.task_id where t.user_id = $1 and r.status = 'working'`, [userId]);
+  const [r] = await q(`select count(*) filter (where r.status = 'working')::int as n, count(*) filter (where r.status = 'failed')::int as bad from runs r join tasks t on t.id = r.task_id where t.user_id = $1 and (r.status = 'working' or r.created_at > now() - interval '1 day')`, [userId]);
   if (r.n >= 3) throw new Say('Three tasks are already running. Wait for one to finish.', 429);
+  // A failed task is paid back, but it still cost something, so it cannot be repeated without end.
+  if (r.bad >= FAILS_DAY) throw new Say('Many of your tasks did not work today, so new ones wait until tomorrow. Write to us on the Help page and we will look into it.', 429);
 }
 
 type RoleSet = { about: string; web?: boolean; check?: boolean; desk?: boolean; documents?: boolean; apps: string[] };
@@ -194,7 +197,9 @@ async function brief(userId: string, taskId: string, runId: string, worker: stri
     files.length ? 'Files: ' + files.map((f) => f.name).join(', ') : '',
     past.length ? 'Earlier in this chat:\n' + past.reverse().map((p) => `User: ${p.ask}\nYou: ${p.answer.slice(0, 3000)}`).join('\n\n') : '',
   ].filter(Boolean).join('\n\n');
-  return { w, role, mem, facts, tools: apps.tools, files: files.map((f) => ({ name: f.name as string, data: Buffer.from(f.data) })) };
+  // Anything that others may have written to, or that is nobody else's business.
+  const sealed = !!apps.names.length || !!files.length || (!!role.apps.length && !!past.length);
+  return { w, role, mem, facts, sealed, said: [...mem.map((m) => m.line as string), ...past.map((p) => p.ask as string)], tools: apps.tools, files: files.map((f) => ({ name: f.name as string, data: Buffer.from(f.data) })) };
 }
 /** Files and pictures of a run on their way to the database. */
 const keep = (userId: string, taskId: string, runId: string, names = new Set<string>(), shift = 0) => ({
@@ -221,13 +226,14 @@ async function perform(userId: string, taskId: string, runId: string, x: Extra =
   if (!task) return;
   const ask: string = task.ask;
   try {
-    const { w, role, mem, facts, tools, files } = await brief(userId, taskId, runId, task.worker);
+    const { w, role, mem, facts, tools, files, said, sealed } = await brief(userId, taskId, runId, task.worker);
     const r = await work({
       role: { about: role.about, web: role.web, check: role.check, tools },
       desk: role.desk,
       lend: role.web ? () => lendBrowser(userId) : undefined,
       documents: role.documents,
       ask: `${facts}\n\nThe request now:\n${ask}`,
+      said: [ask, ...said], sealed,
       files,
       maxUsd: (w.micros / 1e6) * 0.85,
       onStep(s) {
@@ -301,7 +307,7 @@ export async function performBig(userId: string, taskId: string, runId: string) 
       }
       steps.push(head);
       save();
-      const { role, facts, tools, files } = await brief(userId, taskId, runId, task.worker);
+      const { role, facts, tools, files, said, sealed } = await brief(userId, taskId, runId, task.worker);
       const before = parts.slice(0, i).filter((p) => p.note).map((p) => `## ${p.title}\n${p.note!.slice(0, 5000)}`).join('\n\n');
       const base = steps.length;
       // Work on a file from an earlier part gives a newer version of it.
@@ -309,7 +315,7 @@ export async function performBig(userId: string, taskId: string, runId: string) 
       const k = keep(userId, taskId, runId, new Set(), i * 100);
       const r = await work({
         role: { about: `${role.about}\nYou are doing one part of a bigger job. Do only this part and report everything the next worker needs: numbers, names, dates and addresses.`, web: role.web, check: role.check, tools },
-        desk: role.desk, documents: role.documents, alone: true, files,
+        desk: role.desk, documents: role.documents, alone: true, files, said: [ask, ...said], sealed,
         ask: `${facts}\n\nThe whole request, for context only:\n${ask}${before ? `\n\nWhat earlier parts found:\n${before.slice(-16_000)}` : ''}\n\nThe request now:\n${part.job}`,
         maxUsd: Math.min(0.12, Math.max(0.02, (budget - 0.03 - now.usd) / parts.slice(i).filter((p) => !p.state).length)),
         onStep(s) {

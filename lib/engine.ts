@@ -2,6 +2,7 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { Output, generateText, tool, type LanguageModel, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { cut, openComputer, type Computer, type FileIn, type Live } from '../worker/computer';
+import { Known, STRANGE } from '../worker/guard';
 import { Watch, check, plan, readDirect, type Seen } from '../worker/monitor';
 import { searchWeb } from '../worker/search';
 import { computerCost, runTask, type Role, type StepNote } from '../worker/worker';
@@ -19,6 +20,10 @@ export interface Job {
   /** Written pages can be saved as a document. */
   documents?: boolean;
   ask: string;
+  /** The user's own words, without anything a model or somebody else wrote. */
+  said?: string[];
+  /** The worker can see private things, so it only opens addresses it was given. */
+  sealed?: boolean;
   files: FileIn[];
   maxUsd: number;
   onStep(s: StepNote): void;
@@ -41,7 +46,8 @@ export interface Done {
 interface Parts {
   model(effort: 'low' | 'none'): LanguageModel;
   search(q: string): ReturnType<typeof searchWeb>;
-  open(): Promise<Computer>;
+  /** A computer without a network cannot send anything anywhere. */
+  open(offline?: boolean): Promise<Computer>;
   direct(url: string): Promise<string>;
 }
 function key() {
@@ -53,7 +59,7 @@ const real: Parts = {
   // Only providers that do not keep or train on what is sent.
   model: (effort) => createOpenRouter({ apiKey: key(), appName: 'Worvane' }).chat(MODEL, { usage: { include: true }, reasoning: { effort }, provider: { data_collection: 'deny' } }),
   search: (s) => searchWeb(s, key()),
-  open: async () => openComputer(await imageId()),
+  open: async (offline) => openComputer(await imageId(), offline),
   direct: (url) => readDirect(url),
 };
 const g = globalThis as unknown as { __worvaneParts?: Partial<Parts> };
@@ -66,18 +72,29 @@ const TEXT = /\.(txt|md|csv|tsv|json|html?|xml|ya?ml|log)$/i;
 export async function work(o: Job): Promise<Done> {
   const p = parts();
   let box: Promise<Computer> | undefined;
+  let shut: Promise<Computer> | undefined;
+  const known = new Known();
+  for (const s of o.said ?? []) known.told(s);
+  let sealed = !!o.sealed;
   let opens = 0;
   let live = false;
   let put = false;
   const before = new Map<string, string>();
   /** The computer starts when the worker first needs it, so a task without one costs less. */
   const pc = () => (box ??= p.open());
+  /** Files and programs get a computer of their own, without a network: a file can hold orders for the program too. */
+  const safe = () => (shut ??= p.open(true));
   let lent: Promise<Computer | undefined> | undefined;
   /** The computer whose browser the worker uses. */
-  const screen = async () => (await (lent ??= o.lend?.().catch(() => undefined) ?? Promise.resolve(undefined))) ?? pc();
+  const screen = async () => {
+    const own = await (lent ??= o.lend?.().catch(() => undefined) ?? Promise.resolve(undefined));
+    // The user may be signed in there, so what it shows is private.
+    if (own) sealed = true;
+    return own ?? pc();
+  };
   /** The user's files are on the computer from the first moment a program runs. */
   const desk = async () => {
-    const c = await pc();
+    const c = await safe();
     if (!put) {
       put = true;
       await c.put!(o.files);
@@ -94,7 +111,12 @@ export async function work(o: Job): Promise<Done> {
   const computer: Computer = {
     async act(a) {
       const c = await screen();
+      if (a.do === 'open') {
+        if (sealed && !known.has(a.url)) return STRANGE;
+        a = { ...a, url: a.url.replace(/#.*$/s, '') };
+      }
       const text = await c.act(a);
+      if (!text.startsWith('ERROR')) known.read(text, a.do === 'open' ? '' : a.text);
       await showLive(c);
       const at = text.lastIndexOf('WHAT YOU ASKED FOR\n');
       const status = Number((at < 0 ? text : text.slice(at + 19)).match(/^\[(\d+)\]/)?.[1]);
@@ -108,7 +130,17 @@ export async function work(o: Job): Promise<Done> {
     close: async () => ({ cpuMs: 0, ms: 0 }),
   };
 
-  const tools: ToolSet = { ...o.role.tools };
+  const tools: ToolSet = Object.fromEntries(Object.entries(o.role.tools ?? {}).map(([name, t]) => [name, { ...t, execute: async (input: any, x: any) => {
+    const r = await (t as any).execute(input, x);
+    known.read(typeof r === 'string' ? r : JSON.stringify(r) ?? '', JSON.stringify(input));
+    return r;
+  } }])) as ToolSet;
+  const search = async (s: string) => {
+    const r = await p.search(s);
+    // Only the list of addresses that the search itself gives, not the words around it.
+    known.read(r.text.split('ADDRESSES\n')[1] ?? '', s);
+    return r;
+  };
   if (o.role.web && !o.alone) {
     tools.hand_over = tool({
       description: 'Ask the user to take the mouse for one step that only they can do, such as signing in or proving they are human. Open the page first. Use it at most once, and only when the task cannot be done without it.',
@@ -135,7 +167,11 @@ export async function work(o: Job): Promise<Done> {
       execute: async ({ name, sheet }) => {
         const f = o.files.find((x) => x.name === name) ?? o.files.find((x) => x.name.toLowerCase().includes(name.toLowerCase()));
         if (!f) throw new Error('There is no such file. Files: ' + o.files.map((x) => x.name).join(', '));
-        if (TEXT.test(f.name) && !/\.(csv|tsv)$/i.test(f.name)) return cut(f.data.toString('utf8'), 24_000);
+        if (TEXT.test(f.name) && !/\.(csv|tsv)$/i.test(f.name)) {
+          const t = cut(f.data.toString('utf8'), 24_000);
+          known.read(t);
+          return t;
+        }
         const c = await desk();
         const r = await c.sh!('python', ['../files.py', 'read', f.name, ...(sheet ? [sheet] : [])], 60_000);
         if (r.code !== 0) throw new Error('The file could not be read. ' + r.out.trim().split('\n').at(-1)?.slice(0, 200));
@@ -178,9 +214,9 @@ export async function work(o: Job): Promise<Done> {
   let r;
   let used = { cpuMs: 0, ms: 0 };
   try {
-    r = await runTask({ ask: o.ask, id: MODEL, role: { ...o.role, tools }, model: p.model('low'), plain: p.model('none'), search: p.search, computer, onStep: o.onStep, maxUsd: o.maxUsd, maxMs: o.desk || o.documents ? 240_000 : undefined });
+    r = await runTask({ ask: o.ask, id: MODEL, role: { ...o.role, tools }, model: p.model('low'), plain: p.model('none'), search, computer, onStep: o.onStep, maxUsd: o.maxUsd, maxMs: o.desk || o.documents ? 240_000 : undefined });
     if (put) {
-      const c = await pc();
+      const c = await safe();
       const made = (await c.list!()).filter((f) => before.get(f.name) !== f.size + ' ' + f.at && f.size > 0 && f.size <= MOST).slice(0, 8);
       for (const f of made) {
         const data = await c.get!(f.name);
@@ -190,9 +226,9 @@ export async function work(o: Job): Promise<Done> {
   } finally {
     if (live) await o.onLive(null).catch(() => {});
     await lent?.then((c) => c?.close()).catch(() => {});
-    if (box) used = await box.then((c) => c.close()).catch(() => used);
+    for (const b of [box, shut]) if (b) await b.then((c) => c.close()).then((u) => { used = { cpuMs: used.cpuMs + u.cpuMs, ms: used.ms + Math.max(60_000, u.ms) }; }).catch(() => {});
   }
-  return { answer: r.answer, error: r.error, checked: r.checked, usd: r.aiUsd + (box ? computerCost(used.cpuMs, used.ms) : 0) };
+  return { answer: r.answer, error: r.error, checked: r.checked, usd: r.aiUsd + (box || shut ? computerCost(used.cpuMs, used.ms) : 0) };
 }
 
 /** Splits a big request into parts that one worker can each finish in a few minutes. */

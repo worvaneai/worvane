@@ -58,3 +58,7 @@ A network without its key and treasury address does not show up on the Balance p
 `lib/desk.ts` runs users' own computers: on, off, the bill every few minutes, off after 30 minutes without use, a fresh start once a day because Vercel ends a session after 24 hours. `lib/host.ts` is the part that talks to Vercel. Rates are in `RATE`.
 
 Offering Claude Code to users asks for this (code.claude.com/docs/en/legal-and-compliance): agree to Anthropic's Commercial Terms, install it unmodified, never switch off a way to sign in, let every user sign in with their own account or key, name it only in plain text and use no logo.
+
+## Private things and the open web
+
+A worker that can see private things (a connected app, a file, the user's own browser) only opens addresses that the user, a search or something it read gave it (`worker/guard.ts`). Files and programs run on a second computer without a network. Both are there because a hidden line in an invitation or a shared note can give a model orders. Keep both when you add a tool: whatever a new tool returns has to go through `known.read`, and nothing may send text to an address the worker made up.

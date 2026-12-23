@@ -12,6 +12,8 @@ export const POST = route(async (req) => {
   }
   await limit(`mail:${ip(req.headers)}`, 10, 3600);
   await limit(`mail:${email}`, 4, 900);
+  // Each code allows five guesses, so the codes for one address are counted by the day as well.
+  await limit(`mailday:${email}`, 12, 86_400);
   await sendCode(email);
   return { sent: true };
 });

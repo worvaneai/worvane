@@ -26,7 +26,7 @@ async function handle(u: any) {
   const chat = String(m?.chat?.id ?? c?.message?.chat?.id ?? '');
   // Only private chats, so that nobody in a group can use another person's account.
   if (!chat || (m?.chat ?? c?.message?.chat)?.type !== 'private') return;
-  const say = (text: string) => telegram('sendMessage', { chat_id: chat, text });
+  const say = (text: string) => telegram('sendMessage', { chat_id: chat, text, link_preview_options: { is_disabled: true } });
   const owner = async () => (await q(`select user_id from chats where kind = 'telegram' and chat = $1`, [chat]))[0]?.user_id as string | undefined;
   if (c) {
     const me = await owner();
@@ -43,7 +43,8 @@ async function handle(u: any) {
     const [p] = await q(`delete from proofs where id = $1 and kind = 'telegram' and expires_at > now() returning value`, ['tg:' + code]);
     if (!p) return say('That link ran out. Open a new one on the Apps page.');
     await q(`insert into chats (kind, chat, user_id) values ('telegram', $1, $2) on conflict (kind, chat) do update set user_id = excluded.user_id`, [chat, p.value]);
-    return say('You are connected. Write what you need, and a worker starts on it.');
+    const [who] = await q('select name from users where id = $1', [p.value]);
+    return say(`You are connected to the Worvane account of ${who?.name || 'someone without a name'}. Write what you need, and a worker starts on it.\n\nNot your account? Then do not write here, and block this chat.`);
   }
   const me = await owner();
   if (!me) return say('Connect this chat first: open the Apps page in your Worvane dashboard and choose Telegram.');

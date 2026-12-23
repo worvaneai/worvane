@@ -122,14 +122,14 @@ export async function computerOn(m: Machine, port = PORT, chrome: string[] = [])
 export const cut = (s: string, most = 9000) => (s.length <= most ? s : s.slice(0, most * 0.7) + '\n... cut ...\n' + s.slice(-most * 0.3));
 
 /** Starts a fresh cloud computer. It holds no keys and is thrown away after the task. */
-export async function openComputer(image: string, minutes = 13): Promise<Computer> {
+export async function openComputer(image: string, offline = false, minutes = 13): Promise<Computer> {
   const box = await Sandbox.create({
     source: { type: 'snapshot', snapshotId: image },
     persistent: false,
     timeout: minutes * 60_000,
-    ports: [Number(PORT)],
+    ports: offline ? [] : [Number(PORT)],
     resources: { vcpus: 2 },
-    networkPolicy: { allow: ['*'], subnets: { deny: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16'] } },
+    networkPolicy: offline ? 'deny-all' : { allow: ['*'], subnets: { deny: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16'] } },
   });
   const root = '/vercel/sandbox';
   // The lasting image keeps Chromium in its own folder. The first one had it in the usual place.

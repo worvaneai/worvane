@@ -41,10 +41,11 @@ async function openSession(userId: string) {
   await q(`insert into sessions (hash, user_id, expires_at) values ($1, $2, now() + $3 * interval '1 day')`, [sha(token), userId, DAYS]);
   (await cookies()).set(COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: DAYS * 86_400 });
 }
-export async function signOut() {
+export async function signOut(everywhere = false) {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
-  if (token) await q('delete from sessions where hash = $1', [sha(token)]);
+  if (token && everywhere) await q('delete from sessions where user_id = (select user_id from sessions where hash = $1 and expires_at > now())', [sha(token)]);
+  else if (token) await q('delete from sessions where hash = $1', [sha(token)]);
   jar.delete(COOKIE);
 }
 
