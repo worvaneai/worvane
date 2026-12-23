@@ -11,7 +11,7 @@ createServer((q, r) => { r.setHeader('content-type', 'text/html'); const page = 
 let turn: any[] = [], last = '';
 const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const sample = (f: string) => readFileSync('sample/' + f);
-made.picture = sample('boats.jpg'); made.clip = sample('boats.mp4');
+made.picture = sample('boats.jpg'); made.clip = sample('boats.mp4'); made.order = { allowed: true, why: '', order: 'Paper boats drift down a rain-filled street at dusk, seen from above.', name: 'Paper boats in the rain' };
 const plans: [RegExp, () => any[]][] = [
   [/bakery/, () => [...['index.html', 'style.css', 'app.js'].map((f) => call('write_file', { path: f, content: sample(f).toString() })), call('look', {}), say('Your page is ready: one big first screen, the shelf with a small order bag, and the opening hours. The order button opens an email.\n\nFill in your address and your real email. The prices are examples.')]],
   [/heading/, () => [call('edit_file', { path: 'index.html', find: 'Warm<br>at seven', replace: 'Fresh<br>at seven' }), say('The first screen now says "Fresh at seven".')]],
