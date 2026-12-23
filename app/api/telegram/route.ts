@@ -41,13 +41,13 @@ async function handle(u: any) {
   const code = text.match(/^\/start ([\w-]{10,40})$/)?.[1];
   if (code) {
     const [p] = await q(`delete from proofs where id = $1 and kind = 'telegram' and expires_at > now() returning value`, ['tg:' + code]);
-    if (!p) return say('That link ran out. Open a new one on the Apps page.');
+    if (!p) return say('That link ran out. In Worvane, open Apps and press Connect next to Telegram again.');
     await q(`insert into chats (kind, chat, user_id) values ('telegram', $1, $2) on conflict (kind, chat) do update set user_id = excluded.user_id`, [chat, p.value]);
     const [who] = await q('select name from users where id = $1', [p.value]);
     return say(`You are connected to the Worvane account of ${who?.name || 'someone without a name'}. Write what you need, and a worker starts on it.\n\nNot your account? Then do not write here, and block this chat.`);
   }
   const me = await owner();
-  if (!me) return say('Connect this chat first: open the Apps page in your Worvane dashboard and choose Telegram.');
+  if (!me) return say('This chat is not connected to a Worvane account yet.\n\n1. Open Worvane in the browser where you are signed in.\n2. Open the menu and choose Apps.\n3. Press Connect next to Telegram.\n\nThat brings you back here. Then press Start.');
   if (!text || text.startsWith('/')) return say('Write what you need, for example: compare three e-readers under $150.');
   try {
     await limit(`task:${me}`, 30, 3600);

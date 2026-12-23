@@ -89,17 +89,19 @@ export function Apps({ d }) {
   const open = a?.apps.filter((x) => x.ready || x.connected) ?? [], later = a?.apps.filter((x) => !x.ready && !x.connected) ?? [];
   const users = (id) => ['assistant', ...d.workers.filter((w) => w.uses.includes(id)).map((w) => 'my:' + w.id)];
   const cut = (k) => <button className="b btn gh" style={small} onClick={() => act('DELETE', { app: k })}>Disconnect</button>;
-  return <div className="pg"><h1>Apps</h1><p className="ld">Your workers read what you connect. Before they send or change anything, they ask you.</p>
-    {note && <p role="status" className="ask" style={{ marginTop: 18 }}>{note}</p>}
-    {a && <>{open.length > 0 && <div style={{ marginTop: 44 }}>{open.map((x) => x.connected
+  const list = a && <>{open.length > 0 && <div style={{ marginTop: 44 }}>{open.map((x) => x.connected
         ? row(x.id, x.icon, x.name, x.on ? <>{x.can}{x.label && `. ${x.label}`}<span style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 9 }}>{users(x.id).slice(0, 5).map((u) => <Seal key={u} id={u} size={19} />)}<span className="cut">Used by {users(x.id).slice(0, 2).map((u) => workerOf(d, u).name).join(' and ')}{users(x.id).length > 2 && ` and ${users(x.id).length - 2} more`}</span></span></> : 'Off. No worker can open it.', <>{cut(x.id)}<button className="sw" role="switch" aria-checked={x.on} aria-label={x.name} onClick={() => act('PATCH', { app: x.id, on: !x.on })} /></>, null)
         : row(x.id, x.icon, x.name, x.can, <a className="b btn" style={small} href={'/api/connect?app=' + x.id}>Connect</a>, SAY[x.id]))}</div>}
-      {later.length > 0 && <p className="mu" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 22px', marginTop: open.length ? 26 : 44, fontSize: 17 }}>Opening later{later.map((x) => <span key={x.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 9, color: 'var(--sf)' }}><span style={{ display: 'grid', placeItems: 'center', width: 30, height: 30, borderRadius: 4, background: '#fff' }}><img src={`/a/${x.icon}.svg`} alt="" width="17" height="17" /></span>{x.name}</span>)}</p>}
-      <h2 className="bg">Your workers in your pocket</h2>
+      {later.length > 0 && <p className="mu" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 22px', marginTop: open.length ? 26 : 44, fontSize: 17 }}>Opening later{later.map((x) => <span key={x.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 9, color: 'var(--sf)' }}><span style={{ display: 'grid', placeItems: 'center', width: 30, height: 30, borderRadius: 4, background: '#fff' }}><img src={`/a/${x.icon}.svg`} alt="" width="17" height="17" /></span>{x.name}</span>)}</p>}</>;
+  // While no app is open yet, Telegram and Discord come first: they are what a person can connect.
+  const pocket = a && <><h2 className="bg">Your workers in your pocket</h2>
       <div className="pock"><div>{row('tg', 'telegram', 'Telegram', a.telegram.linked ? 'Connected. Alerts and approvals reach you there.' : a.telegram.ready ? 'Send a task from your phone, get alerts and approve there.' : 'Opens later', a.telegram.linked ? cut('telegram') : a.telegram.ready && <button className="b btn" style={small} onClick={tg}>Connect</button>, a.telegram.linked ? null : undefined)}
         {row('dc', 'discord', 'Discord', a.discord.linked ? (a.discord.reach ? 'Connected. Alerts and approvals reach you there.' : 'Connected. Discord does not let us write to you first, so type /waiting there to see approvals.') : a.discord.ready ? 'Type /ask in any chat, with a file if you like, and approve there.' : 'Opens later', a.discord.linked ? cut('discord') : a.discord.ready && !dc && <button className="b btn" style={small} onClick={async () => setDc((await act('POST', { discord: true })) ?? null)}>Connect</button>, a.discord.linked ? null : undefined)}
         {dc && !a.discord.linked && <LinkDiscord dc={dc} load={load} close={() => setDc(null)} />}</div>
-        <div className="cht" role="img" aria-label="Example of a chat: you ask for an hour with Sam, Assistant proposes a time, and you approve it with a button."><p className="i">Find an hour with Sam on Thursday</p><p>You are both free at 14:00. Should I invite Sam?</p><span className="k"><span>Approve</span><span>Reject</span></span><p>Done. The invitation is sent.</p></div></div></>}
+        <div className="cht" role="img" aria-label="Example of a chat: you ask for an hour with Sam, Assistant proposes a time, and you approve it with a button."><p className="i">Find an hour with Sam on Thursday</p><p>You are both free at 14:00. Should I invite Sam?</p><span className="k"><span>Approve</span><span>Reject</span></span><p>Done. The invitation is sent.</p></div></div></>;
+  return <div className="pg"><h1>Apps</h1><p className="ld">Your workers read what you connect. Before they send or change anything, they ask you.</p>
+    {note && <p role="status" className="ask" style={{ marginTop: 18 }}>{note}</p>}
+    {a && (open.length > 0 ? <>{list}{pocket}</> : <>{pocket}{list}</>)}
   </div>;
 }
 /** Two steps, because only the person themselves can add an app to their Discord account. */

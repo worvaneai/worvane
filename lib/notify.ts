@@ -15,18 +15,19 @@ export async function telegramApp(fresh = false): Promise<Bot | undefined> {
 }
 /** Telegram sends this back with every message, so we know who is calling. Only the token can make it. */
 export const telegramSecret = () => createHash('sha256').update('worvane telegram ' + process.env.TELEGRAM_BOT_TOKEN).digest('hex');
-/** Tells Telegram where to send messages. Again when the token or the address changes. */
+const ABOUT = 'Give a Worvane worker a task, get alerts, and approve what it wants to send.\n\nTo begin, open Worvane in your browser, go to Apps and press Connect next to Telegram.';
+/** Tells Telegram where to send messages. Again when the token, the address or the description changes. */
 export async function tendTelegram() {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const site = process.env.SITE_URL?.replace(/\/+$/, '');
   if (!token || !site?.startsWith('https://')) return;
-  const want = createHash('sha256').update(JSON.stringify([token, site])).digest('hex');
+  const want = createHash('sha256').update(JSON.stringify([token, site, ABOUT])).digest('hex');
   if ((await telegramApp(true))?.done === want) return;
   const [mine] = await q(`insert into settings (key, value) values ('telegram-setup', now()::text) on conflict (key) do update set value = excluded.value where settings.value::timestamptz < now() - interval '5 minutes' returning key`);
   if (!mine) return;
   const me = await telegram('getMe', {});
   await telegram('setWebhook', { url: `${site}/api/telegram`, secret_token: telegramSecret(), allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
-  await telegram('setMyDescription', { description: 'Give a Worvane worker a task, get alerts, and approve what it wants to send. Connect your account on the Apps page first.' });
+  await telegram('setMyDescription', { description: ABOUT });
   const app = { name: String(me.result.username), done: want };
   await q(`insert into settings (key, value) values ('telegram', $1) on conflict (key) do update set value = excluded.value`, [JSON.stringify(app)]);
   bot = { app, at: Date.now() };
