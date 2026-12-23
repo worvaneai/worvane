@@ -41,7 +41,7 @@ create table if not exists approvals (id text primary key, user_id text not null
 create index if not exists approvals_user on approvals (user_id, status);
 create table if not exists plans (task_id text primary key references tasks(id) on delete cascade, ask text not null, spec jsonb not null, tz text not null, is_on boolean not null default true, next_at timestamptz not null, locked_until timestamptz, note text);
 create index if not exists plans_due on plans (next_at) where is_on;
-create table if not exists chats (kind text not null, chat text not null, user_id text not null references users(id) on delete cascade, at timestamptz not null default now(), primary key (kind, chat));
+create table if not exists chats (kind text not null, chat text not null, user_id text not null references users(id) on delete cascade, reach boolean not null default true, at timestamptz not null default now(), primary key (kind, chat));
 create table if not exists memory (id text primary key, user_id text not null references users(id) on delete cascade, line text not null, at timestamptz not null default now());
 `;
 

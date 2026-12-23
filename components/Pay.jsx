@@ -39,7 +39,7 @@ export function AddMoney({ load }) {
     try { await fn(); } catch (e) { setErr(e.message); }
     setBusy('');
   };
-  const copy = (k, v) => navigator.clipboard?.writeText(v).then(() => { setCopied(k); setTimeout(setCopied, 1600, ''); });
+  const copy = (k, v) => navigator.clipboard?.writeText(v).then(() => { setCopied(k); setTimeout(setCopied, 1600, ''); }, () => {});
   if (!chains) return <p style={NOTE}>Loading</p>;
   if (!chains.length) return <><div style={{ fontWeight: 500 }}>Adding money opens soon</div><p style={{ ...NOTE, fontSize: 16, marginTop: 4 }}>You will be able to add $5, $20 or $50 with any of these.</p><div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 20px', marginTop: 16 }}>{Object.keys(COINS).map((c) => <span key={c} style={{ display: 'flex', alignItems: 'center', gap: 8 }}><img src={`/a/${c.toLowerCase()}.svg`} alt="" width="24" height="24" />{c}</span>)}</div></>;
   if (state === 'paid') return <div role="status"><div style={{ fontSize: 20, fontWeight: 500 }}>${o.usd} is on your balance</div><button className="b btn gh" onClick={() => { setO(null); setState(''); setTx(''); }} style={{ marginTop: 14 }}>Add more</button></div>;

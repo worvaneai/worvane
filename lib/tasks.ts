@@ -9,6 +9,7 @@ import { ensureImage } from './image';
 import { flow } from './flow';
 import { charge, refund } from './money';
 import { checkOrders } from './pay';
+import { tendDiscord } from './discord';
 import { notify } from './notify';
 import { ROLES, ownRole } from './roles';
 import { OWN_MICROS, WORKERS, nextRun, type Spec } from './workers';
@@ -53,7 +54,10 @@ export interface Extra {
   files?: string[];
   spec?: Spec;
   tz?: string;
-  via?: 'web' | 'telegram';
+  /** Where the task came from. Discord answers under the command itself, so nothing else is sent there. */
+  via?: 'web' | 'telegram' | 'discord';
+  /** Called when the worker needs the user for one step. */
+  onHelp?: (reason: string, task: string) => Promise<void>;
 }
 
 /** Books the task and takes the money. "work" is what still has to happen after the answer went out. */
@@ -80,7 +84,7 @@ export async function startTask(userId: string, worker: string, ask: string, x: 
     await attach(t, userId, id, run, worker === 'monitor' ? [] : (x.files ?? []));
     if (next) await t('insert into plans (task_id, ask, spec, tz, next_at) values ($1, $2, $3::jsonb, $4, $5)', [id, ask, JSON.stringify(x.spec), x.tz ?? 'UTC', iso(next)]);
   });
-  return { id, work: async () => void (await (worker === 'monitor' ? setUpWatch(userId, id, run, ask) : perform(userId, id, run))) };
+  return { id, work: async () => void (await (worker === 'monitor' ? setUpWatch(userId, id, run, ask) : perform(userId, id, run, x))) };
 }
 
 /** Another message in a task. It is a new run with its own price. */
@@ -126,7 +130,8 @@ const settle = (t: Q, taskId: string, status?: string) =>
        when $2::text is not null and $2::text <> 'failed' then $2::text else 'done' end
      where id = $1`, [taskId, status ?? null]);
 
-async function perform(userId: string, taskId: string, runId: string) {
+async function perform(userId: string, taskId: string, runId: string, x: Extra = {}) {
+  const skip = x.via === 'discord' ? x.via : undefined;
   const steps: StepNote[] = [];
   // One write at a time, always with the newest list.
   let saving: Promise<unknown> = Promise.resolve();
@@ -139,7 +144,7 @@ async function perform(userId: string, taskId: string, runId: string) {
       return q(`update runs set steps = $2::jsonb where id = $1 and status = 'working'`, [runId, JSON.stringify(steps)]);
     }).catch((e) => console.error('STEP', String(e).slice(0, 200)));
   };
-  const [task] = await q('select t.worker, t.title, t.via, r.ask from tasks t join runs r on r.task_id = t.id where t.id = $1 and r.id = $2', [taskId, runId]);
+  const [task] = await q('select t.worker, t.title, t.via, r.ask, exists (select 1 from plans where task_id = t.id) as planned from tasks t join runs r on r.task_id = t.id where t.id = $1 and r.id = $2', [taskId, runId]);
   if (!task) return;
   const ask: string = task.ask;
   try {
@@ -186,6 +191,11 @@ async function perform(userId: string, taskId: string, runId: string) {
         names.add(name);
         await q('insert into files (id, user_id, task_id, run_id, name, size, data, made) values ($1, $2, $3, $4, $5, $6, $7, true)', [newId(), userId, taskId, runId, name, data.length, data]);
       },
+      onHelp: async (reason) => {
+        if (x.onHelp) return x.onHelp(reason, taskId);
+        // Someone who started it on the website sees it there.
+        if (task.via !== 'web' || task.planned) await notify(userId, `${task.title}\n\n${w.name} needs you for one step. ${reason} You have four minutes.`, { task: taskId, only: task.planned ? undefined : task.via });
+      },
       onLive: async (l) => void (await q(`update runs set live = $2::jsonb where id = $1 and status = 'working'`, [runId, l && JSON.stringify(l)])),
     });
     await saving;
@@ -198,21 +208,21 @@ async function perform(userId: string, taskId: string, runId: string) {
         await q('update runs set cost_usd = cost_usd + $2 where id = $1', [runId, l.usd]);
       }).catch((e) => console.error('LEARN', String(e).slice(0, 200)));
     }
-    await tell(userId, taskId, runId);
+    await tell(userId, taskId, runId, skip);
   } catch (e) {
     console.error('RUN', runId, e);
     await saving;
-    if (await finish(userId, taskId, runId, { answer: '', error: 'The worker could not start. Your money is back on your balance.', usd: 0 })) await tell(userId, taskId, runId);
+    if (await finish(userId, taskId, runId, { answer: '', error: 'The worker could not start. Your money is back on your balance.', usd: 0 })) await tell(userId, taskId, runId, skip);
   }
 }
 
 /** Writes to the user's chat app about a task that came from there, ran by itself, or needs an approval. */
-async function tell(userId: string, taskId: string, runId: string) {
+async function tell(userId: string, taskId: string, runId: string, skip?: 'discord') {
   const [r] = await q(`select t.title, t.via, r.answer, r.error, exists (select 1 from plans where task_id = t.id) as planned from runs r join tasks t on t.id = r.task_id where r.id = $1`, [runId]);
   if (!r) return;
-  const wait = await q(`select id, summary, args from approvals where run_id = $1 and status = 'waiting' order by at`, [runId]);
-  if (r.via === 'telegram' || r.planned) await notify(userId, `${r.planned ? r.title + '\n\n' : ''}${r.error ?? r.answer}`, { task: taskId });
-  for (const a of wait) await notify(userId, `${a.summary}${a.args.text ? '\n\n' + a.args.text : ''}`, { approve: a.id });
+  const wait = await q(`select id, task_id, summary, args from approvals where run_id = $1 and status = 'waiting' order by at`, [runId]);
+  if (r.planned || (r.via !== 'web' && r.via !== skip)) await notify(userId, `${r.planned ? r.title + '\n\n' : ''}${r.error ?? r.answer}`, { task: taskId, only: r.planned ? undefined : r.via });
+  for (const a of wait) await notify(userId, '', { approval: a, task: taskId, skip });
 }
 
 /** The user's answer to a worker that asked first. An approved action runs once, with the values the user saw. */
@@ -328,6 +338,7 @@ export async function tick(most = 12) {
   await Promise.all(plans.map((p) => runPlan(p).catch((e) => console.error('PLAN', p.task_id, e))));
   await checkOrders().catch((e) => console.error('ORDERS', e));
   await flow().catch((e) => console.error('FLOW', e));
+  await tendDiscord().catch((e) => console.error('DISCORD', String(e).slice(0, 300)));
   await tendDesks().catch((e) => console.error('DESKS', e));
   await ensureImage().catch((e) => console.error('IMAGE', e));
   const lost = await q(`select r.id, r.task_id, t.user_id from runs r join tasks t on t.id = r.task_id where r.status = 'working' and r.created_at < now() - interval '14 minutes' limit 20`);

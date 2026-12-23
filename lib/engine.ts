@@ -25,6 +25,8 @@ export interface Job {
   onFrame(n: number, url: string, jpg: Buffer): Promise<void>;
   onFile(name: string, data: Buffer): Promise<void>;
   onLive(l: Live | null): Promise<void>;
+  /** The worker waits for the user to take the mouse. */
+  onHelp?(reason: string): Promise<void>;
 }
 export interface Done {
   answer: string;
@@ -109,10 +111,11 @@ export async function work(o: Job): Promise<Done> {
     tools.hand_over = tool({
       description: 'Ask the user to take the mouse for one step that only they can do, such as signing in or proving they are human. Open the page first. Use it at most once, and only when the task cannot be done without it.',
       inputSchema: z.object({ reason: z.string().describe('What the user should do, in one short sentence.') }),
-      execute: async () => {
+      execute: async ({ reason }) => {
         const c = await screen();
         const st = await c.state!();
         await showLive(c);
+        await o.onHelp?.(reason).catch((e) => console.error('HELP', String(e).slice(0, 200)));
         let took = st.hold;
         for (const until = Date.now() + 240_000; Date.now() < until; await new Promise((r) => setTimeout(r, 1500))) {
           const s = await c.state!();

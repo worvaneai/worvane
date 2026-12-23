@@ -1,4 +1,5 @@
-import { q } from './db';
+import { q, type Row } from './db';
+import { card, direct, plain } from './discord';
 
 /** Messages to the user's own chat app. Without one, the dashboard is where things show. */
 export const telegramReady = () => !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_BOT_NAME && process.env.TELEGRAM_SECRET);
@@ -7,15 +8,43 @@ export async function telegram(method: string, data: object) {
   if (!r.ok) throw new Error(`Telegram ${method} ${r.status}`);
 }
 /** Plain text, because the words come from a model. Long answers are cut and stay whole in the dashboard. */
-const tidy = (s: string) => {
-  const t = s.replace(/^\s*\|[\s|:-]+\|\s*$\n?/gm, '').replace(/^\s*\|(.+)\|\s*$/gm, (_, r) => r.split('|').map((c: string) => c.trim()).join(' · ')).replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1 ($2)');
+export const tidy = (s: string) => {
+  const t = s.replace(/^[ \t]*\|[ \t|:-]+\|[ \t]*$\n?/gm, '').replace(/^[ \t]*\|(.+)\|[ \t]*$/gm, (_, r) => r.split('|').map((c: string) => c.trim()).join(' · ')).replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1 ($2)');
   return t.length > 3600 ? t.slice(0, 3600).replace(/\s\S*$/, '') + ' ...' : t;
 };
-export async function notify(userId: string, text: string, o: { task?: string; approve?: string } = {}) {
-  if (!telegramReady()) return;
-  const site = process.env.SITE_URL;
-  const keys = o.approve ? [[{ text: 'Approve', callback_data: 'y:' + o.approve }, { text: 'Reject', callback_data: 'n:' + o.approve }]] : o.task && site ? [[{ text: 'Open in Worvane', url: `${site}/app/t/${o.task}` }]] : undefined;
-  for (const c of await q(`select chat from chats where kind = 'telegram' and user_id = $1`, [userId])) {
-    await telegram('sendMessage', { chat_id: c.chat, text: tidy(text), link_preview_options: { is_disabled: true }, ...(keys && { reply_markup: { inline_keyboard: keys } }) }).catch((e) => console.error('TELEGRAM', String(e).slice(0, 200)));
+type Kind = 'telegram' | 'discord';
+const page = (path: string) => (process.env.SITE_URL ? process.env.SITE_URL.replace(/\/+$/, '') + path : undefined);
+/** Links to our own pages, as buttons. */
+export const links = (...l: [string, string][]) => l.flatMap(([label, path]) => (page(path) ? [{ label, url: page(path)! }] : []));
+
+/** What the user reads before a yes: everything that will be sent or changed. */
+export function approvalText(a: Row) {
+  const x = a.args;
+  const time = (s: string) => s.replace('T', ' ').slice(0, 16);
+  const facts = [x.subject && `Subject: ${x.subject}`, x.from && `From: ${time(x.from)}`, x.from && x.to && `Until: ${time(x.to)}`, x.guests?.length && `Guests: ${x.guests.join(', ')}`, x.place && `Place: ${x.place}`, x.link && `Sheet: ${x.link}`, x.range && `Range: ${x.range}`];
+  return [a.summary, facts.filter(Boolean).join('\n'), x.text, x.rows?.map((r: unknown[]) => r.join(' | ')).join('\n'), ...(x.files ?? []).map((f: any) => `${f.path}\n${f.content}`)].filter(Boolean).join('\n\n');
+}
+/** A long one is decided in the dashboard, so that nobody approves words they did not see. */
+const TOO_LONG = 'This one is long. Read all of it in Worvane before you decide.';
+const start = (text: string) => text.slice(0, 600).replace(/\s\S*$/, '') + ' ...';
+export function approvalCard(a: Row) {
+  const text = approvalText(a);
+  const safe = plain(text);
+  return safe.length <= 3800 ? card(safe, [{ label: 'Approve', id: 'y:' + a.id }, { label: 'Reject', id: 'n:' + a.id, no: true }]) : card(`${plain(start(text))}\n\n${TOO_LONG}`, links(['Open in Worvane', '/app/t/' + a.task_id]));
+}
+
+/** Writes to every chat app of the user, or only to one, or to all but one. */
+export async function notify(userId: string, text: string, o: { task?: string; approval?: Row; only?: Kind; skip?: Kind } = {}) {
+  const a = o.approval;
+  const full = a && approvalText(a);
+  const open = o.task ? page(`/app/t/${o.task}`) : undefined;
+  for (const c of await q('select kind, chat from chats where user_id = $1', [userId])) {
+    if (c.kind === o.skip || (o.only && c.kind !== o.only)) continue;
+    if (c.kind === 'discord' && process.env.DISCORD_BOT_TOKEN) await direct(c.chat, a ? approvalCard(a) : card(tidy(text), open ? [{ label: 'Open in Worvane', url: open }] : []));
+    else if (c.kind === 'telegram' && telegramReady()) {
+      const yes = full && full.length <= 3800;
+      const keys = yes ? [[{ text: 'Approve', callback_data: 'y:' + a!.id }, { text: 'Reject', callback_data: 'n:' + a!.id }]] : open ? [[{ text: 'Open in Worvane', url: open }]] : undefined;
+      await telegram('sendMessage', { chat_id: c.chat, text: full ? (yes ? full : `${start(full)}\n\n${TOO_LONG}`) : tidy(text), link_preview_options: { is_disabled: true }, ...(keys && { reply_markup: { inline_keyboard: keys } }) }).catch((e) => console.error('TELEGRAM', String(e).slice(0, 200)));
+    }
   }
 }

@@ -17,6 +17,12 @@ export const WORKERS = {
   analyst: { name: 'Data Analyst', micros: 60_000, does: 'Turns a sheet into a chart', hint: 'Add a sheet and say what you want to see', examples: ['Clean this sheet and chart sales by week', 'Which three products grew the most?'], apps: ['sheets'], files: true },
   writer: { name: 'Writer', micros: 60_000, does: 'Turns notes into a page', hint: 'Paste your notes, or add them as a file', examples: ['Turn my notes into a one-page update', 'Rewrite this page in plain English'], apps: ['notion'], files: true },
 } satisfies Record<string, Kind>;
+/** How a message from a chat app finds its worker. */
+export const pickFrom = (file = false) => ({
+  researcher: 'finds or compares something on the web',
+  writer: 'writes or rewrites a text',
+  ...(file ? { analyst: 'works with a sheet or with numbers' } : { assistant: 'mail, calendar, sheets, Notion, GitHub', monitor: 'tells the user when a named web page changes' }),
+});
 export type WorkerId = keyof typeof WORKERS;
 /** A worker the user described. Its id starts with "my:". */
 export const OWN_MICROS = 80_000;

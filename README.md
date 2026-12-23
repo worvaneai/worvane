@@ -17,7 +17,7 @@ Tests: `CHROME=<path to chromium> npm test`. They use a local browser, a local t
 | `DATABASE_URL` | yes | Postgres. Tables are made on first use |
 | `OPENROUTER_API_KEY` | yes | AI and web search |
 | `APP_SECRET` | yes, for apps | Any long random text. Encrypts the access to users' apps. Never change it later |
-| `SITE_URL` | yes, for Telegram | Public address, such as https://worvane.com |
+| `SITE_URL` | yes, for Telegram and Discord | Public address, such as https://worvane.com |
 | `STARTER_CREDIT_USD` | no | Credit for a new account, 0 when absent |
 | `DAILY_CAP_USD` | no | Most that all tasks may use in AI and computers per day, 5 when absent |
 | `OWNER` | no | Your wallet address or email. Opens /app/owner |
@@ -26,6 +26,8 @@ Tests: `CHROME=<path to chromium> npm test`. They use a local browser, a local t
 | `NOTION_CLIENT_ID`, `NOTION_CLIENT_SECRET` | no | Notion |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | no | GitHub |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_NAME`, `TELEGRAM_SECRET` | no | Telegram |
+| `DISCORD_BOT_TOKEN` | no | Discord. The address, the ways to add it and the commands are set at Discord by the schedule within a minute |
+| `DISCORD_SERVER` | no | Invite link to your own server. Discord lets the bot write first only to people who share a server with it |
 
 The return address for Google, Notion and GitHub is `SITE_URL/api/connect/back`.
 

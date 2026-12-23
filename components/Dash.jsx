@@ -437,6 +437,16 @@ function Files({ d, ready }) {
     <div style={{ marginTop: 26 }}>{made.length ? list(made) : <div className="card" style={{ padding: '20px' }}><p className="mu">Charts, sheets and documents show here once a worker makes one.</p></div>}</div>
     {mine.length > 0 && <><h2 style={{ marginTop: 30 }}>Added by you</h2>{list(mine)}</>}</div>;
 }
+/** Two steps, because only the person themselves can add an app to their Discord account. */
+function LinkDiscord({ dc, load, close }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { const t = setInterval(() => document.hidden || load(), 4000); return () => clearInterval(t); }, [load]);
+  const step = (n, title, right) => <li style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 13px' }}><span className="num" style={{ display: 'grid', placeItems: 'center', width: 26, height: 26, borderRadius: 13, background: '#2B323E', fontSize: 14, flex: 'none' }}>{n}</span><span style={{ flex: '1 1 190px' }}>{title}</span>{right}</li>;
+  return <div style={{ background: '#11151C', border: '1px solid #2B323E', borderRadius: 14, padding: '18px 18px 16px', margin: '2px 0 16px' }}><ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 16 }}>
+    {step(1, 'Add Worvane to your Discord account', <a className="b btn" style={{ height: 40, fontSize: 15 }} href={dc.url} target="_blank" rel="noreferrer">Open Discord</a>)}
+    {step(2, <>Type <b style={{ fontWeight: 500 }}>/connect</b> in any chat there, with this code</>, <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><code aria-label="Code" style={{ fontFamily: 'ui-monospace, monospace', fontSize: 18, letterSpacing: '0.06em' }}>{dc.code}</code><button className="b btn gh" style={{ height: 40, fontSize: 15 }} onClick={() => navigator.clipboard?.writeText(dc.code).then(() => { setCopied(true); setTimeout(setCopied, 1600, false); }, () => {})}>{copied ? 'Copied' : 'Copy'}</button></span>)}
+  </ol><p className="mu sm" style={{ marginTop: 14 }}>The code works once, for 15 minutes. This page changes by itself. <button className="b" onClick={close} style={{ background: 'none', border: 0, padding: 0, color: '#FFFFFF', font: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Cancel</button></p></div>;
+}
 function Apps() {
   const [a, setA] = useState(null);
   const [note, setNote] = useState('');
@@ -450,13 +460,15 @@ function Apps() {
     return () => document.removeEventListener('visibilitychange', f);
   }, [load]);
   const act = async (m, b) => { setNote(''); try { return await api('apps', m, b); } catch (e) { setNote(e.message); } finally { load(); } };
+  const [dc, setDc] = useState(null);
   const tg = async () => { const r = await act('POST', { telegram: true }); if (r) location.href = r.url; };
   const row = (key, icon, n, sub, right) => <div key={key} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 15, padding: '14px 0' }}><span style={{ display: 'grid', placeItems: 'center', width: 42, height: 42, borderRadius: 10, background: '#FFFFFF', flex: 'none' }}><img src={`/a/${icon}.svg`} alt="" width="23" height="23" /></span><div style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}><div style={{ fontWeight: 500 }}>{n}</div><div className="mu sm" style={{ overflowWrap: 'anywhere' }}>{sub}</div></div>{right}</div>;
   const small = { height: 38, padding: '0 13px', fontSize: 15 };
   return <div className="pg"><h1>Apps</h1><p className="mu" style={{ marginTop: 6 }}>Switch an app off and every worker loses access at once. Sending and changing always wait for your approval.</p>
     {note && <p role="status" className="ask" style={{ marginTop: 18 }}>{note}</p>}
     {a && <><div className="card" style={{ padding: '4px 20px', marginTop: 26 }}>{a.apps.map((x) => row(x.id, x.icon, x.name, x.connected ? (x.on ? x.can + (x.label ? `. ${x.label}` : '') : 'No access') : x.ready ? x.can : 'Opens soon', x.connected ? <span style={{ display: 'flex', alignItems: 'center', gap: 14 }}><button className="b btn gh" style={small} onClick={() => act('DELETE', { app: x.id })}>Disconnect</button><button className="sw" role="switch" aria-checked={x.on} aria-label={x.name} onClick={() => act('PATCH', { app: x.id, on: !x.on })} /></span> : x.ready && <a className="b btn" style={small} href={'/api/connect?app=' + x.id}>Connect</a>))}</div>
-      <h2 style={{ marginTop: 30 }}>Talk to your workers</h2><div className="card" style={{ padding: '4px 20px' }}>{row('tg', 'telegram', 'Telegram', a.telegram.linked ? 'Connected. Alerts and approvals reach you there.' : a.telegram.ready ? 'Send a task from your phone, get alerts and approve there.' : 'Opens soon', a.telegram.linked ? <button className="b btn gh" style={small} onClick={() => act('DELETE', { app: 'telegram' })}>Disconnect</button> : a.telegram.ready && <button className="b btn" style={small} onClick={tg}>Connect</button>)}</div></>}
+      <h2 style={{ marginTop: 30 }}>Talk to your workers</h2><div className="card" style={{ padding: '4px 20px' }}>{row('tg', 'telegram', 'Telegram', a.telegram.linked ? 'Connected. Alerts and approvals reach you there.' : a.telegram.ready ? 'Send a task from your phone, get alerts and approve there.' : 'Opens soon', a.telegram.linked ? <button className="b btn gh" style={small} onClick={() => act('DELETE', { app: 'telegram' })}>Disconnect</button> : a.telegram.ready && <button className="b btn" style={small} onClick={tg}>Connect</button>)}{row('dc', 'discord', 'Discord', a.discord.linked ? (a.discord.reach ? 'Connected. Alerts and approvals reach you there.' : 'Connected. Discord does not let us write to you first, so type /waiting there to see approvals.') : a.discord.ready ? 'Type /ask in any chat, with a file if you like, and approve there.' : 'Opens soon', a.discord.linked ? <button className="b btn gh" style={small} onClick={() => act('DELETE', { app: 'discord' })}>Disconnect</button> : a.discord.ready && !dc && <button className="b btn" style={small} onClick={async () => setDc((await act('POST', { discord: true })) ?? null)}>Connect</button>)}
+        {dc && !a.discord.linked && <LinkDiscord dc={dc} load={load} close={() => setDc(null)} />}</div></>}
   </div>;
 }
 function Memory({ d, setD, load }) {

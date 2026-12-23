@@ -220,7 +220,7 @@ return (
 <div style={{ padding: "10px 15px", borderBottom: "1px solid #222833", color: "#A2ABBA", fontSize: "14.5px" }}>Memory</div>
 {(v.mem || []).map((m, i_) => <F key={m.key ?? i_}>
 <div style={{ padding: "11px 15px", borderBottom: "1px solid #1A202A", fontSize: "15.5px" }}>{m.t}</div></F>)}</div></div></div>
-<div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "14px 30px", marginTop: "34px", color: "#C3CAD5" }}><span style={{ color: "#A2ABBA" }}>Alerts and approvals also reach you on</span><span style={{ display: "inline-flex", alignItems: "center", gap: "9px" }}><img src="/a/telegram.svg" alt="" width="22" height="22" />Telegram</span></div></section>
+<div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "14px 30px", marginTop: "34px", color: "#C3CAD5" }}><span style={{ color: "#A2ABBA" }}>Alerts and approvals also reach you on</span><span style={{ display: "inline-flex", alignItems: "center", gap: "9px" }}><img src="/a/telegram.svg" alt="" width="22" height="22" />Telegram</span><span style={{ display: "inline-flex", alignItems: "center", gap: "9px" }}><img src="/a/discord.svg" alt="" width="22" height="22" />Discord</span></div></section>
 <section id="workers" className="wrap" style={{ paddingTop: "clamp(88px, 10vw, 150px)" }}>
 <h2 style={{ fontFamily: "'Newsreader', Georgia, serif", fontWeight: "400", letterSpacing: "-0.024em", textWrap: "balance", margin: "0", fontSize: "clamp(36px, 4.1vw, 56px)", lineHeight: "1.08" }}>Five are ready to start</h2>
 <div style={{ marginTop: "clamp(26px, 3vw, 42px)", borderBottom: "1px solid #222833" }}>
