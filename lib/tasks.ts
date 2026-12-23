@@ -2,6 +2,7 @@ import type { StepNote } from '../worker/worker';
 import type { Seen, Watch } from '../worker/monitor';
 import { appTools, doAction } from './apps';
 import { q, tx, type Q, type Row } from './db';
+import { lendBrowser, tendDesks } from './desk';
 import { fileName, learn, lookAt, planWatch, work } from './engine';
 import { Say, newId } from './http';
 import { ensureImage } from './image';
@@ -169,6 +170,7 @@ async function perform(userId: string, taskId: string, runId: string) {
     const r = await work({
       role: { about: role.about, web: role.web, check: role.check, tools: apps.tools },
       desk: role.desk,
+      lend: role.web ? () => lendBrowser(userId) : undefined,
       documents: role.documents,
       ask: full,
       files: files.map((f) => ({ name: f.name, data: Buffer.from(f.data) })),
@@ -326,6 +328,7 @@ export async function tick(most = 12) {
   await Promise.all(plans.map((p) => runPlan(p).catch((e) => console.error('PLAN', p.task_id, e))));
   await checkOrders().catch((e) => console.error('ORDERS', e));
   await flow().catch((e) => console.error('FLOW', e));
+  await tendDesks().catch((e) => console.error('DESKS', e));
   await ensureImage().catch((e) => console.error('IMAGE', e));
   const lost = await q(`select r.id, r.task_id, t.user_id from runs r join tasks t on t.id = r.task_id where r.status = 'working' and r.created_at < now() - interval '14 minutes' limit 20`);
   for (const r of lost) await finish(r.user_id, r.task_id, r.id, { answer: '', error: 'The worker stopped before it was done. Your money is back on your balance.', usd: 0 });

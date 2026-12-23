@@ -1,6 +1,7 @@
 /** Runs the built site here with a scripted model, a local browser and a small test chain of answers. Not part of the site. */
 import { createServer } from 'node:http';
 import { call, say, script } from './parts';
+import './host';
 const csv = /sales/;
 createServer((q, r) => { r.setHeader('content-type', 'text/html'); const page = (b: string) => r.end(`<title>Reader Review</title><body style="margin:0;font:18px system-ui;color:#1a212c"><div style="background:#22314a;color:#fff;padding:18px 40px;font-weight:600">Reader Review</div><div style="padding:40px">${b}</div>`); q.url!.startsWith('/in') ? page('<h1>Welcome back</h1><p>Your saved list is open.</p>') : q.url === '/login' ? page('<h1>Sign in</h1><form action="/in"><input name=u style="font-size:22px;padding:10px;width:320px" placeholder="Email"><br><br><button style="font-size:22px;padding:10px 30px">Continue</button></form>') : page('<h1>Best e-readers under $150</h1><p>Tested over four months.</p><table cellpadding=12><tr><th align=left>Model<th align=left>Price<tr><td>Kobo Clara BW<td>$139.99<tr><td>Kindle<td>$109.99</table><p>' + 'We read ten books on each. '.repeat(70) + '</p>'); }).on('error', () => {}).listen(8970);
 let turn: any[] = [], last = '';

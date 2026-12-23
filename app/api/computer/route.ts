@@ -1,0 +1,31 @@
+import { after } from 'next/server';
+import { mustUser } from '@/lib/auth';
+import { deskView, dropDesk, setDesk, turnOff, turnOn } from '@/lib/desk';
+import { Say, body, limit, route } from '@/lib/http';
+
+export const maxDuration = 300;
+
+export const GET = route(async () => deskView((await mustUser()).id));
+/** { on: true } switches the user's computer on, { on: false } off. */
+export const POST = route(async (req) => {
+  const u = await mustUser();
+  const { on } = await body(req);
+  if (typeof on !== 'boolean') throw new Say('Say on or off.');
+  await limit(`desk:${u.id}`, 20, 3600);
+  if (on) {
+    const boot = await turnOn(u.id);
+    if (boot) after(boot);
+  } else after(() => turnOff(u.id));
+  return { ok: true };
+});
+export const PATCH = route(async (req) => {
+  const u = await mustUser();
+  const b = await body(req);
+  await setDesk(u.id, { keep: typeof b.keep === 'boolean' ? b.keep : undefined, workers: typeof b.workers === 'boolean' ? b.workers : undefined });
+  return { ok: true };
+});
+/** Deletes the computer and everything on it. */
+export const DELETE = route(async () => {
+  await dropDesk((await mustUser()).id);
+  return { ok: true };
+});

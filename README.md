@@ -42,6 +42,10 @@ The return address for Google, Notion and GitHub is `SITE_URL/api/connect/back`.
 
 A network without its key and treasury address does not show up on the Balance page.
 
-## The workers' computer
+## Computers
 
-`lib/image.ts` builds the lasting image (Python, Chromium, pandas, documents) from the first one on the first scheduled minute. The first one expires on 29 Dec 2026, so the site has to go online before that, or the first image has to be made again.
+`lib/image.ts` builds the lasting image on the first scheduled minute: Vercel's own image, which has Node, Claude Code and Codex, plus Chromium and what files need. Until it is there, workers use the first image, which expires on 29 Dec 2026. Users' own computers wait for the lasting one.
+
+`lib/desk.ts` runs users' own computers: on, off, the bill every few minutes, off after 30 minutes without use, a fresh start once a day because Vercel ends a session after 24 hours. `lib/host.ts` is the part that talks to Vercel. Rates are in `RATE`.
+
+Offering Claude Code to users asks for this (code.claude.com/docs/en/legal-and-compliance): agree to Anthropic's Commercial Terms, install it unmodified, never switch off a way to sign in, let every user sign in with their own account or key, name it only in plain text and use no logo.

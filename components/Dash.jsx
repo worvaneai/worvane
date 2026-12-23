@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { OWN_MICROS, REPEAT, WORKERS } from '@/lib/workers';
 import { Answer, Ic, Mark, P, api, upload } from './bits';
 import { LiveScreen } from './Computer';
+import { Desk } from './Desk';
 import { AddMoney } from './Pay';
 import { Scene } from './Scene';
 
@@ -35,6 +36,7 @@ button,input,textarea,select{font-family:inherit}p,h1,h2,h3{margin:0}p{text-wrap
 .sq{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:#fff;cursor:pointer;padding:0;flex:none}.sq:hover{background:#1A202A}
 .sw{position:relative;width:42px;height:26px;border-radius:99px;border:0;padding:0;cursor:pointer;flex:none;transition:background .2s;background:#39424F}.sw[aria-checked=true]{background:#4C7FBF}.sw::before{content:'';position:absolute;inset:-9px}.sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}.sw[aria-checked=true]::after{transform:translateX(16px)}
 .sel{height:38px;border-radius:9px;border:1px solid #38414F;background:#171C25;color:#fff;font-size:15px;padding:0 9px}
+.desk{display:flex;flex-direction:column;height:100vh;height:100dvh;min-width:0}
 .tv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);height:calc(100vh - 55px);height:calc(100dvh - 55px)}
 .tv.alone{grid-template-columns:minmax(0,1fr)}.tv.alone>.chat{width:100%;max-width:800px;margin:0 auto}
 .chat{display:flex;flex-direction:column;min-width:0;min-height:0}.talk{flex:1;overflow:auto;padding:24px 22px;display:flex;flex-direction:column;gap:18px;box-sizing:border-box}
@@ -52,7 +54,7 @@ textarea::placeholder,input::placeholder{color:#97A1B0;opacity:1}
 @media (max-width:900px){
 .shell{grid-template-columns:minmax(0,1fr);min-height:0}.side,.dk{display:none!important}.ph{display:block!important}.mob{display:flex!important}
 .pg{padding:22px 20px 48px}.cols{grid-template-columns:minmax(0,1fr)}
-.tv{grid-template-columns:minmax(0,1fr);height:calc(100vh - 188px);height:calc(100dvh - 188px)}.tv.alone{height:calc(100vh - 125px);height:calc(100dvh - 125px)}.off{display:none!important}.pane{border-left:0}.hide{display:none!important}
+.tv{grid-template-columns:minmax(0,1fr);height:calc(100vh - 188px);height:calc(100dvh - 188px)}.desk{height:calc(100vh - 69px);height:calc(100dvh - 69px)}.tv.alone{height:calc(100vh - 125px);height:calc(100dvh - 125px)}.off{display:none!important}.pane{border-left:0}.hide{display:none!important}
 }
 @media (prefers-reduced-motion:reduce){.rot,.trn{animation:none}}
 `;
@@ -104,10 +106,10 @@ export function Dash({ first }) {
     await api('auth/out', 'POST').catch(() => {});
     location.href = '/';
   };
-  const NAV = [['home', '/app', 'Tasks', P.tasks], ['schedule', '/app/schedule', 'Schedule', P.sched], ['workers', '/app/workers', 'Workers', P.workers], ['files', '/app/files', 'Files', P.file], ['apps', '/app/apps', 'Apps', P.apps], ['memory', '/app/memory', 'Memory', P.mem], ['balance', '/app/balance', 'Balance', P.pay]];
+  const NAV = [['home', '/app', 'Tasks', P.tasks], ['schedule', '/app/schedule', 'Schedule', P.sched], ['workers', '/app/workers', 'Workers', P.workers], ['computer', '/app/computer', 'Computer', P.pc], ['files', '/app/files', 'Files', P.file], ['apps', '/app/apps', 'Apps', P.apps], ['memory', '/app/memory', 'Memory', P.mem], ['balance', '/app/balance', 'Balance', P.pay]];
   const nav = NAV.map(([k, to, n, i]) => <Link key={k} className="nav nv" href={to} aria-current={view === k || (view === 't' && k === 'home') ? 'page' : undefined}><Ic d={i} />{n}{k === 'home' && d.approvals.length > 0 && <span className="num" aria-label={`${d.approvals.length} waiting for you`} style={{ marginLeft: 'auto', background: '#F0B48C', color: '#22130A', borderRadius: 99, fontSize: 13, fontWeight: 600, minWidth: 20, height: 20, lineHeight: '20px', textAlign: 'center' }}>{d.approvals.length}</span>}</Link>);
   const props = { d, setD, load, go, ready, out };
-  const View = { schedule: Schedule, workers: Workers, files: Files, apps: Apps, memory: Memory, balance: Balance, account: Account, owner: Owner }[view] ?? Home;
+  const View = { schedule: Schedule, workers: Workers, computer: Desk, files: Files, apps: Apps, memory: Memory, balance: Balance, account: Account, owner: Owner }[view] ?? Home;
 
   return (
     <div style={{ background: '#0B0E13', fontSize: 16, lineHeight: 1.5, position: 'relative' }}>

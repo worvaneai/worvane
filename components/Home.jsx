@@ -7,7 +7,7 @@ const CSS = "html{scroll-behavior:smooth}body{margin:0;background:#0B0E13}button
 export class Home extends Component {
 constructor(p) {
 super(p);
-this.state = { menu: false, j: 0, k: 6, hold: false, fk: 60, fh: false, fv: null, ap: '', tl: [1, 1, 1, 0, 1], ag: 0, sc: [1, 1, 0], top: 0, coin: 0 };
+this.state = { menu: false, j: 0, k: 6, hold: false, fk: 60, fh: false, fv: null, ap: '', tl: [1, 1, 1, 0, 1], ag: 0, by: 0, sc: [1, 1, 0], top: 0, coin: 0 };
 }
 componentDidMount() {
 if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -43,6 +43,9 @@ apT: s.ap === 'y' ? 'Approved. It is on its way.' : s.ap === 'n' ? 'Rejected. Th
 tools: T.map((t, i) => ({ n: t[0], i: t[1], s: s.tl[i] ? t[2] : 'No access', on: !!s.tl[i], bg: on(s.tl[i]), ln: i === 4 ? 'transparent' : '#222833', flip: () => { const n = s.tl.slice(); n[i] = n[i] ? 0 : 1; this.setState({ tl: n }); } })),
 agents: ['Recipe Scout', 'Bug Triage', 'Rent Finder'].map((n, i) => ({ n, on: i === s.ag, bc: i === s.ag ? '#F6F3F0' : '#38414F', bg: i === s.ag ? '#F6F3F0' : 'transparent', fg: i === s.ag ? '#11151C' : '#ECEEF2', pick: set({ ag: i }) })),
 agJob: ['Three quick dinners for four, no pork, with a shopping list by aisle.', 'Read new issues every morning and say which three matter most.', 'Two bedrooms near a train stop, under $2,400, sorted by commute.'][s.ag],
+bring: ['Claude Code', 'Codex'].map((n, i) => ({ n, on: i === s.by, bc: i === s.by ? '#F6F3F0' : '#38414F', bg: i === s.by ? '#F6F3F0' : 'transparent', fg: i === s.by ? '#11151C' : '#ECEEF2', pick: set({ by: i }) })),
+byJob: ['Fix the failing test in the checkout service.', 'Add a dark theme to the settings page.'][s.by],
+byNote: ['Uses your own Claude account or API key', 'Uses your own ChatGPT account or API key'][s.by],
 agNote: ['May use the web and files', 'May use GitHub', 'May use the web'][s.ag],
 sched: [['Morning summary', 'Every day at 07:00'], ['Price watch', 'Every two hours'], ['Weekly report', 'Fridays at 16:00']].map((x, i) => ({ n: x[0], t: x[1], on: !!s.sc[i], bg: on(s.sc[i]), flip: () => { const n = s.sc.slice(); n[i] = n[i] ? 0 : 1; this.setState({ sc: n }); } })),
 mem: ['Keeps mornings free for deep work', 'Prefers window seats', 'Reports in US dollars', 'Dana handles contracts'].map((t) => ({ t })),
@@ -124,7 +127,7 @@ return (
 <section id="computer" className="wrap" style={{ paddingTop: "clamp(88px, 10vw, 150px)" }}>
 <div style={{ maxWidth: "640px", marginBottom: "clamp(36px, 4vw, 56px)" }}>
 <h2 style={{ fontFamily: "'Newsreader', Georgia, serif", fontWeight: "400", letterSpacing: "-0.024em", textWrap: "balance", margin: "0", fontSize: "clamp(36px, 4.1vw, 56px)", lineHeight: "1.08" }}>A computer of its own</h2>
-<p style={{ color: "#A2ABBA", fontSize: "18px", marginTop: "14px" }}>A real desktop in the cloud, with its own browser, files and network. It stays on when yours is off.</p></div>
+<p style={{ color: "#A2ABBA", fontSize: "18px", marginTop: "14px" }}>Each worker gets a cloud computer with its own browser, files and network. You can have one too.</p></div>
 <div className="row">
 <div>
 <h3 style={{ fontSize: "23px", fontWeight: "500", letterSpacing: "-0.015em" }}>Let it work. Step in any time.</h3>
@@ -140,7 +143,7 @@ return (
 <div className="row">
 <div>
 <h3 style={{ fontSize: "23px", fontWeight: "500", letterSpacing: "-0.015em" }}>It asks before it acts</h3>
-<p style={{ color: "#A2ABBA", marginTop: "10px" }}>Reading and drafting it does alone. Sending, buying and deleting wait for your approval.</p></div>
+<p style={{ color: "#A2ABBA", marginTop: "10px" }}>Reading and drafting it does alone. Sending, adding and changing wait for your approval.</p></div>
 <div style={{ background: "url('/a/sky.webp') center / cover", border: "1px solid #2B323E", borderRadius: "18px", padding: "clamp(16px, 3.4vw, 46px)" }}>
 <div style={{ boxShadow: "0 24px 50px -20px rgba(0,0,0,0.6)", background: "#171C25", border: "1px solid #2B323E", borderRadius: "12px", padding: "20px clamp(16px, 2.4vw, 26px)" }}>
 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}><span style={{ display: "grid", placeItems: "center", width: "40px", height: "40px", borderRadius: "10px", background: "#FFFFFF" }}><img src="/a/gmail.svg" alt="" width="22" height="22" /></span>
@@ -166,7 +169,7 @@ return (
 <div style={{ fontWeight: "500" }}>{t.n}</div>
 <div style={{ color: "#A2ABBA", fontSize: "15px" }}>{t.s}</div></div>
 <button className="sw" role="switch" aria-checked={t.on} aria-label={t.n} onClick={t.flip} style={{ background: t.bg }} /></div></F>)}</div></div></div>
-<div className="row" style={{ borderBottom: "1px solid #222833" }}>
+<div className="row">
 <div>
 <h3 style={{ fontSize: "23px", fontWeight: "500", letterSpacing: "-0.015em" }}>Make a worker of your own</h3>
 <p style={{ color: "#A2ABBA", marginTop: "10px" }}>Describe the job in plain words and choose what it may use. It is ready at once.</p></div>
@@ -176,7 +179,18 @@ return (
 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
 {(v.agents || []).map((a, i_) => <F key={a.key ?? i_}>
 <button className="b" onClick={a.pick} aria-pressed={a.on} style={{ height: "40px", padding: "0 15px", borderRadius: "9px", border: `1px solid ${a.bc}`, background: a.bg, color: a.fg, fontSize: "15px", fontWeight: "500", cursor: "pointer" }}>{a.n}</button></F>)}</div>
-<p style={{ color: "#A2ABBA", marginTop: "14px", paddingTop: "13px", borderTop: "1px solid #2B323E", fontSize: "15px" }}>{v.agNote}</p></div></div></div></section>
+<p style={{ color: "#A2ABBA", marginTop: "14px", paddingTop: "13px", borderTop: "1px solid #2B323E", fontSize: "15px" }}>{v.agNote}</p></div></div></div>
+<div className="row" style={{ borderBottom: "1px solid #222833" }}>
+<div>
+<h3 style={{ fontSize: "23px", fontWeight: "500", letterSpacing: "-0.015em" }}>Bring your own agent</h3>
+<p style={{ color: "#A2ABBA", marginTop: "10px" }}>Run Claude Code or Codex on a cloud computer that keeps your files and sign-ins. Sign in there with your own account.</p></div>
+<div style={{ background: "url('/a/fog.webp') center / cover", border: "1px solid #2B323E", borderRadius: "18px", padding: "clamp(16px, 3.4vw, 46px)" }}>
+<div style={{ borderRadius: "14px", background: "#171C25", boxShadow: "0 24px 50px -20px rgba(0,0,0,0.6)", padding: "18px" }}>
+<div style={{ minHeight: "66px", paddingBottom: "12px", boxSizing: "border-box" }}>{v.byJob}<span className="caret" /></div>
+<div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+{(v.bring || []).map((a, i_) => <F key={a.key ?? i_}>
+<button className="b" onClick={a.pick} aria-pressed={a.on} style={{ height: "40px", padding: "0 15px", borderRadius: "9px", border: `1px solid ${a.bc}`, background: a.bg, color: a.fg, fontSize: "15px", fontWeight: "500", cursor: "pointer" }}>{a.n}</button></F>)}</div>
+<p style={{ color: "#A2ABBA", marginTop: "14px", paddingTop: "13px", borderTop: "1px solid #2B323E", fontSize: "15px" }}>{v.byNote}</p></div></div></div></section>
 <section className="wrap" style={{ paddingTop: "clamp(88px, 10vw, 150px)" }}>
 <div style={{ maxWidth: "620px" }}>
 <h2 style={{ fontFamily: "'Newsreader', Georgia, serif", fontWeight: "400", letterSpacing: "-0.024em", textWrap: "balance", margin: "0", fontSize: "clamp(36px, 4.1vw, 56px)", lineHeight: "1.08" }}>On all night, quiet until it matters</h2></div>

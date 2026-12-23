@@ -48,6 +48,8 @@ export interface Machine {
 
 const code = (name: string) => readFileSync(join(process.cwd(), 'worker', name));
 const PORT = '8800';
+/** Used only until the lasting image is there. It expires on 29 Dec 2026. */
+export const FIRST = process.env.WORKER_BASE ?? 'snap_4af326e60927626a24eb31bfbc06';
 
 export async function computerOn(m: Machine, port = PORT, chrome: string[] = []): Promise<Computer> {
   const token = randomBytes(24).toString('base64url');
@@ -130,6 +132,8 @@ export async function openComputer(image: string, minutes = 13): Promise<Compute
     networkPolicy: { allow: ['*'], subnets: { deny: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16'] } },
   });
   const root = '/vercel/sandbox';
+  // The lasting image keeps Chromium in its own folder. The first one had it in the usual place.
+  const browsers: Record<string, string> = image === FIRST ? {} : { PLAYWRIGHT_BROWSERS_PATH: root + '/.browsers' };
   return computerOn({
     root,
     python: root + '/.v/bin/python',
@@ -138,7 +142,7 @@ export async function openComputer(image: string, minutes = 13): Promise<Compute
       const [out, err] = await Promise.all([r.stdout(), r.stderr()]);
       return { code: r.exitCode, out: r.exitCode === 0 ? out : out + err };
     },
-    start: async (args, env) => void (await box.runCommand({ cmd: '.v/bin/python', args, env, cwd: root, detached: true })),
+    start: async (args, env) => void (await box.runCommand({ cmd: '.v/bin/python', args, env: { ...env, ...browsers }, cwd: root, detached: true })),
     write: (files) => box.writeFiles(files),
     read: async (path) => (await box.readFileToBuffer({ path }).catch(() => null)) ?? undefined,
     liveUrl: () => box.domain(Number(PORT)),
@@ -149,12 +153,23 @@ export async function openComputer(image: string, minutes = 13): Promise<Compute
   });
 }
 
-/** Adds what files need to the first image (Python, Playwright, Chromium) and keeps the result without an end date. */
-export async function buildImage(from: string): Promise<string> {
-  const box = await Sandbox.create({ source: { type: 'snapshot', snapshotId: from }, persistent: false, timeout: 10 * 60_000, resources: { vcpus: 2 } });
+/** Builds the image that every computer starts from: Vercel's own (with Node, Claude Code and Codex) plus Chromium and what files need. It has no end date. */
+export async function buildImage(): Promise<string> {
+  const box = await Sandbox.create({ persistent: false, timeout: 15 * 60_000, resources: { vcpus: 4 } });
+  const root = '/vercel/sandbox';
   try {
-    const r = await box.runCommand('.v/bin/python', ['-m', 'pip', 'install', '-q', 'pandas', 'openpyxl', 'matplotlib', 'python-docx', 'pypdf', 'reportlab']);
-    if (r.exitCode !== 0) throw new Error('Image: ' + (await r.stderr()).slice(-400));
+    const run = async (cmd: string, args: string[], sudo = false) => {
+      const r = await box.runCommand({ cmd, args, cwd: root, sudo, env: { PLAYWRIGHT_BROWSERS_PATH: root + '/.browsers' } });
+      if (r.exitCode !== 0) throw new Error(`Image, ${args.join(' ').slice(0, 60)}: ${(await r.stderr()).slice(-400)}`);
+    };
+    await run('python3', ['-m', 'venv', '.v']);
+    await run('.v/bin/python', ['-m', 'pip', 'install', '-q', 'playwright', 'pandas', 'openpyxl', 'matplotlib', 'python-docx', 'pypdf', 'reportlab']);
+    await run('.v/bin/python', ['-m', 'playwright', 'install', 'chromium-headless-shell']);
+    await run(root + '/.v/bin/python', ['-m', 'playwright', 'install-deps', 'chromium-headless-shell'], true);
+    // A look at the result, so that a broken image is never kept.
+    await box.writeFiles([{ path: 'try.py', content: Buffer.from('from playwright.sync_api import sync_playwright as s\nwith s() as p:\n b=p.chromium.launch();g=b.new_page();g.set_content("<h1>ok</h1>");assert g.inner_text("h1")=="ok"\nimport pandas,docx,pypdf,reportlab,openpyxl,matplotlib') }]);
+    await run('.v/bin/python', ['try.py']);
+    await run('bash', ['-lc', 'command -v claude && command -v codex']);
     return (await box.snapshot({ expiration: 0 })).snapshotId;
   } catch (e) {
     await box.stop().catch(() => {});

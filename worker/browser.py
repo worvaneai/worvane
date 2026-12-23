@@ -9,9 +9,12 @@ CHROME = sys.argv[2] if len(sys.argv) > 2 else ""
 TOKEN = os.environ.pop("BROWSER_TOKEN", "")  # everything that comes in from outside has to carry it
 
 pw = sync_playwright().start()
-browser = pw.chromium.launch(**({"executable_path": CHROME} if CHROME else {}))
-ctx = browser.new_context(viewport={"width": 1280, "height": 800})
-page = ctx.new_page()
+options = {"executable_path": CHROME} if CHROME else {}
+screen = {"width": 1280, "height": 800}
+# On a user's own computer the browser keeps its sign-ins in a folder. A worker's computer starts empty.
+PROFILE = os.environ.pop("BROWSER_PROFILE", "")
+ctx = pw.chromium.launch_persistent_context(PROFILE, viewport=screen, **options) if PROFILE else pw.chromium.launch(**options).new_context(viewport=screen)
+page = ctx.pages[0] if ctx.pages else ctx.new_page()
 hold = {"on": False, "seen": 0.0, "used": False}
 
 
@@ -116,6 +119,8 @@ def hand(a):
         page.keyboard.insert_text(str(a["text"])[:2000])
     elif k == "key" and a.get("key") in KEYS:
         page.keyboard.press(a["key"])
+    elif k == "go" and re.match(r"https?://", str(a.get("url"))):
+        page.goto(a["url"], timeout=15000, wait_until="domcontentloaded")
     elif k == "back":
         page.go_back(timeout=8000, wait_until="domcontentloaded")
     page.wait_for_timeout(120)

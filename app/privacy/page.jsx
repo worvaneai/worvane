@@ -7,6 +7,7 @@ export default () => <Legal title="Privacy policy" parts={[
   ['Who else sees it', 'Your task text and Memory lines go to an AI model through OpenRouter and to its web search. The site, the database and the workers’ computers run at Vercel and its database partner. We do not sell your data or show ads.'],
   ['Connected apps', 'If you connect Gmail, Calendar, Sheets, Notion or GitHub, we store the access they give us encrypted, and use it only for the tasks you start. Workers read what a task needs, and send or change something only after you approve it. Your mail and documents are not used to train AI models or for ads. Disconnect an app and its access is deleted at once.'],
   ['Workers', 'Each task gets a fresh computer that is thrown away afterwards. It does not have your wallet, your sign-in or your other tasks. When you take over its browser, what you type goes straight to that computer.'],
+  ['Your own computer', 'Its disk is kept at Vercel, with your files and the sign-ins you made there, until you delete it or do not use it for 30 days. We do not read it. Workers can use its browser only if you switch that on.'],
   ['Cookies', 'One cookie keeps you signed in for 30 days. There are no tracking cookies.'],
   ['Deleting', 'You can delete a finished task and any Memory line in your dashboard. They are removed from our database at once. Deleting your account on the Account page removes everything.'],
 ]} />;

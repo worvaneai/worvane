@@ -1,8 +1,11 @@
 import { mustUser, signOut } from '@/lib/auth';
 import { q } from '@/lib/db';
+import { dropDesk } from '@/lib/desk';
 import { Say, body, route, str, zone } from '@/lib/http';
 import { overview } from '@/lib/tasks';
 import { WORKERS } from '@/lib/workers';
+
+export const maxDuration = 120;
 
 export const GET = route(async () => {
   const u = await mustUser();
@@ -27,6 +30,7 @@ export const DELETE = route(async (req) => {
   if (str((await body(req)).name, 40) !== u.name) throw new Say('Type your name exactly as it is shown.');
   const [busy] = await q(`select 1 from tasks where user_id = $1 and status = 'working'`, [u.id]);
   if (busy) throw new Say('Wait until your running task is finished.');
+  await dropDesk(u.id);
   await signOut();
   await q('delete from users where id = $1', [u.id]);
   return { ok: true };

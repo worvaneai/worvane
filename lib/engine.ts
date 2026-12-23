@@ -12,6 +12,8 @@ const MOST = 4_000_000;
 
 export interface Job {
   role: Role;
+  /** The user's own browser, when they lend it. Otherwise the worker opens a fresh one. */
+  lend?(): Promise<Computer | undefined>;
   /** Gives the worker files and Python. */
   desk?: boolean;
   /** Written pages can be saved as a document. */
@@ -66,6 +68,9 @@ export async function work(o: Job): Promise<Done> {
   const before = new Map<string, string>();
   /** The computer starts when the worker first needs it, so a task without one costs less. */
   const pc = () => (box ??= p.open());
+  let lent: Promise<Computer | undefined> | undefined;
+  /** The computer whose browser the worker uses. */
+  const screen = async () => (await (lent ??= o.lend?.().catch(() => undefined) ?? Promise.resolve(undefined))) ?? pc();
   /** The user's files are on the computer from the first moment a program runs. */
   const desk = async () => {
     const c = await pc();
@@ -84,7 +89,7 @@ export async function work(o: Job): Promise<Done> {
   };
   const computer: Computer = {
     async act(a) {
-      const c = await pc();
+      const c = await screen();
       const text = await c.act(a);
       await showLive(c);
       const at = text.lastIndexOf('WHAT YOU ASKED FOR\n');
@@ -105,7 +110,7 @@ export async function work(o: Job): Promise<Done> {
       description: 'Ask the user to take the mouse for one step that only they can do, such as signing in or proving they are human. Open the page first. Use it at most once, and only when the task cannot be done without it.',
       inputSchema: z.object({ reason: z.string().describe('What the user should do, in one short sentence.') }),
       execute: async () => {
-        const c = await pc();
+        const c = await screen();
         const st = await c.state!();
         await showLive(c);
         let took = st.hold;
@@ -179,6 +184,7 @@ export async function work(o: Job): Promise<Done> {
     }
   } finally {
     if (live) await o.onLive(null).catch(() => {});
+    await lent?.then((c) => c?.close()).catch(() => {});
     if (box) used = await box.then((c) => c.close()).catch(() => used);
   }
   return { answer: r.answer, error: r.error, checked: r.checked, usd: r.aiUsd + (box ? computerCost(used.cpuMs, used.ms) : 0) };
