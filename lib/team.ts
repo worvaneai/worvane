@@ -32,6 +32,8 @@ Use only the workers that the request needs, at least two. At most: two research
 - A video is one unbroken shot of four seconds: one thing happens, no cuts, no words in it.
 - Words that have to be in a picture, such as on a poster, stand in quotes in its job, only with facts from the request.
 When one worker alone can do all of it, return exactly one part.
+- What researcher finds is for the user and for the others to work from. Builder's job never asks to show competitors or their prices on the page, unless the page is a comparison.
+- Writer's job for a site asks for what stands on the page: a headline, a line below it, two to four short sections, the words on the button. Emails and posts are a job of their own, only when the user asks for them.
 Each job is a full instruction that makes sense alone: names, limits, places, prices and tone from the request are repeated in it. Do not add facts about the user's business that the request does not give. Do not plan work that was not asked for or does not serve the request.`;
 
 export async function planTeam(ask: string, about: string, pictures: number) {
@@ -68,7 +70,7 @@ const NEEDS = (p: Part) => (p.who === 'builder' ? 540_000 : p.who === 'studio' ?
 const BACK = 'Your money for this part is back on your balance.';
 
 const LAST = `A small team has finished its work on a request. You get the request and what each worker reports. Tell the user what they have now.
-- answer: two to five plain sentences. The most useful result first, with the one or two findings that matter most. Then what the user still has to fill in or decide, if the reports name anything. No greeting, no list of workers, no praise, nothing that the reports do not say.
+- answer: two to five short, plain sentences, to the user, about their things: "Your site is ready", "Bags like yours cost $16 to $20 in Portland, so $18 fits." The most useful first, with the one or two findings that matter most. Then what they still have to fill in or decide, if the reports name anything. A site goes online with one button on this page, so never speak of files, uploading or a host. No greeting, no praise, do not say who did what, and nothing that the reports do not say.
 - next: at most two tasks that would be the natural next step, each for one worker: monitor (watches one public web page, needs its full address from the reports), researcher, writer or studio. "ask" is the message the user would send, complete in itself. Leave it empty when nothing is obvious.`;
 
 /**
@@ -129,7 +131,7 @@ export async function performTeam(userId: string, taskId: string, runId: string)
       const video = assets.find((a) => VIDEO.test(a.path));
       const r = await build({
         facts: context, site, had: false, pictures: assets.map((a) => a.path), docs: files.filter((f) => !f.made && !PICTURE.test(f.name) && !VIDEO.test(f.name)),
-        ask: `${p.job}\n\nYou are the last of a team. Use the words that Writer wrote as they stand, and only facts that the request or Researcher gives. Use the pictures that Studio made for this: ${assets.map((a) => `${a.path} shows "${a.name.replace(/\.\w+$/, '')}"`).join('; ') || 'there are none'}. They are large, so give each an alt text and a fixed shape.${video ? ` The video is a short loop: <video src="${video.path}" autoplay muted loop playsinline poster="${assets.find((a) => PICTURE.test(a.path))?.path ?? ''}">. It may not play in your own look, and its first picture shows then.` : ''}`,
+        ask: `${p.job}\n\nYou are the last of a team. Use the words that Writer wrote as they stand, and only facts that the request or Researcher gives. The page is for its visitors: what Researcher found out about others, notes to the user, emails and posts are not for the page. When there is a wide picture, the name and the headline stand on it or right beside it, so that the first screen says what this is, on a phone too. Use the pictures that Studio made for this: ${assets.map((a) => `${a.path} shows "${a.name.replace(/\.\w+$/, '')}"`).join('; ') || 'there are none'}. They are large, so give each an alt text and a fixed shape.${video ? ` The video is a short loop: <video src="${video.path}" autoplay muted loop playsinline poster="${assets.find((a) => PICTURE.test(a.path))?.path ?? ''}">. Put it in a box with overflow hidden and make it 3% larger than the box, because its edges can be dark. It does not play in your own look, which is no fault, so do not mention it.` : ''}`,
         maxUsd: (partMicros(p) / 1e6) * 0.6, ms: Math.min(640_000, SERVER - (Date.now() - began)), onStep,
       });
       await spend(r.usd);

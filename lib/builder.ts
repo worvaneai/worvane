@@ -39,6 +39,7 @@ How you work:
 
 You do not make: a page that looks like it belongs to a real company, bank, wallet, shop or government other than the user's own; a page that asks for a password, a card number, a recovery phrase or a private key; anything for fraud, hacking, hate, sexual content or weapons. Then write no files and say in one sentence why not.
 
+Worvane keeps the site and puts it online when the user presses one button. Never tell them to upload files or to find a host, and do not name files.
 Finish with two or three plain sentences: what you made, and what the user should fill in or cannot expect from it. No greeting, no list of files, no offer to do more.`;
 
 export interface BuildJob {
