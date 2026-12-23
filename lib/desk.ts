@@ -80,7 +80,8 @@ async function bill(c: Row, cpuMs?: number) {
   // One line a day in the list, not one every few minutes.
   const ref = `desk:${c.user_id}:${new Date(now).toISOString().slice(0, 10)}`;
   return tx(async (t) => {
-    const [mine] = await t('update desks set paid_to = $2, cpu_ms = greatest(cpu_ms, $3) where user_id = $1 and paid_to = $4 returning user_id', [c.user_id, new Date(now).toISOString(), cpuMs ?? 0, c.paid_to]);
+    // The database knows millionths of a second and JavaScript only thousandths, so "the same moment" is not an exact match.
+    const [mine] = await t(`update desks set paid_to = $2, cpu_ms = greatest(cpu_ms, $3) where user_id = $1 and paid_to between $4::timestamptz - interval '2 milliseconds' and $4::timestamptz + interval '2 milliseconds' returning user_id`, [c.user_id, new Date(now).toISOString(), cpuMs ?? 0, c.paid_to]);
     if (!mine || micros < 1) return true;
     await t('select id from users where id = $1 for update', [c.user_id]);
     const [b] = await t('select coalesce(sum(micros), 0)::float8 as n from ledger where user_id = $1', [c.user_id]);

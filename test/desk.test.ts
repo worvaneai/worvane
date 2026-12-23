@@ -61,3 +61,10 @@ test('workers use the browser with its sign-ins only when allowed', async () => 
   await setDesk(u, { workers: true }); assert.match(await ask(), /Hello Maya/); assert.match(await ask('Look around'), /was not opened, because/, 'nobody named that address'); assert.match(await ask(), /Hello Maya/, 'given back after each task');
   await turnOff(u); v = await on(u); assert.match(await ask(), /Hello Maya/, 'still signed in after it was off');
 });
+test('a bill is not lost to millionths of a second, which a real Postgres keeps', async () => {
+  const u = await person(5); await on(u);
+  await q(`update desks set paid_to = date_trunc('second', now() - interval '1 hour') + interval '583457 microseconds' where user_id = $1`, [u]);
+  await turnOff(u);
+  const [l] = await q(`select micros::float8 as n from ledger where user_id = $1 and label = 'Your computer'`, [u]);
+  assert.ok(l && l.n <= -120_000, JSON.stringify(l));
+});
