@@ -117,13 +117,13 @@ export function Dash({ first }) {
   return (
     <div style={{ background: '#0B0E13', fontSize: 16, lineHeight: 1.5, position: 'relative' }}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <div className="mob" style={{ alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px 12px 20px', borderBottom: '1px solid #222833', background: '#11151C' }}>
+      <header className="mob" style={{ alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px 12px 20px', borderBottom: '1px solid #222833', background: '#11151C' }}>
         <Link href="/app" style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#FFFFFF', fontSize: 18, fontWeight: 600, padding: '8px 0', textDecoration: 'none' }}><Mark />Worvane</Link>
         <div style={{ display: 'flex', gap: 8 }}>
           <Link className="btn gh num" href="/app/balance" style={{ height: 44, padding: '0 15px', borderRadius: 11, background: '#171C25', borderColor: '#2B323E' }}>{usd(d.balance)}</Link>
           <button className="btn gh" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Menu" style={{ height: 44, width: 44, padding: 0, borderRadius: 11, background: '#171C25', borderColor: '#2B323E' }}><Ic d={menu ? P.x : P.menu} size={20} w={1.8} /></button>
         </div>
-      </div>
+      </header>
       {menu && <>
         <button onClick={() => setMenu(false)} aria-label="Close menu" style={{ position: 'fixed', inset: 0, zIndex: 20, border: 0, background: 'rgba(5,8,12,0.66)' }} />
         <nav aria-label="Main" style={{ position: 'absolute', zIndex: 21, top: 76, left: 16, right: 16, background: '#151A22', border: '1px solid #2B323E', borderRadius: 16, padding: 8 }}>

@@ -43,7 +43,10 @@
   },
   "overrides": {
     "@vercel/schedules": {
-      "zod": "$zod"
+      "@vercel/oidc": "^6.0.7"
+    },
+    "jayson": {
+      "uuid": "^11.1.1"
     }
   }
 }
