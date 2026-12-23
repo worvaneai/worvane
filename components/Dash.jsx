@@ -6,7 +6,7 @@ import { BIG_MICROS, OWN_MICROS, REPEAT, WORKERS, canBeBig } from '@/lib/workers
 import { Answer, Ic, Mark, P, api, upload } from './bits';
 import { LiveScreen } from './Computer';
 import { Desk } from './Desk';
-import { AddMoney } from './Pay';
+import { AddMoney, TakeMoney, WalletMaker } from './Pay';
 import { Scene } from './Scene';
 
 const CSS = `
@@ -87,12 +87,14 @@ export function Dash({ first }) {
   const [, , view = 'home', id] = path.split('/');
   const [d, setD] = useState(first);
   const [menu, setMenu] = useState(false);
+  const [hush, setHush] = useState('');
   // Dates depend on the reader's time zone, so they are drawn in the browser only.
   const [ready, setReady] = useState(false);
   const load = useCallback(() => api('me').then(setD, () => {}), []);
   const busy = d.tasks.some((t) => t.status === 'working');
   useEffect(() => {
     setReady(true);
+    try { setHush(localStorage.getItem('hush') ?? ''); } catch {}
     if (zone() !== first.user.tz) api('me', 'PATCH', { tz: zone() }).catch(() => {});
   }, []); // eslint-disable-line
   useEffect(() => {
@@ -141,7 +143,7 @@ export function Dash({ first }) {
           <Link className="nav nv" href="/app/account" aria-current={view === 'account' ? 'page' : undefined} style={{ marginTop: 8, flex: 'none' }}><Ic d={P.me} /><span className="cut">{d.user.name}</span></Link>
           <Link className="nav nv" href="/help" style={{ flex: 'none' }}><Ic d={P.help} />Help</Link>
         </aside>
-        <main style={{ minWidth: 0 }}>{view === 't' && id ? <Task key={id} id={id} {...props} /> : <View {...props} />}</main>
+        <main style={{ minWidth: 0 }}>{d.notice && view !== 't' && d.notice !== hush && <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '11px 20px', background: '#1E232C', borderBottom: '1px solid #2B323E', position: 'relative', zIndex: 2 }}><span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{d.notice}</span><button className="sq" aria-label="Close this message" onClick={() => { setHush(d.notice); try { localStorage.setItem('hush', d.notice); } catch {} }}><Ic d={P.x} /></button></div>}{view === 't' && id ? <Task key={id} id={id} {...props} /> : <View {...props} />}</main>
       </div>
     </div>
   );
@@ -496,7 +498,7 @@ function Memory({ d, setD, load }) {
 
 function Balance({ d, load, ready }) {
   return <div className="pg"><h1>Balance</h1><div className="cols" style={{ marginTop: 26 }}>
-    <div className="card" style={{ padding: 24 }}><div className="num" style={{ fontSize: 52, fontWeight: 500, letterSpacing: '-0.04em', lineHeight: 1.1 }}>{usd(d.balance)}</div><div className="mu">It does not expire.</div><div style={{ borderTop: '1px solid #222833', marginTop: 22, paddingTop: 22 }}><AddMoney load={load} /></div></div>
+    <div className="card" style={{ padding: 24 }}><div className="num" style={{ fontSize: 52, fontWeight: 500, letterSpacing: '-0.04em', lineHeight: 1.1 }}>{usd(d.balance)}</div><div className="mu">It does not expire.</div><div style={{ borderTop: '1px solid #222833', marginTop: 22, paddingTop: 22 }}><AddMoney load={load} /></div><TakeMoney load={load} balance={d.balance} /></div>
     <div><h2>Recent</h2><div className="card" style={{ padding: '4px 18px' }}>{d.ledger.length ? d.ledger.map((h) => <div key={h.id} className="ln" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '12px 0', lineHeight: 1.4 }}><span style={{ minWidth: 0 }}><span className="cut" style={{ display: 'block' }}>{h.label}</span><span className="mu sm">{ready ? when(h.at) : '\u00a0'}</span></span><span className="num" style={{ color: h.micros > 0 ? '#8CC9A1' : '#C3CAD5', whiteSpace: 'nowrap' }}>{h.micros > 0 ? '+' : ''}{usd(h.micros)}</span></div>) : <p className="mu" style={{ padding: '14px 0' }}>Nothing yet.</p>}</div></div>
   </div></div>;
 }
@@ -517,6 +519,33 @@ function Account({ d, load, out }) {
   </div>;
 }
 /** Money in and out, for the owner only. */
+function Payout({ p, ready, done }) {
+  const [tx, setTx] = useState('');
+  const [note, setNote] = useState('');
+  const [no, setNo] = useState(false);
+  const [err, setErr] = useState('');
+  const send = (b) => { setErr(''); api('owner', 'POST', { payout: p.id, ...b }).then(done, (e) => setErr(e.message)); };
+  const amount = (p.micros / 1e6).toFixed(2);
+  return <div className="card" style={{ padding: '16px 20px' }}><div style={{ fontSize: 20, fontWeight: 500 }}>{amount} USDC on {p.chain === 'solana' ? 'Solana' : 'Base'}</div>
+    <div className="mu sm">{p.name}, {ready && when(p.at)}. Paid in ${(p.paid / 1e6).toFixed(2)} since {ready && day(p.since)}.</div>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '10px 0' }}><code style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontSize: 15 }}>{p.address}</code><button className="b btn gh" style={{ height: 38, padding: '0 13px', fontSize: 15 }} onClick={() => navigator.clipboard?.writeText(p.address).catch(() => {})}>Copy</button></div>
+    <p className={p.known ? 'mu sm' : 'err'}>{p.known ? 'This is the wallet they sign in with.' : 'This is not the wallet they sign in with. If anything looks odd, ask them first.'}</p>
+    {no ? <form onSubmit={(e) => { e.preventDefault(); send({ back: true, note }); }} style={{ marginTop: 12 }}><input className="in" aria-label="Reason" placeholder="Reason, which they will read" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /><div style={{ display: 'flex', gap: 9, marginTop: 10 }}><button className="b btn" type="submit" disabled={!note.trim()}>Put it back</button><button className="b btn gh" type="button" onClick={() => setNo(false)}>Never mind</button></div></form>
+      : <form onSubmit={(e) => { e.preventDefault(); send({ tx }); }} style={{ marginTop: 12 }}><input className="in" aria-label="Transaction" autoComplete="off" placeholder="After sending it, paste the transaction" value={tx} onChange={(e) => setTx(e.target.value)} /><div style={{ display: 'flex', flexWrap: 'wrap', gap: 9, marginTop: 10 }}><button className="b btn" type="submit" disabled={!tx.trim()}>I sent it</button><button className="b btn gh" type="button" onClick={() => setNo(true)}>Do not send</button></div></form>}
+    {err && <p className="err" role="alert" style={{ marginTop: 10 }}>{err}</p>}</div>;
+}
+function Notice({ o, done }) {
+  const [v, setV] = useState(o.notice);
+  const [note, setNote] = useState('');
+  return <form className="card" onSubmit={(e) => { e.preventDefault(); api('owner', 'POST', { notice: v }).then(() => { setNote(v.trim() ? 'Everyone sees it at the top of their dashboard.' : 'Taken down.'); done(); }, (x) => setNote(x.message)); }} style={{ padding: '16px 20px' }}><textarea className="in" aria-label="Message to everyone" rows={2} maxLength={500} placeholder="For example: our terms change on January 20. Read them on worvane.app/terms." value={v} onChange={(e) => { setV(e.target.value); setNote(''); }} style={{ height: 'auto', padding: '11px 15px', lineHeight: 1.5, resize: 'vertical' }} /><button className="b btn" type="submit" disabled={v === o.notice} style={{ marginTop: 10 }}>{v.trim() || !o.notice ? 'Show it' : 'Take it down'}</button>{note && <p role="status" className="mu sm" style={{ marginTop: 8 }}>{note}</p>}</form>;
+}
+function Cap({ o, done }) {
+  const [v, setV] = useState(String(o.cap));
+  const [note, setNote] = useState('');
+  return <form className="card" onSubmit={(e) => { e.preventDefault(); api('owner', 'POST', { cap: Number(v) }).then(() => { setNote('Saved. It counts from now on.'); done(); }, (x) => setNote(x.message)); }} style={{ padding: '16px 20px' }}>
+    <p>AI and computers cost ${o.today.toFixed(2)} in the last 24 hours. Above the limit, new tasks are refused.</p>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 12 }}><label htmlFor="cap">$</label><input id="cap" className="in" inputMode="decimal" value={v} onChange={(e) => { setV(e.target.value); setNote(''); }} style={{ width: 120 }} /><span className="mu">a day</span><button className="b btn" type="submit" disabled={!Number(v) || Number(v) === o.cap} style={{ marginLeft: 'auto', height: 46 }}>Save</button></div>{note && <p role="status" className="mu sm" style={{ marginTop: 8 }}>{note}</p>}</form>;
+}
 function Letter({ l, ready, done }) {
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
@@ -535,9 +564,15 @@ function Owner({ ready }) {
   const $ = (n) => '$' + Number(n).toFixed(2);
   const box = (n, v, s) => <div className="card" style={{ padding: '18px 20px' }}><div className="mu sm">{n}</div><div className="num" style={{ fontSize: 29, fontWeight: 500, letterSpacing: '-0.02em' }}>{v}</div>{s && <div className="mu sm">{s}</div>}</div>;
   return <div className="pg"><h1>Owner</h1><p className="mu" style={{ marginTop: 6 }}>{!ready ? '' : !o.tick ? 'The schedule has not run yet.' : Date.now() - new Date(o.tick) > 5 * 60_000 ? <span className="err">The schedule stopped. It last ran {when(o.tick)}.</span> : `The schedule runs. Last time ${clock(o.tick)}.`}</p>
+    {o.payouts.length > 0 && <><h2 style={{ marginTop: 26 }}>Withdrawals to send</h2><div style={{ display: 'grid', gap: 10 }}>{o.payouts.map((p) => <Payout key={p.id} p={p} ready={ready} done={load} />)}</div></>}
     {o.faults.length > 0 && <><h2 style={{ marginTop: 26 }}>Problems</h2><div className="card" style={{ padding: '4px 20px' }}>{o.faults.map((f) => <div key={f.id} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 0', lineHeight: 1.4 }}><span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', overflowWrap: 'anywhere' }}>{f.text}</span><span className="mu sm">{f.tag}, {f.n === 1 ? 'once' : f.n + ' times'}, {ready && when(f.last_at)}</span></span><button className="b btn gh" style={{ height: 38, padding: '0 13px', fontSize: 15 }} onClick={() => api('owner', 'POST', { fault: f.id }).then(load, () => {})}>Solved</button></div>)}</div></>}
     <h2 style={{ marginTop: 26 }}>Questions</h2>{o.letters.length ? <div style={{ display: 'grid', gap: 10 }}>{o.letters.map((l) => <Letter key={l.id} l={l} ready={ready} done={load} />)}</div> : <div className="card" style={{ padding: '14px 20px' }}><p className="mu">Nobody has written yet.</p></div>}
     <h2 style={{ marginTop: 30 }}>Money</h2><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 210px), 1fr))', gap: 14 }}>
     {box('Paid in', $(o.paid / 1e6), `${o.users} ${o.users === 1 ? 'account' : 'accounts'}`)}{box('Earned, 7 days', $(o.week.earned / 1e6), `${o.week.tasks} ${o.week.tasks === 1 ? 'task' : 'tasks'}, ${o.week.failed} failed`)}{box('Cost, 7 days', $(o.week.cost), 'AI and computers')}{box('Owed to users', $(o.owed / 1e6), 'Their balances')}{box('AI credit left', o.credit === null ? '?' : $(o.credit), 'OpenRouter')}{box('Server wallet', o.wallet ? $(o.wallet.reduce((n, p) => n + p.usd, 0)) : '?', o.wallet?.map((p) => `${$(p.usd)} ${p.coin} ${p.chain}`).join(', ') || (o.wallet ? 'Empty' : 'Not set up'))}</div>
+    <h2 style={{ marginTop: 30 }}>Daily limit</h2><Cap o={o} done={load} />
+    <h2 style={{ marginTop: 30 }}>Message to everyone</h2><Notice o={o} done={load} />
+    <h2 style={{ marginTop: 30 }}>Set-up, {o.setup.filter((x) => x.state === 'ok').length} of {o.setup.length} done</h2><div className="card" style={{ padding: '4px 20px' }}>{o.setup.map((x) => <div key={x.name} className="ln" style={{ display: 'flex', gap: 13, padding: '12px 0', lineHeight: 1.45 }}><span style={{ marginTop: 3, display: 'flex', color: x.state === 'ok' ? '#8CC9A1' : x.state === 'bad' ? '#F0B48C' : '#97A1B0' }}><Ic d={x.state === 'ok' ? P.ok : x.state === 'bad' ? P.x : P.clock} size={17} w={2} /></span><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><span style={{ display: 'block' }}>{x.name}</span><span className="mu sm">{x.note}</span></span></div>)}</div>
+    <p className="mu sm" style={{ marginTop: 10 }}>Settings live in Vercel, under Settings, Environment Variables. Nobody can add money with crypto from: {o.closed.join(', ') || 'no country is closed'}.</p>
+    <WalletMaker />
     <h2 style={{ marginTop: 30 }}>Movements</h2><div className="card" style={{ padding: '4px 20px' }}>{o.moves.length ? o.moves.map((m) => <div key={m.id} className="ln" style={{ display: 'flex', justifyContent: 'space-between', gap: 14, padding: '12px 0', lineHeight: 1.4 }}><span style={{ minWidth: 0 }}><span style={{ display: 'block' }}>{m.what}</span><span className="mu sm" style={{ overflowWrap: 'anywhere' }}>{ready && when(m.at)}, {{ sent: 'on its way', done: 'done', failed: 'failed' }[m.status]}{m.note ? `. ${m.note}` : ''}</span></span><span className="num">{$(m.usd)}</span></div>) : <p className="mu" style={{ padding: '14px 0' }}>Nothing has moved yet.</p>}</div></div>;
 }

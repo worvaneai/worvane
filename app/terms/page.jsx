@@ -1,14 +1,27 @@
 import { Legal } from '@/components/Legal';
+import { legal, reach } from '@/lib/legal';
 
-export const metadata = { title: 'Terms' };
-export default () => <Legal title="Terms" parts={[
-  ['What you get', 'You describe a task and a Worvane worker does it on its own cloud computer. The price is shown before you start and covers the computer and the AI.'],
-  ['What you pay', 'Each task takes its price from your balance when it starts. A watch takes its price once a day while it is on. If a worker cannot finish a task, the price goes back to your balance. Your balance does not expire. You add to it with crypto; such payments cannot be reversed, so check the amount, coin and network before you send.'],
-  ['The free first task', 'A new account may get enough for one task. It is given once per person, while the day’s free tasks last, and cannot be used for a computer of your own. We may take it back from accounts made only to collect it.'],
-  ['Your own computer', 'It costs money while it is on: a rate for the time and one for how hard its processors work, both shown before you switch it on. A computer that is not switched on for 30 days is deleted. Programs you run there, such as Claude Code or Codex, come with their maker’s own terms and bills.'],
-  ['Check what matters', 'Workers use AI and read public web pages. They can be wrong or out of date. Check prices, dates and rules at the source before you act on them. Prices and wallet alerts can be late, wrong or missing. An answer or an alert is not legal, medical or financial advice.'],
-  ['Approvals', 'A worker asks before it sends, adds or changes anything in your apps. What you approve goes out in your name, so read it first.'],
-  ['What is not allowed', 'Do not use Worvane to break the law, get into accounts or systems that are not yours, send spam, harass anyone, overload a website, or mine crypto on a computer here. We may stop a task or close an account that does this.'],
-  ['Your account', 'You sign in with a wallet or an email address. Keep it safe, since whoever controls it can use your balance. We never ask for a recovery phrase or a private key.'],
-  ['Changes', 'Worvane is new and will change. When these terms change, the date at the top changes too.'],
-]} />;
+export const metadata = { title: 'Terms', description: 'What you can expect from Worvane, what it costs, and the rules for using it.', alternates: { canonical: '/terms' } };
+export default function Page() {
+  const l = legal();
+  return <Legal title="Terms" parts={[
+    ['Who we are', `${l.name ? `Worvane is run by ${l.name}${l.address ? `, ${l.address}` : ''}. "We" means that company.` : '"We" means the company that runs Worvane.'} By making an account you agree to these terms. ${reach()}`],
+    ['Who can use it', 'You have to be at least 18 years old and allowed to use Worvane under the laws where you live. Adding money with crypto is closed in countries that do not allow it as a way to pay, and in countries under broad sanctions. Do not hide your location to get around this.'],
+    ['What you get', 'You describe a task and a Worvane worker does it with AI on a cloud computer. The price is shown before you start and covers the computer and the AI. A big task is split into parts and has one price for all of it. We can change prices for tasks that you have not started.'],
+    ['What you pay', 'Each task takes its price from your balance when it starts. A watch takes its price once a day while it is on. If a worker cannot finish a task, the price goes back to your balance. Your balance is prepaid credit for Worvane. It is not a bank account, it earns nothing, and you cannot pass it on to someone else. It does not expire.'],
+    ['Adding money', 'You add money with crypto. The price of the coin is fixed for 30 minutes when you start. Such payments cannot be reversed, so check the amount, coin and network before you send. If you send a different amount or use another network, write to us. We help where we can, but we may not be able to get it back.'],
+    ['Taking money out', 'You can withdraw money you added and did not use, at any time, from $5. Ask for it on the Balance page. We send it in USDC to the wallet you name within 7 days and pay the network fee. Free credit cannot be withdrawn. We may first ask questions, or refuse, where the law requires it or where we see signs of fraud, theft or money laundering.'],
+    ['The free first task', 'A new account may get enough for one task. It is given once per person, while the day’s free tasks last, and cannot be used for a computer of your own. We may take it back from accounts made only to collect it.'],
+    ['Your own computer', 'It costs money while it is on: a rate for the time and one for how hard its processors work, both shown before you switch it on. It restarts about once a day, which ends the programs running on it. A computer that is not switched on for 30 days is deleted, so keep a copy of what matters. Programs you run there, such as Claude Code or Codex, come with their maker’s own terms and bills.'],
+    ['Check what matters', 'Workers use AI and read public web pages. They can be wrong or out of date. Check prices, dates and rules at the source before you act on them. Prices and wallet alerts can be late, wrong or missing, so do not trade on them alone. An answer or an alert is not legal, medical, tax or financial advice.'],
+    ['Approvals', 'A worker asks before it sends, adds or changes anything in your apps. What you approve goes out in your name, so read it first.'],
+    ['Your content', 'What you put in stays yours. You let us store and process it, and pass it to the services named in the privacy policy, only to run Worvane for you. What a worker makes for you is yours to use, as far as the law allows. Others may get a similar answer to a similar question. Only add content that you have the right to use.'],
+    ['What is not allowed', 'Do not use Worvane to break the law, get into accounts or systems that are not yours, send spam, harass or track people, mislead people about who you are, make sexual content about minors, overload a website, get around a website’s blocks, mine crypto, or resell it as your own service without our agreement. We may stop a task, close an account or tell the authorities when someone does this.'],
+    ['Other services', 'Worvane works with services such as Google, Notion, GitHub, Telegram, Discord and blockchain networks. Their own terms apply to them, and we cannot promise that they keep working.'],
+    ['Ending it', 'You can delete your account at any time. Withdraw your money first, because deleting removes what is left on your balance. If we close your account or end Worvane, we give you back the money you added and did not use, unless the law forbids it. Except in serious cases we tell you 14 days before.'],
+    ['No promises we cannot keep', 'We work to keep Worvane running and right, but it comes as it is. We do not promise that it is always available, free of mistakes, or fit for a special purpose.'],
+    ['Our responsibility', 'As far as the law allows, we are not responsible for lost profit, lost data or other indirect loss, and in total for no more than what you paid us in the 12 months before the loss, or $50 if that is more. Nothing here limits what cannot be limited by law, such as harm done on purpose or by gross negligence, or your rights as a consumer.'],
+    ['Law and disputes', `Write to us first, and we try to settle it within 30 days.${l.law ? ` The law of ${l.law} applies, and its courts decide.` : ''} If you are a consumer, you also keep the protection of the law where you live, and can go to a court there.`],
+    ['Changes', 'Worvane is new and will change. When a change to these terms matters to you, we tell you in your dashboard or by message at least 14 days before. If you do not agree, you can withdraw your money and delete your account.'],
+  ]} />;
+}

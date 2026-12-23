@@ -1,7 +1,9 @@
 import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { plain } from '../worker/monitor';
+import { ownsWorvane } from './alarm';
 import { q, type Row } from './db';
+import { googleApps } from './setup';
 import { Say } from './http';
 import { lock, unlock } from './secret';
 
@@ -213,7 +215,13 @@ export async function doAction(userId: string, app: string, action: string, args
   if (!row) throw new Say(`${APPS[app]?.name ?? 'The app'} is switched off, so nothing was done.`);
   return APPS[app].actions[action](callFor(row), args);
 }
+/** Google apps open one by one, because Google checks each of them first. Until then the owner alone can try them. */
+export async function appOpen(id: string, userId: string) {
+  const p = APPS[id].provider;
+  return providerReady(p) && (p !== 'google' || googleApps().includes(id) || (await ownsWorvane(userId)));
+}
 export const appList = async (userId: string) => {
+  const boss = await ownsWorvane(userId);
   const rows = await q('select app, label, is_on from apps where user_id = $1', [userId]);
-  return Object.entries(APPS).map(([id, a]) => { const r = rows.find((x) => x.app === id); return { id, name: a.name, icon: a.icon, can: a.can, ready: providerReady(a.provider), connected: !!r, on: !!r?.is_on, label: r?.label ?? '' }; });
+  return Object.entries(APPS).map(([id, a]) => { const r = rows.find((x) => x.app === id); return { id, name: a.name, icon: a.icon, can: a.can, ready: providerReady(a.provider) && (a.provider !== 'google' || boss || googleApps().includes(id)), connected: !!r, on: !!r?.is_on, label: r?.label ?? '' }; });
 };

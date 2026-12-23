@@ -7,6 +7,10 @@ import { notify } from './notify';
 /** The wallets or emails in OWNER, separated by commas. */
 export const ownerNames = () => (process.env.OWNER ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 
+export async function ownsWorvane(userId: string) {
+  const mine = ownerNames();
+  return !!mine.length && (await q('select value from identities where user_id = $1', [userId])).some((r) => mine.includes(r.value.toLowerCase()));
+}
 /** Writes to the owner's chat apps, or by email when none is connected. */
 export async function tellOwner(text: string) {
   const mine = ownerNames();

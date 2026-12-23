@@ -12,7 +12,7 @@ import { WORKERS } from '../lib/workers';
 const real = globalThis.fetch, log = console.error; const told: string[] = []; let n = 0;
 const person = async () => { const id = 'c' + ++n; await q('insert into users (id, name) values ($1, $1)', [id]); return id; };
 const free = async (value: string, ip: string, kind = 'eth') => { const id = await person(); return { id, got: await tx((t) => giveFree(t, id, kind, value, ip)) }; };
-before(() => { Object.assign(process.env, { TELEGRAM_BOT_TOKEN: '1:a', TELEGRAM_BOT_NAME: 'b', TELEGRAM_SECRET: 's', OWNER: '0xAbC, boss@x.com', RESEND_API_KEY: 'k', EMAIL_FROM: 'w@x.com' }); console.error = () => {}; globalThis.fetch = (async (u: any, o: any) => { const s = String(u); if (/api.telegram.org/.test(s)) { told.push('tg ' + JSON.parse(o.body).chat_id + ' ' + JSON.parse(o.body).text); return Response.json({ ok: true }); } if (/resend/.test(s)) { told.push('mail ' + JSON.parse(o.body).to[0] + ' ' + JSON.parse(o.body).text); return Response.json({ id: '1' }); } return real(u, o); }) as any; });
+before(() => { Object.assign(process.env, { TELEGRAM_BOT_TOKEN: '1:a', OWNER: '0xAbC, boss@x.com', RESEND_API_KEY: 'k', EMAIL_FROM: 'w@x.com' }); console.error = () => {}; globalThis.fetch = (async (u: any, o: any) => { const s = String(u); if (/api.telegram.org/.test(s)) { told.push('tg ' + JSON.parse(o.body).chat_id + ' ' + JSON.parse(o.body).text); return Response.json({ ok: true }); } if (/resend/.test(s)) { told.push('mail ' + JSON.parse(o.body).to[0] + ' ' + JSON.parse(o.body).text); return Response.json({ id: '1' }); } return real(u, o); }) as any; });
 after(() => { globalThis.fetch = real; console.error = log; });
 beforeEach(async () => { await q('delete from freed'); await q('delete from faults'); told.length = 0; process.env.FREE_TASKS_DAY = '4'; });
 
@@ -46,5 +46,5 @@ test('the owner hears of a problem once, without secrets', async () => {
 });
 test('a full day limit and a broken task reach the owner', async () => {
   const a = await person(); await tx((t) => addMoney(t, a, 500_000, 'x', 'pay:' + a)); script.work = [new Error('No credit left at the model')]; await (await startTask(a, 'researcher', 'Compare')).work(); await new Promise((r) => setTimeout(r, 200)); assert.match((await q('select text from faults')).map((x) => x.text).join(), /No credit left/);
-  process.env.DAILY_CAP_USD = '0'; await assert.rejects(startTask(a, 'researcher', 'Compare'), /busy/); delete process.env.DAILY_CAP_USD; await new Promise((r) => setTimeout(r, 200)); assert.match((await q(`select text from faults where tag = 'CAP'`))[0].text, /DAILY_CAP_USD/);
+  process.env.DAILY_CAP_USD = '0'; await assert.rejects(startTask(a, 'researcher', 'Compare'), /busy/); delete process.env.DAILY_CAP_USD; await new Promise((r) => setTimeout(r, 200)); assert.match((await q(`select text from faults where tag = 'CAP'`))[0].text, /owner page/);
 });

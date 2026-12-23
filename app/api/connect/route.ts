@@ -1,4 +1,4 @@
-import { APPS, authUrl } from '@/lib/apps';
+import { APPS, appOpen, authUrl } from '@/lib/apps';
 import { leave, user } from '@/lib/auth';
 import { Say, ip, limit, originOf, route } from '@/lib/http';
 
@@ -12,5 +12,6 @@ export const GET = route(async (req) => {
   if (!u) return Response.redirect(origin + '/sign-in');
   if (!Object.hasOwn(APPS, app)) throw new Say('There is no such app.', 404);
   const { provider, scope } = APPS[app];
+  if (!(await appOpen(app, u.id))) throw new Say('This app is not open yet.', 503);
   return Response.redirect(authUrl(provider, provider === 'google' ? `openid email ${scope}` : scope, await leave('app', u.id, app), origin));
 });

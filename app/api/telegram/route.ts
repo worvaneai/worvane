@@ -4,7 +4,7 @@ import { after } from 'next/server';
 import { q } from '@/lib/db';
 import { route as pick } from '@/lib/engine';
 import { Say, limit } from '@/lib/http';
-import { telegram, telegramReady } from '@/lib/notify';
+import { telegram, telegramSecret } from '@/lib/notify';
 import { decide, startTask } from '@/lib/tasks';
 import { WORKERS, pickFrom } from '@/lib/workers';
 
@@ -13,8 +13,8 @@ export const maxDuration = 800;
 /** Messages and button presses from Telegram. Telegram proves itself with the secret we gave it. */
 export async function POST(req: Request) {
   const got = Buffer.from(req.headers.get('x-telegram-bot-api-secret-token') ?? '');
-  const want = Buffer.from(process.env.TELEGRAM_SECRET ?? '');
-  if (!telegramReady() || got.length !== want.length || !timingSafeEqual(got, want)) return new Response(null, { status: 401 });
+  const want = Buffer.from(process.env.TELEGRAM_BOT_TOKEN ? telegramSecret() : '');
+  if (!want.length || got.length !== want.length || !timingSafeEqual(got, want)) return new Response(null, { status: 401 });
   const u: any = await req.json().catch(() => ({}));
   after(() => handle(u).catch((e) => alarm('TELEGRAM', e)));
   return Response.json({ ok: true });

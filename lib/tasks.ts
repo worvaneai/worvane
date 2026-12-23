@@ -12,7 +12,7 @@ import { QUICK_MIN, findCoin, findToken, linkOf, lookQuick, short, tokensOpen, t
 import { charge, refund } from './money';
 import { checkOrders } from './pay';
 import { tendDiscord } from './discord';
-import { notify } from './notify';
+import { notify, tendTelegram } from './notify';
 import { ROLES, ownRole } from './roles';
 import { BIG_MICROS, OWN_MICROS, WORKERS, canBeBig, nextRun, type Spec } from './workers';
 
@@ -28,14 +28,20 @@ const titleOf = (ask: string) => {
   return s.length <= 64 ? s : s.slice(0, 64).replace(/\s\S*$/, '') + '...';
 };
 
+/** The most that AI and computers may cost in a day. The owner can change it without a new deployment. */
+export async function dailyCap() {
+  const [r] = await q(`select value from settings where key = 'cap'`);
+  return Number(r?.value ?? process.env.DAILY_CAP_USD ?? 20);
+}
 /** All tasks together may not use more than this in AI and computers per day. */
 async function underDailyCap(big = false) {
-  const cap = Number(process.env.DAILY_CAP_USD ?? 5);
+  const cap = await dailyCap();
   const [r] = await q(`select (select coalesce(sum(cost_usd), 0) + coalesce(sum(case when status <> 'working' then 0 when job is null then 0.03 else greatest(0, 0.25 - cost_usd) end), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as n`);
   if (r.n + (big ? 0.25 : 0) >= cap) {
-    void alarm('CAP', `The daily limit of $${cap} is used up, so new tasks are refused. Raise DAILY_CAP_USD if this is real use.`);
+    void alarm('CAP', `The daily limit of $${cap} is used up, so new tasks are refused. Raise it on your owner page if this is real use.`);
     throw new Say('All workers are busy right now. Please try again later.', 503);
   }
+  if (r.n >= cap * 0.8) void alarm('CAP', `Most of the daily limit of $${cap} is used. Above it, new tasks are refused until tomorrow. You can raise it on your owner page.`);
 }
 async function notTooMany(userId: string) {
   const [r] = await q(`select count(*)::int as n from runs r join tasks t on t.id = r.task_id where t.user_id = $1 and r.status = 'working'`, [userId]);
@@ -526,6 +532,7 @@ export async function tick(most = 12) {
   await Promise.all(plans.map((p) => runPlan(p).catch((e) => alarm('PLAN', p.task_id, e))));
   await checkOrders().catch((e) => alarm('ORDERS', e));
   await flow().catch((e) => alarm('FLOW', e));
+  await tendTelegram().catch((e) => alarm('TELEGRAM', String(e).slice(0, 300)));
   await tendDiscord().catch((e) => alarm('DISCORD', String(e).slice(0, 300)));
   await tendDesks().catch((e) => alarm('DESKS', e));
   await ensureImage().catch((e) => alarm('IMAGE', e));
@@ -568,7 +575,8 @@ export async function setWatch(userId: string, id: string, o: { on?: boolean; ev
 
 /** Everything the dashboard shows. */
 export async function overview(userId: string) {
-  const [[money], tasks, watches, plans, approvals, files, workers, ledger, memory, week] = await Promise.all([
+  const [[notice], [money], tasks, watches, plans, approvals, files, workers, ledger, memory, week] = await Promise.all([
+    q(`select value from settings where key = 'notice'`),
     q('select coalesce(sum(micros), 0)::float8 as n from ledger where user_id = $1', [userId]),
     q(`select t.id, t.worker, t.title, t.status, t.unread, t.updated_at, coalesce(-(select sum(l.micros) from ledger l where l.user_id = t.user_id and (l.ref in (select r.id from runs r where r.task_id = t.id) or l.ref in (select 'back:' || r.id from runs r where r.task_id = t.id) or l.ref like 'watch:' || t.id || ':%')), 0)::float8 as spent,
          case when t.unread then (select c.message from checks c where c.task_id = t.id and c.alert order by c.id desc limit 1) end as alert
@@ -582,7 +590,7 @@ export async function overview(userId: string) {
     q('select id, line from memory where user_id = $1 order by at', [userId]),
     q(`select at, micros::float8 as micros from ledger where user_id = $1 and at > now() - interval '7 days' and (micros < 0 or ref like 'back:%')`, [userId]),
   ]);
-  return { balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week };
+  return { notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week };
 }
 
 export async function taskView(userId: string, id: string) {

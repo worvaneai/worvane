@@ -2,6 +2,7 @@
 import { createServer } from 'node:http';
 import { call, say, script } from './parts';
 import './host';
+import { q as sql } from '../lib/db';
 import { api, command, discord, dms, press, under } from './discord';
 import { tendDiscord } from '../lib/discord';
 const csv = /sales/;
@@ -24,6 +25,7 @@ script.page = 'Kobo Clara BW $139.99'; script.read = { shift: () => ({ line: 'Ko
 const real = globalThis.fetch;
 globalThis.fetch = (async (u: any, o: any) => { const s = String(u?.url ?? u); const d = process.env.DISCORD_BOT_TOKEN && (await api(s, o)); if (d) return d; if (/oauth2.googleapis.com\/token/.test(s)) return Response.json({ access_token: 't', refresh_token: 'r', expires_in: 3600, scope: 'openid email https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/calendar.events' }); if (/userinfo/.test(s)) return Response.json({ email: 'maya@example.com', sub: '1', email_verified: true }); if (/googleapis/.test(s)) return Response.json({ timeZone: 'America/New_York', items: [{ summary: 'Team call', start: { dateTime: '2026-12-24T10:00:00-05:00' }, end: { dateTime: '2026-12-24T11:00:00-05:00' } }], id: 'x' }); if (/coinbase/.test(s)) return Response.json({ data: { amount: '3000' } }); if (/kraken/.test(s)) return Response.json({ result: { X: { c: ['3001'] } } }); if (/api.telegram.org/.test(s)) { console.log('TG', s.split('/').at(-1), o.body); return Response.json({ ok: true }); } return real(u, o); }) as any;
 void work; void csv;
+if (process.env.TELEGRAM_BOT_TOKEN) void sql(`insert into settings (key, value) values ('telegram', '{"name":"worvane_bot","done":"x"}') on conflict do nothing`).catch(() => {});
 if (process.env.DISCORD_BOT_TOKEN) {
   // Discord, for the browser run: GET /<who>/<command>?option=... sends a signed command to the site and shows what came back.
   const send = async (r: Request) => real('http://127.0.0.1:3111/api/discord', { method: 'POST', headers: r.headers, body: await r.text() });
@@ -32,6 +34,7 @@ if (process.env.DISCORD_BOT_TOKEN) {
     const u = new URL(q.url!, 'http://x'); const [, who, name] = u.pathname.split('/');
     r.setHeader('content-type', 'application/json');
     if (name === 'setup') { await tendDiscord(); return r.end(JSON.stringify(discord.config)); }
+    if (name === 'paid') { const [u2] = await sql(`select id from users where name = 'Sam'`); await sql(`insert into ledger (user_id, micros, label, ref) values ($1, 20000000, 'Added with ETH', 'pay:base:test')`, [u2.id]); return r.end('{}'); }
     if (name === 'dms') return r.end(JSON.stringify(dms(who)));
     if (name === 'under') return r.end(JSON.stringify(under(u.searchParams.get('token')!)));
     const x = name === 'press' ? press(who, u.searchParams.get('id')!, { embeds: [{ description: 'It' }] }) : command(who, name, Object.fromEntries(u.searchParams));

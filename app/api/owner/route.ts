@@ -1,3 +1,7 @@
+import { returnPayout, sentPayout } from '@/lib/payout';
+import { setup } from '@/lib/setup';
+import { dailyCap } from '@/lib/tasks';
+import { closedIn } from '@/lib/where';
 import { balance } from '@/worker/topup';
 import { isOwner, mustUser } from '@/lib/auth';
 import { evmReady } from '@/lib/chain';
@@ -21,7 +25,14 @@ export const GET = route(async () => {
     evmReady() ? pots().then((p) => p.map((x) => ({ coin: x.coin, chain: x.chain, usd: x.usd })), () => null) : null,
     process.env.OPENROUTER_MANAGEMENT_KEY ? balance(process.env.OPENROUTER_MANAGEMENT_KEY).catch(() => undefined) : undefined,
   ]);
-  return { ...s, letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet, credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
+  const [payouts, items, cap, [day]] = await Promise.all([
+    q(`select p.id, p.micros::float8 as micros, p.chain, p.address, p.known, p.at, u.name, u.created_at as since, (select coalesce(sum(micros), 0) from ledger where user_id = p.user_id and ref like 'pay:%')::float8 as paid from payouts p left join users u on u.id = p.user_id where p.status = 'waiting' order by p.at`),
+    setup(),
+    dailyCap(),
+    q(`select (select coalesce(sum(cost_usd), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as cost`),
+  ]);
+  const [n] = await q(`select value from settings where key = 'notice'`);
+  return { ...s, notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet, credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
 });
 /** Answers a question, or takes a solved problem off the list. */
 export const POST = route(async (req) => {
@@ -30,6 +41,21 @@ export const POST = route(async (req) => {
   const b = await body(req);
   if (b.fault) {
     await q('delete from faults where id = $1', [str(b.fault, 40)]);
+    return { ok: true };
+  }
+  if (b.payout) {
+    const id = str(b.payout, 40);
+    await (b.back ? returnPayout(id, null, str(b.note, 300) || null) : sentPayout(id, str(b.tx, 200)));
+    return { ok: true };
+  }
+  if (b.notice !== undefined) {
+    await q(`insert into settings (key, value) values ('notice', $1) on conflict (key) do update set value = excluded.value`, [str(b.notice, 500)]);
+    return { ok: true };
+  }
+  if (b.cap !== undefined) {
+    const cap = Number(b.cap);
+    if (!(cap >= 1 && cap <= 1000)) throw new Say('Choose between $1 and $1,000.');
+    await q(`insert into settings (key, value) values ('cap', $1) on conflict (key) do update set value = excluded.value`, [String(Math.round(cap * 100) / 100)]);
     return { ok: true };
   }
   const answer = str(b.answer, 3000);

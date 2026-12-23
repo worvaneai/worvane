@@ -5,7 +5,7 @@ import { base58, base64 } from '@scure/base';
 import { createPublicClient, getAddress, http, isAddress, recoverMessageAddress } from 'viem';
 import { base, mainnet } from 'viem/chains';
 import { q, tx } from './db';
-import { ownerNames } from './alarm';
+import { ownsWorvane } from './alarm';
 import { giveFree } from './free';
 import { Say, ip, newId } from './http';
 import { emailReady, sendMail } from './mail';
@@ -34,10 +34,7 @@ export async function mustUser() {
   return u;
 }
 
-export async function isOwner(userId: string) {
-  const mine = ownerNames();
-  return !!mine.length && (await q('select value from identities where user_id = $1', [userId])).some((r) => mine.includes(r.value.toLowerCase()));
-}
+export const isOwner = ownsWorvane;
 
 async function openSession(userId: string) {
   const token = randomBytes(32).toString('base64url');

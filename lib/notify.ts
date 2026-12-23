@@ -1,11 +1,40 @@
+import { createHash } from 'node:crypto';
 import { q, type Row } from './db';
 import { card, direct, plain } from './discord';
 
 /** Messages to the user's own chat app. Without one, the dashboard is where things show. */
-export const telegramReady = () => !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_BOT_NAME && process.env.TELEGRAM_SECRET);
+interface Bot { name: string; done: string }
+let bot: { app: Bot; at: number } | undefined;
+/** Our Telegram bot. It is known once it has been set up. */
+export async function telegramApp(fresh = false): Promise<Bot | undefined> {
+  if (!process.env.TELEGRAM_BOT_TOKEN) return;
+  if (!fresh && bot && Date.now() - bot.at < 60_000) return bot.app;
+  const [r] = await q(`select value from settings where key = 'telegram'`);
+  bot = r && { app: JSON.parse(r.value), at: Date.now() };
+  return bot?.app;
+}
+/** Telegram sends this back with every message, so we know who is calling. Only the token can make it. */
+export const telegramSecret = () => createHash('sha256').update('worvane telegram ' + process.env.TELEGRAM_BOT_TOKEN).digest('hex');
+/** Tells Telegram where to send messages. Again when the token or the address changes. */
+export async function tendTelegram() {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const site = process.env.SITE_URL?.replace(/\/+$/, '');
+  if (!token || !site?.startsWith('https://')) return;
+  const want = createHash('sha256').update(JSON.stringify([token, site])).digest('hex');
+  if ((await telegramApp(true))?.done === want) return;
+  const [mine] = await q(`insert into settings (key, value) values ('telegram-setup', now()::text) on conflict (key) do update set value = excluded.value where settings.value::timestamptz < now() - interval '5 minutes' returning key`);
+  if (!mine) return;
+  const me = await telegram('getMe', {});
+  await telegram('setWebhook', { url: `${site}/api/telegram`, secret_token: telegramSecret(), allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
+  await telegram('setMyDescription', { description: 'Give a Worvane worker a task, get alerts, and approve what it wants to send. Connect your account on the Apps page first.' });
+  const app = { name: String(me.result.username), done: want };
+  await q(`insert into settings (key, value) values ('telegram', $1) on conflict (key) do update set value = excluded.value`, [JSON.stringify(app)]);
+  bot = { app, at: Date.now() };
+}
 export async function telegram(method: string, data: object) {
   const r = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout(10_000) });
   if (!r.ok) throw new Error(`Telegram ${method} ${r.status}`);
+  return r.json() as any;
 }
 /** Plain text, because the words come from a model. Long answers are cut and stay whole in the dashboard. */
 export const tidy = (s: string) => {
@@ -41,7 +70,7 @@ export async function notify(userId: string, text: string, o: { task?: string; a
   for (const c of await q('select kind, chat from chats where user_id = $1', [userId])) {
     if (c.kind === o.skip || (o.only && c.kind !== o.only)) continue;
     if (c.kind === 'discord' && process.env.DISCORD_BOT_TOKEN) await direct(c.chat, a ? approvalCard(a) : card(tidy(text), open ? [{ label: 'Open in Worvane', url: open }] : []));
-    else if (c.kind === 'telegram' && telegramReady()) {
+    else if (c.kind === 'telegram' && process.env.TELEGRAM_BOT_TOKEN) {
       const yes = full && full.length <= 3800;
       const keys = yes ? [[{ text: 'Approve', callback_data: 'y:' + a!.id }, { text: 'Reject', callback_data: 'n:' + a!.id }]] : open ? [[{ text: 'Open in Worvane', url: open }]] : undefined;
       await telegram('sendMessage', { chat_id: c.chat, text: full ? (yes ? full : `${start(full)}\n\n${TOO_LONG}`) : tidy(text), link_preview_options: { is_disabled: true }, ...(keys && { reply_markup: { inline_keyboard: keys } }) }).catch((e) => console.error('TELEGRAM', String(e).slice(0, 200)));

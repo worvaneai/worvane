@@ -30,6 +30,8 @@ export const DELETE = route(async (req) => {
   if (str((await body(req)).name, 40) !== u.name) throw new Say('Type your name exactly as it is shown.');
   const [busy] = await q(`select 1 from tasks where user_id = $1 and status = 'working'`, [u.id]);
   if (busy) throw new Say('Wait until your running task is finished.');
+  const [out] = await q(`select 1 from payouts where user_id = $1 and status = 'waiting'`, [u.id]);
+  if (out) throw new Say('A withdrawal is still on its way. Wait for it, or cancel it on the Balance page.');
   await dropDesk(u.id);
   await signOut();
   await q('delete from users where id = $1', [u.id]);
