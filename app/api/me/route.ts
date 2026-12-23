@@ -1,4 +1,4 @@
-import { mustUser, signOut } from '@/lib/auth';
+import { isOwner, mustUser, signOut } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { dropDesk } from '@/lib/desk';
 import { Say, body, route, str, zone } from '@/lib/http';
@@ -9,7 +9,7 @@ export const maxDuration = 120;
 
 export const GET = route(async () => {
   const u = await mustUser();
-  return { user: { name: u.name, first: u.first_worker, tz: u.tz }, ...(await overview(u.id)) };
+  return { user: { name: u.name, first: u.first_worker, tz: u.tz, owner: await isOwner(u.id) }, ...(await overview(u.id)) };
 });
 export const PATCH = route(async (req) => {
   const u = await mustUser();

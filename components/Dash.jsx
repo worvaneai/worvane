@@ -89,7 +89,7 @@ export function Dash({ first }) {
     await api('auth/out', 'POST', { all }).catch(() => {});
     location.href = '/';
   };
-  const NAV = [['home', '/app', 'Tasks', P.tasks], ['schedule', '/app/schedule', 'Schedule', P.sched], ['workers', '/app/workers', 'Workers', P.workers], ['computer', '/app/computer', 'Computer', P.pc], ['files', '/app/files', 'Files', P.file], ['apps', '/app/apps', 'Apps', P.apps], ['memory', '/app/memory', 'Memory', P.mem], ['balance', '/app/balance', 'Balance', P.pay]];
+  const NAV = [['home', '/app', 'Tasks', P.tasks], ['schedule', '/app/schedule', 'Schedule', P.sched], ['workers', '/app/workers', 'Workers', P.workers], ['computer', '/app/computer', 'Computer', P.pc], ['files', '/app/files', 'Files', P.file], ['apps', '/app/apps', 'Apps', P.apps], ['memory', '/app/memory', 'Memory', P.mem], ['balance', '/app/balance', 'Balance', P.pay], ...(d.user.owner ? [['owner', '/app/owner', 'Owner', P.lock]] : [])];
   const nav = NAV.map(([k, to, n, i]) => <Link key={k} className="nav nv" href={to} aria-current={view === k || (view === 't' && k === 'home') ? 'page' : undefined}><Ic d={i} />{n}{k === 'home' && d.approvals.length > 0 && <span className="num" aria-label={`${d.approvals.length} waiting for you`} style={{ marginLeft: 'auto', background: 'var(--hot)', color: 'var(--ink)', borderRadius: 99, fontSize: 13, fontWeight: 600, minWidth: 20, height: 20, lineHeight: '20px', textAlign: 'center' }}>{d.approvals.length}</span>}</Link>);
   const props = { d, setD, load, go, ready, out };
   const View = { schedule: Schedule, workers: Workers, computer: Desk, files: Files, apps: Apps, memory: Memory, balance: Balance, account: Account, owner: Owner }[view] ?? Home;
