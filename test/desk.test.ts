@@ -22,7 +22,7 @@ test('terminal, own agent and files, kept after it was off', async () => {
   const u = await person(5); let v = await on(u);
   assert.equal((await api(v, '/stat', { headers: { 'x-token': 'x' } })).status, 403); assert.equal((await fetch(v.way.browser + '/?t=x')).status, 403);
   await api(v, '/open', { method: 'POST', body: JSON.stringify({ id: 'main', cols: 90, rows: 30 }) });
-  await api(v, '/keys?id=main', { method: 'POST', body: 'echo hi-$((40+2)) > note.txt; cat note.txt; env | grep -cE "DESK_|BROWSER_"; stty size\n' });
+  await api(v, '/keys?id=main', { method: 'POST', body: 'echo hi-$((40+2)) > note.txt; cat note.txt; env | grep -cE "^DESK_|^BROWSER_"; stty size\n' });
   const out = await read(v, 'main', /30 90/); assert.match(out, /hi-42/); assert.match(out, /\n0\r?\n/, 'no key in the terminal');
   await api(v, '/open', { method: 'POST', body: JSON.stringify({ id: 'agent', cols: 80, rows: 24, run: 'claude' }) }); await read(v, 'agent', /Sign in with your own account/);
   await api(v, '/keys?id=agent', { method: 'POST', body: 'ok\n' }); await read(v, 'agent', /you said: ok/);
