@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BIG_MICROS, CHANGE_MICROS, OWN_MICROS, REPEAT, SHOT, WORKERS, canBeBig, canRepeat, readShot } from '@/lib/workers';
+import { BIG_MICROS, CHANGE_MICROS, SHOT, WORKERS, canBeBig, canRepeat, readShot } from '@/lib/workers';
 import { Answer, Ic, Mark, P, api, upload } from './bits';
 import { BOARD_CSS, Fresh, Gallery, MonthBill, TaskRow, WorkerRows, canFresh } from './Board';
 import { LiveScreen } from './Computer';
@@ -10,8 +10,9 @@ import { MAKE_CSS, Made, ShotPick, SiteView, shotPrice, shrink } from './Make';
 import { Desk } from './Desk';
 import { AddMoney, TakeMoney, WalletMaker } from './Pay';
 import { Scene } from './Scene';
+import { Account, Apps, Memory, ROOMS_CSS, Schedule } from './Rooms';
 import { Seal, tint } from './Seal';
-import { Ways } from './Ways';
+import { APP, usd, clock, day, when, host, soon, zone, spoken, workerOf, When, Every } from './words';
 
 const CSS = `
 button,input,textarea,select{font-family:inherit}p,h1,h2,h3{margin:0}p{text-wrap:pretty}a{color:inherit}
@@ -52,35 +53,13 @@ summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:n
 .quo{white-space:pre-wrap;overflow-wrap:anywhere;color:#EADFD6;margin-top:12px;max-height:260px;overflow:auto}
 .err{color:var(--hot);font-size:15px}
 textarea::placeholder,input::placeholder{color:var(--mu);opacity:1}
-${MAKE_CSS}${BOARD_CSS}
+${MAKE_CSS}${BOARD_CSS}${ROOMS_CSS}
 @media (max-width:900px){
 .shell{grid-template-columns:minmax(0,1fr);min-height:0}.side{display:none!important}.mob{display:flex!important}
 .pg{padding:34px 20px 64px}.pg h1{font-size:38px}.wk{grid-template-columns:minmax(0,1fr) auto;column-gap:14px}.wk .num{min-width:0;align-self:start;margin-top:2px}.wk .act{grid-column:1/-1}.sect{grid-template-columns:minmax(0,1fr);padding:26px 0 36px}.cols{grid-template-columns:minmax(0,1fr)}.hill{height:470px;--wp:max(100%,470px);--tp:-108px}.pg.top{margin-top:-436px!important}.pg.top form{margin-top:112px!important}
 .tv{grid-template-columns:minmax(0,1fr);height:calc(100vh - 189px);height:calc(100dvh - 189px)}.desk{height:calc(100vh - 66px);height:calc(100dvh - 66px)}.tv.alone{height:calc(100vh - 127px);height:calc(100dvh - 127px)}.off{display:none!important}.pane{border-left:0}.hide{display:none!important}
 }
 `;
-const EVERY = { 120: 'every 2 hours', 360: 'every 6 hours', 1440: 'every day' };
-const QUICK = { 5: 'every 5 minutes', 10: 'every 10 minutes', 60: 'every hour', 1440: 'every day' };
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const APP = { gmail: ['Gmail', 'gmail'], calendar: ['Calendar', 'googlecalendar'], sheets: ['Sheets', 'googlesheets'], notion: ['Notion', 'notion'], github: ['GitHub', 'github'] };
-const usd = (m) => (m < 0 ? '-' : '') + '$' + (Math.abs(m) / 1e6).toFixed(2);
-const clock = (d) => new Date(d).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
-const day = (d) => {
-  const x = new Date(d), n = new Date(), k = (y) => y.toDateString();
-  if (k(x) === k(n)) return 'Today';
-  if (k(x) === k(new Date(n.getTime() - 864e5))) return 'Yesterday';
-  if (k(x) === k(new Date(n.getTime() + 864e5))) return 'Tomorrow';
-  return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-};
-const when = (d) => `${day(d)}, ${clock(d)}`;
-const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
-/** The same inside a sentence. */
-const soon = (d) => when(d).replace(/^(Today|Tomorrow)/, (w) => w.toLowerCase());
-const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-const nth = (n) => n + (n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
-const spoken = (s) => ({ day: 'every day', weekday: 'every weekday', week: `every ${DAYS[s.day]}`, month: `on the ${nth(s.day)} of every month` })[s.every] + ' at ' + s.at;
-/** Any worker by its id, also one the user made, or made and deleted. */
-const workerOf = (d, id) => WORKERS[id] ?? { name: d.workers.find((w) => 'my:' + w.id === id)?.name ?? 'Your worker', micros: OWN_MICROS, files: d.workers.find((w) => 'my:' + w.id === id)?.uses.includes('files'), hint: 'Describe a task', examples: [], apps: [] };
 
 export function Dash({ first }) {
   const go = useRouter();
@@ -198,14 +177,6 @@ const DOCS = '.csv,.tsv,.xlsx,.xlsm,.docx,.pdf,.txt,.md,.json,.html,.xml,.yaml,.
 const takes = (w) => (w === 'studio' ? PICS : w === 'builder' ? PICS + ',' + DOCS : DOCS);
 const FileButton = ({ f, bare, w }) => <label className={bare ? 'sq' : 'chip'} style={{ position: 'relative', cursor: 'pointer' }}><Ic d={P.clip} size={bare ? 19 : 16} />{!bare && (w === 'studio' ? 'Start from a picture' : w === 'builder' ? 'Add pictures or files' : 'Add a file')}<input type="file" multiple aria-label="Add a file" accept={takes(w)} onChange={(e) => { f.add(e.target.files); e.target.value = ''; }} style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', cursor: 'pointer', fontSize: 0 }} /></label>;
 
-function When({ v, set }) {
-  return <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8 }}>
-    <select className="sel" aria-label="How often" value={v.every} onChange={(e) => set({ ...v, every: e.target.value, day: e.target.value === 'week' ? 1 : e.target.value === 'month' ? 1 : undefined })}>{Object.entries(REPEAT).filter(([k]) => v.once || k !== 'once').map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
-    {v.every === 'week' && <select className="sel" aria-label="Day" value={v.day} onChange={(e) => set({ ...v, day: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6, 0].map((i) => <option key={i} value={i}>{DAYS[i]}</option>)}</select>}
-    {v.every === 'month' && <select className="sel" aria-label="Day" value={v.day} onChange={(e) => set({ ...v, day: Number(e.target.value) })}>{Array.from({ length: 28 }, (_, i) => <option key={i} value={i + 1}>{nth(i + 1)}</option>)}</select>}
-    {v.every !== 'once' && <input className="sel" type="time" aria-label="Time" required value={v.at} onChange={(e) => set({ ...v, at: e.target.value })} />}
-  </span>;
-}
 
 const LABEL = { working: 'working', done: 'finished', failed: 'not finished, money returned', watching: 'watching', paused: 'switched off', waiting: 'needs your approval' };
 /** What a new account can start with, one per worker. */
@@ -223,7 +194,7 @@ function Home({ d, load, go, ready }) {
   const f = useFiles();
   // What was typed on the front page is still there after signing in.
   useEffect(() => { try { const a = JSON.parse(sessionStorage.getItem('ask') ?? 'null'); sessionStorage.removeItem('ask'); if (a && WORKERS[a.w]) { setW(a.w); setAsk(String(a.text ?? '').slice(0, 6000)); } } catch {} }, []);
-  useEffect(() => { const k = new URLSearchParams(location.search).get('worker'); if (k && (WORKERS[k] || k.startsWith('my:'))) { setW(k); box.current?.focus(); } }, []);
+  useEffect(() => { const u = new URLSearchParams(location.search), k = u.get('worker'), e = u.get('every'); if (k && (WORKERS[k] || k.startsWith('my:'))) { setW(k); setAsk((u.get('ask') ?? '').slice(0, 600)); if (['day', 'weekday', 'week'].includes(e) && canRepeat(k)) setRep((r) => ({ ...r, every: e, day: e === 'week' ? 1 : undefined })); box.current?.focus(); } }, []);
   const k = workerOf(d, w);
   const ok = ask.trim().length > 3 && !sending && !f.wait;
   const start = async (e) => {
@@ -421,23 +392,6 @@ function Task({ id, d, load, go, ready }) {
     </div>
   </>;
 }
-const Every = ({ w, set }) => <select className="sel" aria-label="How often" value={w.every} onChange={(e) => set(Number(e.target.value))}>{Object.entries(!w.kind || w.kind === 'page' ? EVERY : QUICK).filter(([k]) => w.kind !== 'wallet' || k > 5).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>;
-
-function Schedule({ d, load, ready }) {
-  const [err, setErr] = useState('');
-  const [open, setOpen] = useState('');
-  const change = async (id, o) => { setErr(''); try { await api('tasks/' + id, 'PATCH', o); await load(); } catch (e) { setErr(e.message); } };
-  const row = (s, sub, more, flip) => <div key={s.id} className="ln" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', padding: '15px 0' }}><Link href={'/app/t/' + s.id} style={{ flex: 1, minWidth: 0, lineHeight: 1.4, textDecoration: 'none' }}><span className="cut" style={{ display: 'block', fontWeight: 500 }}>{s.title}</span><span className="mu sm" style={{ display: 'block', overflowWrap: 'anywhere' }}>{sub}</span></Link><span className="hide num" style={{ color: 'var(--sf)' }}>{s.on ? ready && when(s.next) : 'Off'}</span>{more}<button className="sw" role="switch" aria-checked={s.on} aria-label={s.title} onClick={flip} /></div>;
-  return <div className="pg"><h1>Schedule</h1><p className="mu" style={{ marginTop: 10, maxWidth: 620, fontSize: 18 }}>Tasks that start by themselves. Each run is paid from your balance.</p>
-    {err && <p className="err" role="alert" style={{ marginTop: 14 }}>{err}</p>}
-    {d.plans.length > 0 && <><h2 style={{ marginTop: 52 }}>Repeating tasks</h2><div className="card rows" style={{ padding: 0 }}>{d.plans.map((s) => <div key={s.id} className="ln">{row(s, s.note ?? `${workerOf(d, s.worker).name}, ${spoken(s.spec)}`, <button className="b btn gh" onClick={() => setOpen(open === s.id ? '' : s.id)} aria-expanded={open === s.id} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>Change</button>, () => change(s.id, { plan: true, on: !s.on }))}{open === s.id && <div style={{ paddingBottom: 15 }}><Retime spec={s.spec} save={async (spec) => { await change(s.id, { plan: true, repeat: spec, tz: zone() }); setOpen(''); }} /></div>}</div>)}</div></>}
-    {d.watches.length > 0 && <><h2 style={{ marginTop: 52 }}>Watching, $0.02 a day each</h2><div className="card rows" style={{ padding: 0 }}>{d.watches.map((s) => row(s, [s.kind === 'page' ? host(s.url) : s.what, s.value && `${s.value} now`].filter(Boolean).join(', '), <span className="hide"><Every w={s} set={(every) => change(s.id, { every })} /></span>, () => change(s.id, { on: !s.on })))}</div></>}
-    {!d.plans.length && !d.watches.length && <div className="card" style={{ padding: '22px 20px', marginTop: 40 }}><p>Nothing is scheduled.</p><p className="mu">Start a task with "Every day" or "Every week", or give Web Monitor a page, a coin or a wallet to watch.</p><Link className="btn" href="/app" style={{ marginTop: 14 }}>New task</Link></div>}</div>;
-}
-function Retime({ spec, save }) {
-  const [v, set] = useState(spec);
-  return <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8 }}><When v={v} set={set} /><button className="b btn" onClick={() => save(v)} style={{ height: 38, fontSize: 15 }}>Save</button></span>;
-}
 function Workers({ d, load, go }) {
   const [edit, setEdit] = useState(null);
   const form = useRef(null), which = edit && (edit.id ?? 'new');
@@ -470,71 +424,12 @@ function Files({ d, ready }) {
     {seen.length > 0 && made.length > 0 && <h2 style={{ marginTop: 56 }}>Documents and sheets</h2>}<div style={{ marginTop: seen.length ? 0 : 40 }}>{made.length ? list(made) : seen.length ? null : <div className="card" style={{ padding: '22px 20px' }}><p>Nothing made yet.</p><p className="mu">Give Data Analyst a sheet, or Writer your notes, and the chart or document shows here.</p><Link className="btn" href="/app?worker=analyst" style={{ marginTop: 14 }}>Make a chart</Link></div>}</div>
     {mine.length > 0 && <><h2 style={{ marginTop: 52 }}>Added by you</h2>{list(mine)}</>}</div>;
 }
-/** Two steps, because only the person themselves can add an app to their Discord account. */
-function LinkDiscord({ dc, load, close }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => { const t = setInterval(() => document.hidden || load(), 4000); return () => clearInterval(t); }, [load]);
-  const step = (n, title, right) => <li style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 13px' }}><span className="num" style={{ display: 'grid', placeItems: 'center', width: 26, height: 26, borderRadius: 13, background: 'var(--up)', fontSize: 14, flex: 'none' }}>{n}</span><span style={{ flex: '1 1 190px' }}>{title}</span>{right}</li>;
-  return <div style={{ background: 'var(--pan)', borderRadius: 14, padding: '20px 20px 18px', margin: '2px 0 18px' }}><ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 16 }}>
-    {step(1, 'Add Worvane to your Discord account', <a className="b btn" style={{ height: 40, fontSize: 15 }} href={dc.url} target="_blank" rel="noreferrer">Open Discord</a>)}
-    {step(2, <>Type <b style={{ fontWeight: 500 }}>/connect</b> in any chat there, with this code</>, <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><code aria-label="Code" style={{ fontFamily: 'ui-monospace, monospace', fontSize: 18, letterSpacing: '0.06em' }}>{dc.code}</code><button className="b btn gh" style={{ height: 40, fontSize: 15 }} onClick={() => navigator.clipboard?.writeText(dc.code).then(() => { setCopied(true); setTimeout(setCopied, 1600, false); }, () => {})}>{copied ? 'Copied' : 'Copy'}</button></span>)}
-  </ol><p className="mu sm" style={{ marginTop: 14 }}>The code works once, for 15 minutes. This page changes by itself. <button className="b" onClick={close} style={{ background: 'none', border: 0, padding: 0, color: 'var(--tx)', font: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Cancel</button></p></div>;
-}
-function Apps() {
-  const [a, setA] = useState(null);
-  const [note, setNote] = useState('');
-  const load = useCallback(() => api('apps').then(setA, (e) => setNote(e.message)), []);
-  useEffect(() => {
-    const n = new URLSearchParams(location.search).get('note');
-    if (n) { setNote(n.slice(0, 200)); history.replaceState(null, '', '/app/apps'); }
-    load();
-    const f = () => document.hidden || load();
-    document.addEventListener('visibilitychange', f);
-    return () => document.removeEventListener('visibilitychange', f);
-  }, [load]);
-  const act = async (m, b) => { setNote(''); try { return await api('apps', m, b); } catch (e) { setNote(e.message); } finally { load(); } };
-  const [dc, setDc] = useState(null);
-  const tg = async () => { const r = await act('POST', { telegram: true }); if (r) location.href = r.url; };
-  const row = (key, icon, n, sub, right) => <div key={key} className="ln" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 15px', padding: '16px 0' }}><span style={{ display: 'grid', placeItems: 'center', width: 42, height: 42, borderRadius: 10, background: '#FFFFFF', flex: 'none' }}><img src={`/a/${icon}.svg`} alt="" width="23" height="23" /></span><div style={{ flex: '1 1 140px', minWidth: 0, lineHeight: 1.4 }}><div style={{ fontWeight: 500 }}>{n}</div><div className="mu sm" style={{ overflowWrap: 'anywhere' }}>{sub}</div></div>{right}</div>;
-  const small = { height: 38, padding: '0 13px', fontSize: 15 };
-  return <div className="pg"><h1>Apps</h1><p className="mu" style={{ marginTop: 10, maxWidth: 620, fontSize: 18 }}>Switch an app off and every worker loses access at once. Sending and changing always wait for your approval.</p>
-    {note && <p role="status" className="ask" style={{ marginTop: 18 }}>{note}</p>}
-    {a && <><div className="card rows" style={{ padding: 0, marginTop: 40 }}>{a.apps.map((x) => row(x.id, x.icon, x.name, x.connected ? (x.on ? x.can + (x.label ? `. ${x.label}` : '') : 'No access') : x.ready ? x.can : x.id === 'gmail' ? 'Coming later' : 'Opens soon', x.connected ? <span style={{ display: 'flex', alignItems: 'center', gap: 14, marginLeft: 57 }}><button className="b btn gh" style={small} onClick={() => act('DELETE', { app: x.id })}>Disconnect</button><button className="sw" role="switch" aria-checked={x.on} aria-label={x.name} onClick={() => act('PATCH', { app: x.id, on: !x.on })} /></span> : x.ready && <a className="b btn" style={small} href={'/api/connect?app=' + x.id}>Connect</a>))}</div>
-      <h2 style={{ marginTop: 52 }}>Talk to your workers</h2><div className="card rows" style={{ padding: 0 }}>{row('tg', 'telegram', 'Telegram', a.telegram.linked ? 'Connected. Alerts and approvals reach you there.' : a.telegram.ready ? 'Send a task from your phone, get alerts and approve there.' : 'Opens soon', a.telegram.linked ? <button className="b btn gh" style={small} onClick={() => act('DELETE', { app: 'telegram' })}>Disconnect</button> : a.telegram.ready && <button className="b btn" style={small} onClick={tg}>Connect</button>)}{row('dc', 'discord', 'Discord', a.discord.linked ? (a.discord.reach ? 'Connected. Alerts and approvals reach you there.' : 'Connected. Discord does not let us write to you first, so type /waiting there to see approvals.') : a.discord.ready ? 'Type /ask in any chat, with a file if you like, and approve there.' : 'Opens soon', a.discord.linked ? <button className="b btn gh" style={small} onClick={() => act('DELETE', { app: 'discord' })}>Disconnect</button> : a.discord.ready && !dc && <button className="b btn" style={small} onClick={async () => setDc((await act('POST', { discord: true })) ?? null)}>Connect</button>)}
-        {dc && !a.discord.linked && <LinkDiscord dc={dc} load={load} close={() => setDc(null)} />}</div></>}
-  </div>;
-}
-function Memory({ d, setD, load }) {
-  const [line, setLine] = useState('');
-  const [err, setErr] = useState('');
-  const act = async (method, data) => { setErr(''); try { await api('memory', method, data); await load(); return true; } catch (e) { setErr(e.message); return false; } };
-  const edit = (id, v) => setD({ ...d, memory: d.memory.map((m) => (m.id === id ? { ...m, line: v } : m)) });
-  return <div className="pg"><h1>Memory</h1><p className="mu" style={{ marginTop: 10, maxWidth: 620, fontSize: 18 }}>What your workers know about you. They read these lines before each task, and add one when you tell them something that lasts.</p>
-    <form onSubmit={async (e) => { e.preventDefault(); if (line.trim() && (await act('POST', { line }))) setLine(''); }} style={{ display: 'flex', gap: 10, marginTop: 40 }}><input aria-label="New memory line" placeholder="Prefers window seats" maxLength={200} value={line} onChange={(e) => setLine(e.target.value)} style={{ flex: 1, minWidth: 0, height: 48, boxSizing: 'border-box', border: '1px solid var(--bd)', borderRadius: 12, background: 'var(--bg)', color: 'var(--tx)', fontSize: 16, padding: '0 15px' }} /><button className="b btn" type="submit" disabled={!line.trim()} style={{ height: 48 }}>Add</button></form>
-    {err && <p className="err" role="alert" style={{ marginTop: 10 }}>{err}</p>}
-    {!d.memory.length && <div style={{ marginTop: 18 }}><p className="mu sm" style={{ marginBottom: 10 }}>Nothing yet. Start with one of these, then make it yours.</p><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{['Keep answers short', 'Prices in US dollars', 'I live in Chicago', 'No meetings before 10 am'].map((t) => <button key={t} className="b chip" onClick={() => setLine(t)}>{t}</button>)}</div></div>}
-    {d.memory.length > 0 && <div className="card rows" style={{ padding: 0, marginTop: 16 }}>{d.memory.map((m) => <div key={m.id} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0' }}><input aria-label="Memory line" maxLength={200} value={m.line} onChange={(e) => edit(m.id, e.target.value)} onBlur={(e) => e.target.value.trim() ? act('PATCH', { id: m.id, line: e.target.value }) : load()} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} style={{ flex: 1, minWidth: 0, height: 44, border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 16, borderRadius: 6, padding: '0 4px' }} /><button className="b btn gh" onClick={() => act('DELETE', { id: m.id })} style={{ height: 40, padding: '0 14px', fontSize: 15 }}>Remove</button></div>)}</div>}</div>;
-}
-
 function Balance({ d, load, ready }) {
   return <div className="pg"><h1>Balance</h1><div className="num" style={{ fontSize: 'clamp(64px,8vw,104px)', fontWeight: 420, letterSpacing: '-.05em', lineHeight: 1, marginTop: 30 }}>{usd(d.balance)}</div><div className="mu" style={{ marginTop: 8 }}>It does not expire.</div><div className="cols" style={{ marginTop: 44 }}>
     <div>{d.ways === 1 && d.balance > 0 && <p className="ask" style={{ marginBottom: 26 }}>You have one way to sign in. <Link href="/app/account">Add a second one</Link>, so that losing it does not cost you this balance.</p>}<h2>Add money</h2><AddMoney load={load} /><TakeMoney load={load} balance={d.balance} /></div>
     <MonthBill rows={d.bill} nameOf={(id) => workerOf(d, id).name} ready={ready} />
   </div>
     <div style={{ marginTop: 72 }}><h2>Every movement</h2><div className="card rows" style={{ padding: 0 }}>{d.ledger.length ? d.ledger.map((h) => <div key={h.id} className="ln" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '12px 0', lineHeight: 1.4 }}><span style={{ minWidth: 0 }}><span className="cut" style={{ display: 'block' }}>{h.label}</span><span className="mu sm">{ready ? when(h.at) : '\u00a0'}</span></span><span className="num" style={{ color: h.micros > 0 ? '#93CDA7' : 'var(--sf)', whiteSpace: 'nowrap' }}>{h.micros > 0 ? '+' : ''}{usd(h.micros)}</span></div>) : <p className="mu" style={{ padding: '14px 0' }}>Nothing yet.</p>}</div></div></div>;
-}
-function Account({ d, load, out }) {
-  const [name, setName] = useState(d.user.name);
-  const [note, setNote] = useState('');
-  const [sure, setSure] = useState(null);
-  return <div className="pg"><h1>Account</h1>
-    <form className="card sect" onSubmit={async (e) => { e.preventDefault(); try { await api('me', 'PATCH', { name }); await load(); setNote('Saved.'); } catch (x) { setNote(x.message); } }} ><div><h2 style={{ marginBottom: 4 }}><label htmlFor="an">Your name</label></h2><p className="mu">What your workers call you.</p></div><div><div style={{ display: 'flex', gap: 9 }}><input id="an" className="in" maxLength={40} value={name} onChange={(e) => { setName(e.target.value); setNote(''); }} /><button className="b btn" type="submit" disabled={!name.trim() || name === d.user.name} style={{ height: 48, }}>Save</button></div><p role="status" className="mu sm" style={{ minHeight: 22, marginTop: 6 }}>{note}</p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 9, marginTop: 12 }}><button className="b btn gh" type="button" onClick={() => out(false)}><Ic d={P.out} />Sign out</button><button className="b btn gh" type="button" onClick={() => out(true)}>Sign out on every device</button></div></div></form>
-    <Ways load={load} />
-    <section className="card sect"><div><h2 style={{ marginBottom: 4 }}>Delete account</h2><p className="mu">Your tasks, files, memory, connected apps and the {usd(d.balance)} on your balance are gone at once. This cannot be undone.</p></div>
-      <div>{sure === null ? <button className="b btn gh" onClick={() => setSure('')}>Delete my account</button>
-        : <form onSubmit={async (e) => { e.preventDefault(); try { await api('me', 'DELETE', { name: sure }); location.href = '/'; } catch (x) { setNote(x.message); } }}><label htmlFor="dn" style={{ display: 'block', marginBottom: 7 }}>Type "{d.user.name}" to delete everything</label><div style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}><input id="dn" className="in" autoComplete="off" value={sure} onChange={(e) => setSure(e.target.value)} style={{ flex: '1 1 200px', width: 'auto' }} /><button className="b btn" type="submit" disabled={sure !== d.user.name} style={{ height: 48 }}>Delete</button><button className="b btn gh" type="button" onClick={() => setSure(null)} style={{ height: 48 }}>Keep it</button></div></form>}</div></section>
-  </div>;
 }
 /** Money in and out, for the owner only. */
 function Payout({ p, ready, done }) {

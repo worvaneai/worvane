@@ -702,7 +702,7 @@ export async function overview(userId: string) {
          (select s.token || '/' || s.version from sites s where s.task_id = t.id) as site
        from tasks t where t.user_id = $1 order by t.updated_at desc limit 60`, [userId]),
     q('select w.task_id as id, t.title, w.watch, w.every_min, w.is_on, w.next_at, w.seen from watches w join tasks t on t.id = w.task_id where t.user_id = $1 order by w.is_on desc, w.next_at limit 60', [userId]),
-    q('select p.task_id as id, t.title, t.worker, p.spec, p.is_on, p.next_at, p.note from plans p join tasks t on t.id = p.task_id where t.user_id = $1 order by p.is_on desc, p.next_at limit 60', [userId]),
+    q('select p.task_id as id, t.title, t.worker, p.spec, p.tz, p.is_on, p.next_at, p.note from plans p join tasks t on t.id = p.task_id where t.user_id = $1 order by p.is_on desc, p.next_at limit 60', [userId]),
     q(`select a.id, a.task_id as task, a.app, a.summary, a.args, a.at, t.worker from approvals a join tasks t on t.id = a.task_id where a.user_id = $1 and a.status = 'waiting' order by a.at desc limit 20`, [userId]),
     q('select f.id, f.name, f.size, f.at, f.task_id as task, f.made, t.worker from files f join tasks t on t.id = f.task_id where f.user_id = $1 order by f.at desc limit 100', [userId]),
     q('select id, name, about, uses from workers where user_id = $1 order by at', [userId]),
@@ -719,7 +719,7 @@ export async function overview(userId: string) {
        where l.user_id = $1 and ((l.micros < 0 and l.ref not like 'out:%') or l.ref like 'back:%') and l.at >= (select date_trunc('month', now() at time zone tz) at time zone tz from users where id = $1)
        group by 1 having sum(l.micros) < 0 order by 3 desc`, [userId]),
   ]);
-  return { ways: ways.n as number, apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week, bill };
+  return { ways: ways.n as number, apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, tz: p.tz, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week, bill };
 }
 
 export async function taskView(userId: string, id: string) {
