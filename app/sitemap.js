@@ -1,3 +1,4 @@
+import { BY_PATH } from '@/lib/pages';
 import { metadata } from './layout';
 
-export default () => ['/', '/help', '/terms', '/privacy'].map((p) => ({ url: new URL(p, metadata.metadataBase).href }));
+export default () => ['/', '/workers', ...Object.keys(BY_PATH).map((p) => '/workers/' + p), '/how-it-works', '/pricing', '/help', '/terms', '/privacy'].map((p) => ({ url: new URL(p, metadata.metadataBase).href }));

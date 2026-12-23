@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Ic, Mark, P } from './bits';
+import { MOVE, Weeks } from './Shows';
 
 export const DEMO_CSS = `
 .app{position:relative;z-index:2;width:min(1240px,calc(100% - 64px));margin:-138px auto 0;height:720px;display:grid;grid-template-columns:226px minmax(0,1fr) minmax(0,1.02fr);grid-template-rows:minmax(0,1fr);background:#14181F;border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.13),0 60px 120px -30px rgba(0,0,0,.85);font-size:15px;line-height:1.45;color:#F1F1EF}
@@ -24,22 +25,13 @@ export const DEMO_CSS = `
 `;
 
 const JOBS = [
-  { name: 'Venue for 40 people', who: 'Researcher', price: '$0.08', ask: 'Find a venue in Chicago for 40 people on May 13, under $3,000.', url: 'lakehall.example/book', steps: ['Searched for event spaces in Chicago', 'Read lakehall.example', 'Read the prices of six more', 'Checked May 13 on three calendars'] },
-  { name: 'Which products grew', who: 'Data Analyst', price: '$0.06', ask: 'Which products grew the most this quarter?', file: 'Orders Q4.xlsx', steps: ['Read 4,812 rows', 'Removed 37 double orders', 'Compared with last quarter', 'Drew the chart'] },
-  { name: 'An hour with Dana', who: 'Assistant', price: '$0.05', ask: 'Find an hour with Dana this week and invite her.', steps: ['Read your calendar', 'Read when Dana is free', 'Wrote the invite'] },
+  { name: 'Austin to Denver', who: 'Researcher', price: '$0.08', side: 'What it found', ask: 'I am moving a two-bedroom apartment from Austin to Denver in March. Truck rental, moving container or full-service movers: what does each cost, and what do people regret?', steps: ['Searched for moving costs', 'Searched for what people regret', 'Read what moving sites say', 'Tried to open two more pages'] },
+  { name: 'Sales by week', who: 'Data Analyst', price: '$0.06', side: 'Chart', ask: 'Clean this sheet and chart sales by week. Which week was best?', file: 'sales.csv', steps: ['Read sales.csv', 'Cleaned dates, prices and store names', 'Added up each week', 'Drew the chart'] },
+  { name: 'An hour with Dana', who: 'Assistant', price: '$0.05', side: 'Your calendar', ask: 'Find an hour with Dana this week and invite her.', steps: ['Read your calendar', 'Read when Dana is free', 'Wrote the invite'] },
 ];
-const GREW = [['Ceramic mug', 41, '+41%'], ['Desk lamp', 28, '+28%'], ['Linen apron', 19, '+19%'], ['Oak tray', 8, '+8%'], ['Wall clock', 3, '+3%']];
-
-function Venue() {
-  return <><div className="url"><span><Ic d={P.lock} size={13} />lakehall.example/book</span></div>
-    <div className="vi" style={{ height: '47%', background: 'linear-gradient(180deg,rgba(18,21,27,0) 40%,rgba(18,21,27,.55)),url(/a/morning.webp) 62% 100%/260%', display: 'flex', alignItems: 'flex-end', padding: '16px 22px', color: '#fff', fontSize: 26, fontWeight: 480, letterSpacing: '-.02em' }}>Lake Hall</div>
-    <div className="vb" style={{ padding: '18px 22px' }}><p style={{ color: '#59616F' }}>A bright room by the water, for up to 60 guests.</p>
-      {[['Thursday, May 13', 'Free'], ['Room, 5 pm to 11 pm', '$2,400'], ['Tables and chairs', 'Included'], ['Cleaning', '$180']].map(([a, b]) => <div key={a} style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #E2E5E9', padding: '10px 0', marginTop: a[0] === 'T' && b === 'Free' ? 14 : 0 }}><span>{a}</span><b style={{ fontWeight: 560, color: b === 'Free' ? '#2B6B45' : undefined }}>{b}</b></div>)}</div></>;
-}
-function Grew({ on }) {
-  return <div className="gw" style={{ padding: '26px 26px', height: '100%', boxSizing: 'border-box' }}><p className="gp" style={{ fontSize: 21, fontWeight: 480, letterSpacing: '-.015em' }}>Growth since last quarter</p><p className="gp" style={{ color: '#59616F', marginTop: 3 }}>Orders, five largest products</p>
-    <div className="gl" style={{ display: 'grid', gap: 'clamp(12px,3vw,44px)', marginTop: 'clamp(16px,2.6vw,34px)' }}>{GREW.map(([n, v, t], i) => <div key={n}><div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}><span>{n}</span><b style={{ fontWeight: 560 }}>{t}</b></div><div className="bar2" style={{ width: on ? (v / 41) * 100 + '%' : '0%', background: i ? '#6F86A6' : '#E39A66' }} /></div>)}</div></div>;
-}
+const Costs = ({ on }) => <div className="gw" style={{ padding: '26px 26px', height: '100%', boxSizing: 'border-box' }}><p className="gp" style={{ fontSize: 21, fontWeight: 480, letterSpacing: '-.015em' }}>A two-bedroom move, 900 miles</p><p className="gp" style={{ color: '#59616F', marginTop: 3 }}>Lowest and highest price found</p>
+  <div className="gl" style={{ display: 'grid', gap: 'clamp(12px,3.4vw,50px)', marginTop: 'clamp(16px,3vw,42px)' }}>{MOVE.map(([n, a, b], i) => <div key={n}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}><span>{n}</span><b style={{ fontWeight: 560, whiteSpace: 'nowrap' }}>${a.toLocaleString('en-US')} to ${b.toLocaleString('en-US')}</b></div><div style={{ background: '#EEF1F4', borderRadius: 4 }}><div className="bar2" style={{ marginLeft: (a / 9000) * 100 + '%', width: on ? ((b - a) / 9000) * 100 + '%' : '0%', background: i ? '#6F86A6' : '#E39A66' }} /></div></div>)}</div></div>;
+const Sales = ({ on }) => <div style={{ padding: 'clamp(14px,2vw,26px)', height: '100%', boxSizing: 'border-box', display: 'grid', alignContent: 'center' }}><Weeks h={300} on={on} /></div>;
 function Week({ on, yes }) {
   const ev = [[0, 1, 2, 'Budget'], [0, 5, 1, 'Call with Ana'], [1, 0, 3, 'Workshop'], [1, 4, 2, 'Interviews'], [2, 1, 1, 'Team'], [2, 6, 1, 'Dentist']];
   return <div className="wk7"><span />{['Wed 13', 'Thu 14', 'Fri 15'].map((d) => <b key={d} style={{ padding: '12px 0', fontWeight: 520, color: '#1A1F28', borderLeft: '1px solid #E2E5E9', textAlign: 'center', height: 42, boxSizing: 'border-box' }}>{d}</b>)}
@@ -73,13 +65,13 @@ export function Demo() {
     <div className="tabs">{JOBS.map((x, i) => <button key={x.name} aria-pressed={i === j} onClick={() => show(i)}>{x.who}</button>)}</div>
     <div className="ch" key={j}><div className="hd"><b>{job.name}</b><span>{job.price}</span></div>
       <div className="you">{job.ask}{job.file && <span style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 6, fontSize: 15, color: '#CDD1D8' }}><Ic d={P.file} size={15} />{job.file}</span>}</div>
-      <div>{job.steps.slice(0, n + 1).map((s, i) => i < n ? <div className="st" key={s} style={{ animation: 'none' }}><span style={{ color: '#93CDA7', display: 'flex' }}><Ic d={P.ok} size={16} w={2} /></span>{s}</div> : <div className="st" key={s} style={{ color: '#F1F1EF' }}><Mark size={16} turn />{s.replace(/^(Searched|Read|Checked|Removed|Compared|Drew|Wrote)/, (w) => ({ Searched: 'Searching', Read: 'Reading', Checked: 'Checking', Removed: 'Removing', Compared: 'Comparing', Drew: 'Drawing', Wrote: 'Writing' })[w])}</div>)}</div>
-      {done && j === 0 && <div className="an"><p style={{ marginBottom: 12 }}><b style={{ fontWeight: 580 }}>Lake Hall fits best.</b> It is free that evening and $420 under your limit.</p>{[['Lake Hall', '$2,580', '60'], ['The Foundry', '$2,900', '45'], ['Room 12', '$1,950', '38']].map((r, i) => <div key={r[0]} className={i ? 'row' : 'row b'}><span>{r[0]}</span><span>{r[1]}</span><span>{r[2]}</span></div>)}</div>}
-      {done && j === 1 && <div className="an"><p><b style={{ fontWeight: 580 }}>The ceramic mug, up 41%.</b> Most of it came after you put it on the first page in November.</p><p style={{ marginTop: 10, color: '#A9AFBA' }}>37 orders were in the sheet twice. I left them out and marked them.</p></div>}
+      <div>{job.steps.slice(0, n + 1).map((s, i) => i < n ? <div className="st" key={s} style={{ animation: 'none' }}><span style={{ color: '#93CDA7', display: 'flex' }}><Ic d={P.ok} size={16} w={2} /></span>{s}</div> : <div className="st" key={s} style={{ color: '#F1F1EF' }}><Mark size={16} turn />{s.replace(/^(Searched|Read|Tried|Cleaned|Added|Drew|Wrote)/, (w) => ({ Searched: 'Searching', Read: 'Reading', Tried: 'Trying', Cleaned: 'Cleaning', Added: 'Adding', Drew: 'Drawing', Wrote: 'Writing' })[w])}</div>)}</div>
+      {done && j === 0 && <div className="an"><p><b style={{ fontWeight: 580 }}>A truck you drive is usually cheapest, about $2,200 to $3,400 all in.</b> Quotes often leave out fuel, insurance and helpers, so plan 10 to 20% more.</p><p style={{ marginTop: 10, color: '#A9AFBA' }}>Two pages turned me away, and the sources disagree widely, so get written quotes.</p></div>}
+      {done && j === 1 && <div className="an"><p><b style={{ fontWeight: 580 }}>The week of November 16, with $9,517.50.</b> The next best was the week after, with $8,394.</p><p style={{ marginTop: 10, color: '#A9AFBA' }}>I removed one double row. No sales are recorded from Oct 19 to 26. I did not fill that in.</p></div>}
       {done && j === 2 && <div className="ok">{yes ? <><b style={{ fontWeight: 560 }}>{yes === 'y' ? 'Sent' : 'Not sent'}</b><p style={{ color: '#DCCFC5', margin: '3px 0 12px' }}>{yes === 'y' ? 'Friday at noon is in both calendars.' : 'Nothing was added to any calendar.'}</p><button className="pl" style={{ height: 40, fontSize: 15, background: 'rgba(255,255,255,.13)', color: '#F1F1EF' }} onClick={() => setYes('')}><span style={{ color: '#F1F1EF' }}>Undo</span></button></>
         : <><div style={{ display: 'flex', gap: 11, alignItems: 'center' }}><span style={{ display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 9, background: '#fff' }}><img src="/a/googlecalendar.svg" alt="" width="20" height="20" /></span><b style={{ fontWeight: 560 }}>Invite Dana for Friday at noon?</b></div><p style={{ color: '#DCCFC5', margin: '10px 0 14px' }}>One hour, about the contract.</p><div style={{ display: 'flex', gap: 8 }}><button className="pl" style={{ height: 40, fontSize: 15 }} onClick={() => { hold.current = true; setYes('y'); }}>Approve</button><button className="pl" style={{ height: 40, fontSize: 15, background: 'rgba(255,255,255,.13)' }} onClick={() => { hold.current = true; setYes('n'); }}><span style={{ color: '#F1F1EF' }}>Reject</span></button></div></>}</div>}
       <div className="sy"><span>{done ? `Reply to ${job.who}` : `${job.who} is working`}</span><i><Ic d={P.up} size={16} w={2} /></i></div></div>
-    <div className="pc"><div className="hd"><span>{['Its computer, live', 'Chart', 'Your calendar'][j]}</span></div><div className="vw" key={j} aria-hidden="true">{j === 0 ? <Venue /> : j === 1 ? <Grew on={n > 2} /> : <Week on={n > 1} yes={yes === 'y'} />}</div></div>
+    <div className="pc"><div className="hd"><span>{job.side}</span></div><div className="vw" key={j} aria-hidden="true">{j === 0 ? <Costs on={n > 2} /> : j === 1 ? <Sales on={n > 2} /> : <Week on={n > 1} yes={yes === 'y'} />}</div></div>
   </div>;
 }
 
