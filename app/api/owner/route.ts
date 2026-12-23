@@ -4,6 +4,7 @@ import { dailyCap } from '@/lib/tasks';
 import { closedIn } from '@/lib/where';
 import { balance } from '@/worker/topup';
 import { REASONS } from '@/lib/reports';
+import { blockShare } from '@/lib/share';
 import { blockSite, publicUrl } from '@/lib/sites';
 import { isOwner, mustUser } from '@/lib/auth';
 import { evmReady } from '@/lib/chain';
@@ -35,8 +36,10 @@ export const GET = route(async () => {
   ]);
   const [n] = await q(`select value from settings where key = 'notice'`);
   const sites = await q('select s.id, s.title, s.slug, s.blocked, s.updated_at as at, u.name from sites s join users u on u.id = s.user_id where s.live is not null or s.blocked is not null order by exists (select 1 from reports r where r.site_id = s.id and r.done_at is null) desc, s.updated_at desc limit 50');
-  const reports = await q('select id, site_id as site, reason, text, contact, at from reports where done_at is null order by at desc limit 200');
-  return { ...s, sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: reports.filter((r) => r.site === x.id).slice(0, 5).map((r) => ({ ...r, reason: REASONS[r.reason as keyof typeof REASONS] })) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet, credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
+  const pages = await q(`select 'page:' || s.task_id as id, t.title, s.slug, s.blocked, s.at, u.name from shares s join tasks t on t.id = s.task_id join users u on u.id = s.user_id order by exists (select 1 from reports r where r.page_id = s.task_id and r.done_at is null) desc, s.at desc limit 50`);
+  const reports = await q(`select id, coalesce(site_id, 'page:' || page_id) as site, reason, text, contact, at from reports where done_at is null order by at desc limit 200`);
+  const told = (id: string) => reports.filter((r) => r.site === id).slice(0, 5).map((r) => ({ ...r, reason: REASONS[r.reason as keyof typeof REASONS] }));
+  return { ...s, sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: told(x.id) })), pages: pages.map((x) => ({ ...x, url: '/r/' + x.slug, reports: told(x.id) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet, credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
 });
 /** Answers a question, or takes a solved problem off the list. */
 export const POST = route(async (req) => {
@@ -53,9 +56,10 @@ export const POST = route(async (req) => {
     return { ok: true };
   }
   if (b.site) {
-    await q('update reports set done_at = now() where site_id = $1 and done_at is null', [str(b.site, 40)]);
+    const page = str(b.site, 60).startsWith('page:'), id = str(b.site, 60).replace(/^page:/, '');
+    await q(`update reports set done_at = now() where ${page ? 'page_id' : 'site_id'} = $1 and done_at is null`, [id]);
     if (b.fine === true) return { ok: true };
-    await blockSite(str(b.site, 40), b.why === null ? null : str(b.why, 200) || 'It was taken down because it is against our terms.');
+    await (page ? blockShare : blockSite)(id, b.why === null ? null : str(b.why, 200) || 'It was taken down because it is against our terms.');
     return { ok: true };
   }
   if (b.notice !== undefined) {

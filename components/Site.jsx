@@ -64,10 +64,13 @@ html{scroll-behavior:smooth;scroll-padding-top:64px}body{margin:0}
 export const guess = (t) => (/\b(web ?site|web ?page|landing page|one-page|web app|(page|site|app) (for|about) (my|our|a|the)|portfolio|calculator|quiz|game|build (me )?an? app)\b/i.test(t) && !/\b(compare|find|which|best|tell me|watch)\b/i.test(t) ? 'builder' : /\b(video|picture|photo|image|poster|illustration)\b/i.test(t) && !/\b(compare|find|which|best|tell me)\b/i.test(t) ? 'studio' : /\b(tell me|let me know|watch|alert|notify)\b/i.test(t) ? 'monitor' : /\b(sheet|chart|csv|excel|spreadsheet)\b/i.test(t) ? 'analyst' : /\b(calendar|meeting|invite|schedule|notion|github)\b/i.test(t) ? 'assistant' : /\b(write|rewrite|draft|notes|letter)\b/i.test(t) ? 'writer' : 'researcher');
 
 
+/** Whether a request has work for several workers: a page or pictures, and something more. */
+export const crew = (t) => { const has = [/\b(web ?site|site|landing page|web ?page|a page)\b/i, /\b(video|film|clip|pictures?|photos?|images?|posters?|illustrations?)\b/i, /\b(write|words|text|copy|names?|story|posts?)\b/i, /\b(find|research|compare|competitors?|what others|who else)\b/i].map((x) => x.test(t)); return (has[0] || has[1]) && has.filter(Boolean).length > 1 && (has.filter(Boolean).length > 2 || /,|\band\b/i.test(t)); };
+
 /** Keeps a task that was typed on a public page until the person is in the dashboard. */
 export function useStart(signedIn) {
   const go = useRouter();
-  return (text, w) => { const t = text.trim(); if (t || w) try { sessionStorage.setItem('ask', JSON.stringify({ w: w ?? guess(t), text: t })); } catch {} go.push(signedIn ? '/app' : '/sign-in'); };
+  return (text, w) => { const t = text.trim(); if (t || w) try { sessionStorage.setItem('ask', JSON.stringify({ w: w ?? (crew(t) ? 'team' : guess(t)), text: t })); } catch {} go.push(signedIn ? '/app' : '/sign-in'); };
 }
 /** Workers in the order they are shown, and the addresses of their pages. */
 export const ORDER = ['researcher', 'builder', 'studio', 'analyst', 'monitor', 'assistant', 'writer'];

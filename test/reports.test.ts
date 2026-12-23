@@ -6,6 +6,7 @@ import { addMoney } from '../lib/money';
 import { startTask } from '../lib/tasks';
 import { serve, setSite, siteOf } from '../lib/sites';
 import { report } from '../lib/reports';
+import { setShare, shareOf, shared } from '../lib/share';
 
 let n = 0;
 beforeEach(() => { Object.assign(script, { work: [], learn: [], asks: [] }); Object.assign(made, { picture: PNG, order: undefined, review: undefined }); studio.length = 0; process.env.SITES_URL = 'https://sites.test'; });
@@ -41,4 +42,11 @@ test('Studio puts the note into what it makes', async () => {
   const t = await startTask(id, 'studio', 'A mug on stone'); await t.work();
   const [f] = await q('select data from files where task_id = $1', [t.id]);
   assert.match(Buffer.from(f.data).toString('latin1'), /digitalsourcetype\/trainedAlgorithmicMedia/);
+});
+test('a page that a user shared can be reported too', async () => {
+  const s = await online(), id = 'rp' + n; await setShare(id, s.task, true); const { slug } = (await shareOf(s.task))!;
+  await assert.rejects(report(slug, { reason: 'other', text: '', contact: '' }), /site is not online/); await assert.rejects(report('no', { reason: 'other', text: '', contact: '' }, true), /page is not online/);
+  await (await report(slug, { reason: 'mine', text: '', contact: '' }, true))(); assert.match(script.asks.at(-1)!, /A page for my bakery/); assert.ok(await shared(slug), 'a good one stays');
+  made.review = { ok: false, why: 'It threatens someone.' }; await (await report(slug, { reason: 'illegal', text: '', contact: '' }, true))(); assert.equal(await shared(slug), undefined);
+  const [r] = await q('select count(*)::int as n from reports where page_id = $1 and site_id is null', [s.task]); assert.equal(r.n, 2); assert.equal((await siteOf(s.task)).blocked, null, 'the site is another matter');
 });

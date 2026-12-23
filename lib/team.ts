@@ -29,6 +29,7 @@ Use only the workers that the request needs, at least two. At most: two research
 - Leave the researcher out when nothing has to be found out. Leave the builder out when the user wants no page.
 - One part of studio is one picture, never a series. Two are enough unless the user asks for more. When pictures go into a site, make the first one wide, for the first screen.
 - Several pictures and the video belong together: every studio job names the same light, colors and style, and describes the same product the same way.
+- A bag, a bottle or a sign with a name on it looks different each time it is drawn. So only the first picture shows it. The jobs of the others say that no packaging, label or words are in the picture.
 - A video is one unbroken shot of four seconds: one thing happens, no cuts, no words in it.
 - Words that have to be in a picture, such as on a poster, stand in quotes in its job, only with facts from the request.
 When one worker alone can do all of it, return exactly one part.

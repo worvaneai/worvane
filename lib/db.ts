@@ -52,6 +52,8 @@ create table if not exists sites (id text primary key, user_id text not null ref
 create table if not exists site_files (site_id text not null references sites(id) on delete cascade, version int not null, path text not null, data bytea not null, primary key (site_id, version, path));
 create table if not exists shares (task_id text primary key references tasks(id) on delete cascade, user_id text not null references users(id) on delete cascade, slug text not null unique, upto timestamptz not null, blocked text, at timestamptz not null default now());
 create table if not exists reports (id text primary key, site_id text not null references sites(id) on delete cascade, reason text not null, text text not null default '', contact text not null default '', at timestamptz not null default now(), done_at timestamptz);
+alter table reports alter column site_id drop not null;
+alter table reports add column if not exists page_id text references shares(task_id) on delete cascade;
 create table if not exists memory (id text primary key, user_id text not null references users(id) on delete cascade, line text not null, at timestamptz not null default now());
 `;
 

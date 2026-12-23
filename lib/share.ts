@@ -9,6 +9,13 @@ export async function shareOf(taskId: string) {
   return s ? { slug: s.slug as string, blocked: s.blocked as string | null, newer: s.newer as boolean } : null;
 }
 
+/** All the words that stand on the page of a task. */
+export async function wordsOf(taskId: string, upto: Date | string = 'infinity') {
+  const runs = await q(`select t.title, r.ask, r.answer, r.job from runs r join tasks t on t.id = r.task_id where r.task_id = $1 and r.status = 'done' and r.created_at <= $2 order by r.created_at`, [taskId, upto]);
+  return runs.length ? [runs[0].title, ...runs.flatMap((r) => [r.ask, r.answer, ...((r.job?.team && r.job.parts) || []).filter((p: Row) => p.state === 'done' && p.who !== 'studio').map((p: Row) => p.note)])].join('\n\n') : '';
+}
+export const checkPage = (text: string, slug: string, more = '') => review(new Map([['page.txt', Buffer.from(text)]]), slug, `This is a page with the result of a task: research, texts and pictures. It is not a site of its own. Naming and comparing real companies is fine.${more && ` ${more}`}`);
+
 /** Makes a finished task a page that anyone with the link can open, or closes it again. Later work is added only when the user shares again. */
 export async function setShare(userId: string, taskId: string, on: boolean) {
   const [t] = await q('select id, title, status, worker from tasks where id = $1 and user_id = $2', [taskId, userId]);
@@ -17,11 +24,10 @@ export async function setShare(userId: string, taskId: string, on: boolean) {
   if (t.status === 'working') throw new Say('Wait until the work is finished.');
   const [had] = await q('select slug, blocked from shares where task_id = $1', [taskId]);
   if (had?.blocked) throw new Say(`This page cannot be shared. ${had.blocked}`, 403);
-  const runs = await q(`select ask, answer, job, created_at from runs where task_id = $1 and status = 'done' order by created_at`, [taskId]);
-  if (!runs.length) throw new Say('There is nothing to share yet.');
-  const text = [t.title, ...runs.flatMap((r) => [r.ask, r.answer, ...((r.job?.team && r.job.parts) || []).filter((p: Row) => p.state === 'done' && p.who !== 'studio').map((p: Row) => p.note)])].join('\n\n');
+  const text = await wordsOf(taskId);
+  if (!text) throw new Say('There is nothing to share yet.');
   const slug = (had?.slug as string) ?? fresh(t.title);
-  const r = await review(new Map([['page.txt', Buffer.from(text)]]), slug, 'This is a page with the result of a task: research, texts and pictures. It is not a site of its own. Naming and comparing real companies is fine.').catch((e) => { void alarm('REVIEW', e); return undefined; });
+  const r = await checkPage(text, slug).catch((e) => { void alarm('REVIEW', e); return undefined; });
   if (!r) throw new Say('The page could not be checked just now. Try again in a minute.', 503);
   if (!r.ok) throw new Say(`This page was not shared. ${r.why || 'It is against our terms.'}`, 403);
   // A page about a site that nobody can open would be half a page.
@@ -30,7 +36,8 @@ export async function setShare(userId: string, taskId: string, on: boolean) {
   await q('insert into shares (task_id, user_id, slug, upto) values ($1, $2, $3, now()) on conflict (task_id) do update set upto = now()', [taskId, userId, slug]);
 }
 /** The owner takes a shared page off the web, or gives it back. */
-export const blockShare = (slug: string, why: string | null) => q('update shares set blocked = $2 where slug = $1', [slug, why]);
+export const blockShare = (taskId: string, why: string | null) => q('update shares set blocked = $2 where task_id = $1', [taskId, why]);
+export const shareBySlug = async (slug: string) => (await q('select s.task_id as id, s.slug, s.upto, t.title from shares s join tasks t on t.id = s.task_id where s.slug = $1 and s.blocked is null', [slug.toLowerCase().slice(0, 60)]))[0];
 
 const page = async (slug: string) => (await q('select s.task_id, s.slug, s.upto, t.title, t.worker, t.user_id from shares s join tasks t on t.id = s.task_id where s.slug = $1 and s.blocked is null', [slug.slice(0, 60)]))[0];
 /** Everything a visitor sees. No name, no account, and none of the files that the user added. */
