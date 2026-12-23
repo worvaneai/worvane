@@ -23,7 +23,7 @@ export const DEMO_CSS = `
 `;
 
 const JOBS = [
-  { name: 'Venue for 40 people', who: 'Researcher', price: '$0.08', ask: 'Find a venue in Chicago for 40 people on May 14, under $3,000.', url: 'lakehall.example/book', steps: ['Searched for event spaces in Chicago', 'Read lakehall.example', 'Read the prices of six more', 'Checked May 14 on three calendars'] },
+  { name: 'Venue for 40 people', who: 'Researcher', price: '$0.08', ask: 'Find a venue in Chicago for 40 people on May 13, under $3,000.', url: 'lakehall.example/book', steps: ['Searched for event spaces in Chicago', 'Read lakehall.example', 'Read the prices of six more', 'Checked May 13 on three calendars'] },
   { name: 'Which products grew', who: 'Data Analyst', price: '$0.06', ask: 'Which products grew the most this quarter?', file: 'Orders Q4.xlsx', steps: ['Read 4,812 rows', 'Removed 37 double orders', 'Compared with last quarter', 'Drew the chart'] },
   { name: 'An hour with Dana', who: 'Assistant', price: '$0.05', ask: 'Find an hour with Dana this week and invite her.', steps: ['Read your calendar', 'Read when Dana is free', 'Wrote the invite'] },
 ];
@@ -33,7 +33,7 @@ function Venue() {
   return <><div className="url"><span><Ic d={P.lock} size={13} />lakehall.example/book</span></div>
     <div className="vi" style={{ height: '47%', background: 'linear-gradient(180deg,rgba(18,21,27,0) 40%,rgba(18,21,27,.55)),url(/a/morning.webp) 62% 100%/260%', display: 'flex', alignItems: 'flex-end', padding: '16px 22px', color: '#fff', fontSize: 26, fontWeight: 480, letterSpacing: '-.02em' }}>Lake Hall</div>
     <div className="vb" style={{ padding: '18px 22px' }}><p style={{ color: '#59616F' }}>A bright room by the water, for up to 60 guests.</p>
-      {[['Thursday, May 14', 'Free'], ['Room, 5 pm to 11 pm', '$2,400'], ['Tables and chairs', 'Included'], ['Cleaning', '$180']].map(([a, b]) => <div key={a} style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #E2E5E9', padding: '10px 0', marginTop: a[0] === 'T' && b === 'Free' ? 14 : 0 }}><span>{a}</span><b style={{ fontWeight: 560, color: b === 'Free' ? '#2B6B45' : undefined }}>{b}</b></div>)}</div></>;
+      {[['Thursday, May 13', 'Free'], ['Room, 5 pm to 11 pm', '$2,400'], ['Tables and chairs', 'Included'], ['Cleaning', '$180']].map(([a, b]) => <div key={a} style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #E2E5E9', padding: '10px 0', marginTop: a[0] === 'T' && b === 'Free' ? 14 : 0 }}><span>{a}</span><b style={{ fontWeight: 560, color: b === 'Free' ? '#2B6B45' : undefined }}>{b}</b></div>)}</div></>;
 }
 function Grew({ on }) {
   return <div className="gw" style={{ padding: '26px 26px', height: '100%', boxSizing: 'border-box' }}><p className="gp" style={{ fontSize: 21, fontWeight: 480, letterSpacing: '-.015em' }}>Growth since last quarter</p><p className="gp" style={{ color: '#59616F', marginTop: 3 }}>Orders, five largest products</p>
