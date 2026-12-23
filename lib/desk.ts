@@ -63,6 +63,8 @@ async function boot(userId: string) {
     if (!ok) await host().stop(nameOf(userId)); // Deleted or given up on meanwhile.
   } catch (e) {
     alarm('DESK', userId, e);
+    // It may be running all the same, and nobody would be paying for it.
+    await host().stop(nameOf(userId)).catch((x) => alarm('DESK', userId, x));
     await q(`update desks set status = 'off', changed_at = now(), note = 'It did not start. You paid nothing. Please try again.' where user_id = $1 and status = 'starting'`, [userId]);
   }
 }

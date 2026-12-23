@@ -36,8 +36,9 @@ export const real: Host = {
     // Our two small servers live outside the user's folder and are written fresh every time.
     await box.runCommand('mkdir', ['-p', `${ROOT}/home`, `${ROOT}/.profile`]);
     await box.writeFiles([{ path: ROOT + '/browser.py', content: code('browser.py') }, { path: ROOT + '/desk.py', content: code('desk.py') }]);
+    // The brackets keep pkill from finding this very command.
     // A session that ended without warning leaves this behind, and Chromium would refuse the profile.
-    await box.runCommand('bash', ['-c', `rm -f ${ROOT}/.profile/Singleton*; pkill -f desk.py; pkill -f browser.py; true`]);
+    await box.runCommand('bash', ['-c', `rm -f ${ROOT}/.profile/Singleton*; pkill -f '[d]esk.py'; pkill -f '[b]rowser.py'; true`]);
     const py = `${ROOT}/.v/bin/python`;
     await box.runCommand({ cmd: py, args: ['desk.py', '8900', `${ROOT}/home`], env: { DESK_TOKEN: token }, cwd: ROOT, detached: true });
     await box.runCommand({ cmd: py, args: ['browser.py', '8800'], env: { BROWSER_TOKEN: token, BROWSER_PROFILE: `${ROOT}/.profile`, PLAYWRIGHT_BROWSERS_PATH: `${ROOT}/.browsers` }, cwd: ROOT, detached: true });
