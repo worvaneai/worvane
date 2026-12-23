@@ -3,7 +3,7 @@ import { Say, body, ip, limit, route, str } from '@/lib/http';
 
 /** First call: { kind, address } gives the message to sign. Second call: { id, signature } signs in. */
 export const POST = route(async (req) => {
-  await limit(`wallet:${ip(req)}`, 30, 600);
+  await limit(`wallet:${ip(req.headers)}`, 30, 600);
   const b = await body(req);
   if (b.id) return walletCheck(str(b.id, 64), str(b.signature, 9000));
   if (b.kind !== 'eth' && b.kind !== 'sol') throw new Say('Choose an Ethereum or a Solana wallet.');

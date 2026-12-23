@@ -19,8 +19,10 @@ Tests: `CHROME=<path to chromium> npm test`. They use a local browser, a local t
 | `APP_SECRET` | yes, for apps | Any long random text. Encrypts the access to users' apps. Never change it later |
 | `SITE_URL` | yes, for Telegram and Discord | Public address, such as https://worvane.com |
 | `STARTER_CREDIT_USD` | no | Credit for a new account, 0 when absent |
+| `FREE_TASKS_DAY` | no | New accounts per day that get one free task ($0.08 of balance), 25 when absent, 0 for none. Not given while `STARTER_CREDIT_USD` is set |
+| `CONTACT_EMAIL`, `CONTACT_X` | no | Shown on the Help page |
 | `DAILY_CAP_USD` | no | Most that all tasks may use in AI and computers per day, 5 when absent |
-| `OWNER` | no | Your wallet address or email. Opens /app/owner |
+| `OWNER` | no | Your wallet address or email. Opens /app/owner: questions, problems, money. Problems and questions also go to the owner's Telegram, Discord or email |
 | `RESEND_API_KEY`, `EMAIL_FROM` | no | Sign-in by email code |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google sign-in, Gmail, Calendar, Sheets |
 | `NOTION_CLIENT_ID`, `NOTION_CLIENT_SECRET` | no | Notion |

@@ -1,3 +1,4 @@
+import { alarm } from './alarm';
 import { randomInt } from 'node:crypto';
 import { PublicKey } from '@solana/web3.js';
 import { parseEventLogs, type Hex } from 'viem';
@@ -121,13 +122,13 @@ export async function sentOrder(userId: string, id: string, hash: string) {
   if (had) throw new Say('That payment was already used.', 409);
   const [r] = await q(`update orders set status = 'seen', tx = $2, note = null, seen_at = now() where id = $1 and status in ('open', 'seen') returning *`, [id, hash]).catch(() => []);
   if (!r) throw new Say('That payment was already used.', 409);
-  return settleOrder(r).catch((e) => (console.error('SETTLE', id, e), { status: 'seen' }));
+  return settleOrder(r).catch((e) => (alarm('SETTLE', id, e), { status: 'seen' }));
 }
 export async function orderState(userId: string, id: string) {
   const [o] = await q('select * from orders where id = $1 and user_id = $2', [id, userId]);
   if (!o) throw new Say('That payment is gone. Start again.', 404);
   if (o.status !== 'seen') return { status: o.status, note: o.note };
-  return settleOrder(o).catch((e) => (console.error('SETTLE', id, e), { status: 'seen' }));
+  return settleOrder(o).catch((e) => (alarm('SETTLE', id, e), { status: 'seen' }));
 }
 /** The unsigned Solana payment, so the page needs no node of its own. */
 export async function solPayment(userId: string, id: string, from: string) {
@@ -156,6 +157,6 @@ export async function solPayment(userId: string, id: string, from: string) {
 /** Every minute: payments that were sent but not final yet. */
 export async function checkOrders() {
   const r = await q(`select * from orders where status = 'seen' and seen_at > now() - interval '2 days' order by seen_at limit 20`);
-  for (const o of r) await settleOrder(o).catch((e) => console.error('SETTLE', o.id, String(e).slice(0, 200)));
+  for (const o of r) await settleOrder(o).catch((e) => alarm('SETTLE', o.id, String(e).slice(0, 200)));
   await q(`delete from orders where status = 'open' and expires_at < now() - interval '1 day'`);
 }

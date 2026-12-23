@@ -1,3 +1,4 @@
+import { alarm } from './alarm';
 import { PublicKey, SystemProgram, Transaction, TransactionInstruction, TransactionMessage, VersionedTransaction, sendAndConfirmTransaction } from '@solana/web3.js';
 import { formatUnits, type Hex } from 'viem';
 import { tempo } from 'viem/chains';
@@ -103,7 +104,7 @@ async function sweep(all: Pot[]) {
       await n.tx(await toTreasury(s.pot, s.units));
       await n.end('done');
     } catch (e) {
-      console.error('SWEEP', e);
+      alarm('SWEEP', e);
       await n.end('failed', String(e));
     }
   }
@@ -226,7 +227,7 @@ export async function flow() {
           else if (!d.coming) await bridge(all, need);
           return;
         } catch (e) {
-          console.error('CREDIT', e);
+          alarm('CREDIT', e);
         }
       }
     }

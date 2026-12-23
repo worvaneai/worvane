@@ -1,6 +1,8 @@
+import { alarm } from './alarm';
 import { randomBytes } from 'node:crypto';
 import type { Action, Computer } from '../worker/computer';
 import { q, tx, type Row } from './db';
+import { paidOnce } from './free';
 import { real, type Host } from './host';
 import { Say } from './http';
 import { notify } from './notify';
@@ -36,6 +38,7 @@ export async function deskView(userId: string) {
 
 /** Marks the computer as starting. The start itself takes a while and runs after the answer. */
 export async function turnOn(userId: string) {
+  if (!(await paidOnce(userId))) throw new Say('The free task does not cover a computer. Add to your balance first.', 402, 'balance');
   const [c] = await q(
     `insert into desks (user_id, status, changed_at) values ($1, 'starting', now())
      on conflict (user_id) do update set status = 'starting', changed_at = now(), note = null where desks.status = 'off' or (desks.status in ('starting', 'stopping') and desks.changed_at < now() - interval '10 minutes') returning user_id`,
@@ -59,7 +62,7 @@ async function boot(userId: string) {
     );
     if (!ok) await host().stop(nameOf(userId)); // Deleted or given up on meanwhile.
   } catch (e) {
-    console.error('DESK', userId, e);
+    alarm('DESK', userId, e);
     await q(`update desks set status = 'off', changed_at = now(), note = 'It did not start. You paid nothing. Please try again.' where user_id = $1 and status = 'starting'`, [userId]);
   }
 }
@@ -94,7 +97,7 @@ export async function turnOff(userId: string, note: string | null = null) {
     const cpuMs = await host().stop(nameOf(userId));
     await bill(c, cpuMs);
   } catch (e) {
-    console.error('DESK', userId, e);
+    alarm('DESK', userId, e);
     await bill(c);
   }
   await q(`update desks set status = 'off', way = null, busy_until = null, changed_at = now() where user_id = $1 and status = 'stopping'`, [userId]);
@@ -131,7 +134,7 @@ export async function tendDesks() {
       }
       if (!(await host().extend(nameOf(c.user_id), LEASH))) await turnOff(c.user_id, 'It went off by itself. Everything on it up to then is saved.');
     } catch (e) {
-      console.error('DESK', c.user_id, e);
+      alarm('DESK', c.user_id, e);
     }
   }));
   await q(`update desks set status = 'off', way = null, note = 'It did not start. Please try again.' where status = 'starting' and changed_at < now() - interval '15 minutes'`);

@@ -1,11 +1,14 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { base58, base64 } from '@scure/base';
 import { createPublicClient, getAddress, http, isAddress, recoverMessageAddress } from 'viem';
 import { base, mainnet } from 'viem/chains';
 import { q, tx } from './db';
-import { Say, newId } from './http';
+import { ownerNames } from './alarm';
+import { giveFree } from './free';
+import { Say, ip, newId } from './http';
+import { emailReady, sendMail } from './mail';
 import { addMoney } from './money';
 
 const COOKIE = 'wv';
@@ -31,9 +34,8 @@ export async function mustUser() {
   return u;
 }
 
-/** The wallets or emails in OWNER, separated by commas. */
 export async function isOwner(userId: string) {
-  const mine = (process.env.OWNER ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const mine = ownerNames();
   return !!mine.length && (await q('select value from identities where user_id = $1', [userId])).some((r) => mine.includes(r.value.toLowerCase()));
 }
 
@@ -51,6 +53,7 @@ export async function signOut() {
 
 /** Finds the account behind a proven email or wallet, or makes one. */
 export async function enter(kind: 'email' | 'eth' | 'sol' | 'google', value: string) {
+  const from = ip(await headers());
   const u = await tx(async (t) => {
     const [had] = await t('select u.id, u.name from identities i join users u on u.id = i.user_id where i.kind = $1 and i.value = $2', [kind, value]);
     if (had) return { id: had.id as string, isNew: !had.name };
@@ -60,6 +63,7 @@ export async function enter(kind: 'email' | 'eth' | 'sol' | 'google', value: str
     if (!mine) throw new Say('Please try once more.', 409);
     const gift = Math.round(Number(process.env.STARTER_CREDIT_USD ?? 0) * 1e6);
     if (gift > 0) await addMoney(t, id, gift, 'Starter credit', `gift:${id}`);
+    else await giveFree(t, id, kind, value, from);
     return { id, isNew: true };
   });
   await openSession(u.id);
@@ -112,22 +116,15 @@ export async function walletCheck(id: string, signature: string) {
 /* Email */
 
 export const googleReady = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-export const emailReady = () => !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+export { emailReady };
 export async function sendCode(email: string) {
   if (!emailReady()) throw new Say('Email sign-in is not open yet. Please use a wallet.', 503);
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   const id = `email:${email}`;
   await q(`insert into proofs (id, kind, value, secret, expires_at) values ($1, 'email', $2, $3, now() + interval '10 minutes') on conflict (id) do update set secret = excluded.secret, tries = 0, expires_at = excluded.expires_at`, [id, email, sha(id + code)]);
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [email], subject: `${code} is your Worvane code`, text: `Your code is ${code}. It works for 10 minutes.\n\nIf you did not ask for it, ignore this email.` }),
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!r.ok) {
-    console.error('EMAIL', r.status, (await r.text()).slice(0, 300));
-    throw new Say('We could not send the email. Please try again.', 502);
-  }
+  if (!(await sendMail(email, `${code} is your Worvane code`, `Your code is ${code}. It works for 10 minutes.
+
+If you did not ask for it, ignore this email.`))) throw new Say('We could not send the email. Please try again.', 502);
 }
 export async function checkCode(email: string, code: string) {
   const id = `email:${email}`;

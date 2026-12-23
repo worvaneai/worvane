@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { alarm } from './alarm';
 import { q } from './db';
 
 export const newId = (bytes = 12) => randomBytes(bytes).toString('base64url');
@@ -22,7 +23,7 @@ export const route = <A extends any[]>(fn: (req: Request, ...a: A) => Promise<Re
     return r instanceof Response ? r : Response.json(r, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     if (e instanceof Say) return Response.json({ error: e.message, code: e.code }, { status: e.status });
-    console.error('ROUTE', new URL(req.url).pathname, e);
+    void alarm('ROUTE ' + new URL(req.url).pathname.replace(/\/[\w-]{12,}/g, '/...'), e);
     return Response.json({ error: 'Something went wrong on our side. Please try again.' }, { status: 500 });
   }
 };
@@ -48,7 +49,7 @@ export async function limit(key: string, most: number, seconds: number) {
   );
   if (r.n > most) throw new Say('Too many tries. Wait a few minutes and try again.', 429);
 }
-export const ip = (req: Request) => (req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0] ?? 'local').trim();
+export const ip = (h: Headers) => (h.get('x-real-ip') ?? h.get('x-forwarded-for')?.split(',')[0] ?? 'local').trim();
 
 /** The address people see, also behind a proxy. */
 export const originOf = (req: Request) => {

@@ -124,7 +124,7 @@ export function Dash({ first }) {
       {menu && <>
         <button onClick={() => setMenu(false)} aria-label="Close menu" style={{ position: 'fixed', inset: 0, zIndex: 20, border: 0, background: 'rgba(5,8,12,0.66)' }} />
         <nav aria-label="Main" style={{ position: 'absolute', zIndex: 21, top: 76, left: 16, right: 16, background: '#151A22', border: '1px solid #2B323E', borderRadius: 16, padding: 8 }}>
-          {nav}<Link className="nav nv" href="/app/account" aria-current={view === 'account' ? 'page' : undefined}><Ic d={P.me} />Account</Link>
+          {nav}<Link className="nav nv" href="/app/account" aria-current={view === 'account' ? 'page' : undefined}><Ic d={P.me} />Account</Link><Link className="nav nv" href="/help"><Ic d={P.help} />Help</Link>
         </nav>
       </>}
       <div className="shell">
@@ -138,6 +138,7 @@ export function Dash({ first }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}><span className="num" style={{ fontSize: 25, fontWeight: 500, letterSpacing: '-0.02em' }}>{usd(d.balance)}</span><Link className="b btn gh" href="/app/balance" style={{ height: 36, padding: '0 14px', borderRadius: 9, fontSize: 15 }}>Add</Link></div>
           </div>
           <Link className="nav nv" href="/app/account" aria-current={view === 'account' ? 'page' : undefined} style={{ marginTop: 8, flex: 'none' }}><Ic d={P.me} /><span className="cut">{d.user.name}</span></Link>
+          <Link className="nav nv" href="/help" style={{ flex: 'none' }}><Ic d={P.help} />Help</Link>
         </aside>
         <main style={{ minWidth: 0 }}>{view === 't' && id ? <Task key={id} id={id} {...props} /> : <View {...props} />}</main>
       </div>
@@ -232,6 +233,7 @@ function Home({ d, load, go, ready }) {
     <div style={{ position: 'relative', height: 330, overflow: 'hidden' }}><div style={{ position: 'absolute', left: 0, right: 0, top: -255, height: 1000 }}><Scene /></div><div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(11,14,19,0.42), rgba(11,14,19,0.06) 45%, #0B0E13 99%)' }} /></div>
     <div className="pg" style={{ position: 'relative', marginTop: -292, paddingTop: 0 }}>
       <h1 style={{ fontSize: 'clamp(36px, 3.7vw, 50px)', lineHeight: 1.08, color: '#FFFFFF', textAlign: 'center', textShadow: '0 2px 24px rgba(16,22,36,0.5)' }}>What should we do, {d.user.name.split(' ')[0]}?</h1>
+      {!d.tasks.length && d.ledger.some((l) => l.label === 'First task, on us') && d.balance > 0 && <p style={{ textAlign: 'center', marginTop: 10, color: '#F1F3F8', textShadow: '0 1px 12px rgba(16,22,36,0.6)' }}>Your first task is on us. Pick any worker.</p>}
       <form onSubmit={start} onDragOver={(e) => k.files && e.preventDefault()} onDrop={(e) => { if (k.files && e.dataTransfer.files.length) { e.preventDefault(); f.add(e.dataTransfer.files); } }} style={{ maxWidth: 760, margin: '24px auto 0', background: '#151A22', border: '1px solid #323A47', borderRadius: 17, padding: 15, boxShadow: '0 30px 70px -24px rgba(0,0,0,0.75)' }}>
         <textarea ref={box} aria-label="Describe a task" placeholder={k.hint} value={ask} maxLength={6000} rows={2} onChange={(e) => { setAsk(e.target.value); setErr(null); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) start(e); }} style={{ display: 'block', width: '100%', boxSizing: 'border-box', border: 0, background: 'transparent', color: '#FFFFFF', fontSize: 17, lineHeight: 1.5, padding: '3px 5px', resize: 'none', outline: 'none', borderRadius: 6, fieldSizing: 'content', maxHeight: 260 }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
@@ -506,14 +508,27 @@ function Account({ d, load, out }) {
   </div>;
 }
 /** Money in and out, for the owner only. */
+function Letter({ l, ready, done }) {
+  const [text, setText] = useState('');
+  const [err, setErr] = useState('');
+  const send = (method, b) => api('owner', method, { letter: l.id, ...b }).then(done, (e) => setErr(e.message));
+  return <div className="card" style={{ padding: '16px 20px' }}><div className="mu sm">{l.name || l.contact}, {ready && when(l.at)}</div><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', marginTop: 4 }}>{l.text}</p>
+    {l.answer ? <p className="mu" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', marginTop: 10 }}>{l.answer}</p>
+      : <form onSubmit={(e) => { e.preventDefault(); setErr(''); send('POST', { answer: text }); }} style={{ marginTop: 12 }}><textarea aria-label="Your answer" className="in" rows={3} maxLength={3000} value={text} onChange={(e) => setText(e.target.value)} style={{ height: 'auto', padding: '11px 15px', lineHeight: 1.5, resize: 'vertical' }} />{err && <p className="err" role="alert" style={{ marginTop: 8 }}>{err}</p>}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 9, marginTop: 10 }}><button className="b btn" type="submit" disabled={!text.trim()}>Answer</button>{!l.member && <><a className="b btn gh" href={`mailto:${encodeURIComponent(l.contact)}?subject=${encodeURIComponent('Your question to Worvane')}&body=${encodeURIComponent(text)}`}>Open in email</a><button className="b btn gh" type="button" onClick={() => send('PATCH')}>Mark as answered</button></>}</div></form>}</div>;
+}
 function Owner({ ready }) {
   const [o, setO] = useState(null);
   const [err, setErr] = useState('');
-  useEffect(() => { api('owner').then(setO, (e) => setErr(e.message)); }, []);
+  const load = useCallback(() => api('owner').then(setO, (e) => setErr(e.message)), []);
+  useEffect(() => { load(); }, [load]);
   if (!o) return <div className="pg"><p className="mu" role="status">{err || 'Loading'}</p></div>;
   const $ = (n) => '$' + Number(n).toFixed(2);
   const box = (n, v, s) => <div className="card" style={{ padding: '18px 20px' }}><div className="mu sm">{n}</div><div className="num" style={{ fontSize: 29, fontWeight: 500, letterSpacing: '-0.02em' }}>{v}</div>{s && <div className="mu sm">{s}</div>}</div>;
-  return <div className="pg"><h1>Money</h1><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 210px), 1fr))', gap: 14, marginTop: 26 }}>
-    {box('Paid in', $(o.paid / 1e6), `${o.users} ${o.users === 1 ? 'account' : 'accounts'}`)}{box('Earned, 7 days', $(o.week.earned / 1e6), `${o.week.tasks} tasks, ${o.week.failed} failed`)}{box('Cost, 7 days', $(o.week.cost), 'AI and computers')}{box('Owed to users', $(o.owed / 1e6), 'Their balances')}{box('AI credit left', o.credit === null ? '?' : $(o.credit), 'OpenRouter')}{box('Server wallet', o.wallet ? $(o.wallet.reduce((n, p) => n + p.usd, 0)) : '?', o.wallet?.map((p) => `${$(p.usd)} ${p.coin} ${p.chain}`).join(', ') || (o.wallet ? 'Empty' : 'Not set up'))}</div>
+  return <div className="pg"><h1>Owner</h1><p className="mu" style={{ marginTop: 6 }}>{!ready ? '' : !o.tick ? 'The schedule has not run yet.' : Date.now() - new Date(o.tick) > 5 * 60_000 ? <span className="err">The schedule stopped. It last ran {when(o.tick)}.</span> : `The schedule runs. Last time ${clock(o.tick)}.`}</p>
+    {o.faults.length > 0 && <><h2 style={{ marginTop: 26 }}>Problems</h2><div className="card" style={{ padding: '4px 20px' }}>{o.faults.map((f) => <div key={f.id} className="ln" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 0', lineHeight: 1.4 }}><span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', overflowWrap: 'anywhere' }}>{f.text}</span><span className="mu sm">{f.tag}, {f.n === 1 ? 'once' : f.n + ' times'}, {ready && when(f.last_at)}</span></span><button className="b btn gh" style={{ height: 38, padding: '0 13px', fontSize: 15 }} onClick={() => api('owner', 'POST', { fault: f.id }).then(load, () => {})}>Solved</button></div>)}</div></>}
+    <h2 style={{ marginTop: 26 }}>Questions</h2>{o.letters.length ? <div style={{ display: 'grid', gap: 10 }}>{o.letters.map((l) => <Letter key={l.id} l={l} ready={ready} done={load} />)}</div> : <div className="card" style={{ padding: '14px 20px' }}><p className="mu">Nobody has written yet.</p></div>}
+    <h2 style={{ marginTop: 30 }}>Money</h2><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 210px), 1fr))', gap: 14 }}>
+    {box('Paid in', $(o.paid / 1e6), `${o.users} ${o.users === 1 ? 'account' : 'accounts'}`)}{box('Earned, 7 days', $(o.week.earned / 1e6), `${o.week.tasks} ${o.week.tasks === 1 ? 'task' : 'tasks'}, ${o.week.failed} failed`)}{box('Cost, 7 days', $(o.week.cost), 'AI and computers')}{box('Owed to users', $(o.owed / 1e6), 'Their balances')}{box('AI credit left', o.credit === null ? '?' : $(o.credit), 'OpenRouter')}{box('Server wallet', o.wallet ? $(o.wallet.reduce((n, p) => n + p.usd, 0)) : '?', o.wallet?.map((p) => `${$(p.usd)} ${p.coin} ${p.chain}`).join(', ') || (o.wallet ? 'Empty' : 'Not set up'))}</div>
     <h2 style={{ marginTop: 30 }}>Movements</h2><div className="card" style={{ padding: '4px 20px' }}>{o.moves.length ? o.moves.map((m) => <div key={m.id} className="ln" style={{ display: 'flex', justifyContent: 'space-between', gap: 14, padding: '12px 0', lineHeight: 1.4 }}><span style={{ minWidth: 0 }}><span style={{ display: 'block' }}>{m.what}</span><span className="mu sm" style={{ overflowWrap: 'anywhere' }}>{ready && when(m.at)}, {{ sent: 'on its way', done: 'done', failed: 'failed' }[m.status]}{m.note ? `. ${m.note}` : ''}</span></span><span className="num">{$(m.usd)}</span></div>) : <p className="mu" style={{ padding: '14px 0' }}>Nothing has moved yet.</p>}</div></div>;
 }

@@ -4,6 +4,7 @@ export const metadata = { title: 'Terms' };
 export default () => <Legal title="Terms" parts={[
   ['What you get', 'You describe a task and a Worvane worker does it on its own cloud computer. The price is shown before you start and covers the computer and the AI.'],
   ['What you pay', 'Each task takes its price from your balance when it starts. A watched page takes its price once a day while it is on. If a worker cannot finish a task, the price goes back to your balance. Your balance does not expire. You add to it with crypto; such payments cannot be reversed, so check the amount, coin and network before you send.'],
+  ['The free first task', 'A new account may get enough for one task. It is given once per person, while the day’s free tasks last, and cannot be used for a computer of your own. We may take it back from accounts made only to collect it.'],
   ['Your own computer', 'It costs money while it is on: a rate for the time and one for how hard its processors work, both shown before you switch it on. A computer that is not switched on for 30 days is deleted. Programs you run there, such as Claude Code or Codex, come with their maker’s own terms and bills.'],
   ['Check what matters', 'Workers use AI and read public web pages. They can be wrong or out of date. Check prices, dates and rules at the source before you act on them. An answer is not legal, medical or financial advice.'],
   ['Approvals', 'A worker asks before it sends, adds or changes anything in your apps. What you approve goes out in your name, so read it first.'],

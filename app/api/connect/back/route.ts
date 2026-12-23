@@ -1,3 +1,4 @@
+import { alarm } from '@/lib/alarm';
 import { APPS, exchange, saveApp } from '@/lib/apps';
 import { enter, returned, user } from '@/lib/auth';
 import { Say, originOf } from '@/lib/http';
@@ -25,7 +26,7 @@ export async function GET(req: Request) {
     await saveApp(u.id, s.secret, await exchange(APPS[s.secret].provider, p.get('code')!, origin));
     return to('/app/apps', `${APPS[s.secret].name} is connected.`);
   } catch (e) {
-    if (!(e instanceof Say)) console.error('CONNECT', e);
+    if (!(e instanceof Say)) alarm('CONNECT', e);
     return to(home, e instanceof Say ? e.message : 'It did not work. Please try again.');
   }
 }

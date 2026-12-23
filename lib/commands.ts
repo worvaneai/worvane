@@ -1,3 +1,4 @@
+import { alarm } from './alarm';
 import { q } from './db';
 import { addAnswer, answer, card, direct, fromDiscord, plain, type Card } from './discord';
 import { route as pick } from './engine';
@@ -28,7 +29,7 @@ export async function receive(req: Request): Promise<{ now: Response; work?: () 
         await (pressed ? press(t) : command(t));
       } catch (e) {
         const known = e instanceof Say;
-        if (!known) console.error('DISCORD', String(e).slice(0, 300));
+        if (!known) void alarm('DISCORD', e);
         const c = card(known ? e.message : 'Something went wrong on our side. Please try again.', known && e.code === 'balance' ? links(['Add money', '/app/balance']) : []);
         await (pressed ? t.add(c) : t.edit(c)).catch(() => {});
       }

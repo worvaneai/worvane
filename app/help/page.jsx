@@ -1,0 +1,9 @@
+import { Help } from '@/components/Help';
+import { user } from '@/lib/auth';
+import { freeLeft } from '@/lib/free';
+
+export const metadata = { title: 'Help', description: 'How tasks, prices, payments and privacy work in Worvane, and how to reach us.', alternates: { canonical: '/help' } };
+export default async function Page() {
+  const [u, free] = await Promise.all([user(), freeLeft()]);
+  return <Help signedIn={!!u?.name} free={free > 0} email={process.env.CONTACT_EMAIL || null} x={process.env.CONTACT_X?.replace(/^@/, '') || null} />;
+}

@@ -1,3 +1,4 @@
+import { alarm } from '@/lib/alarm';
 import { timingSafeEqual } from 'node:crypto';
 import { after } from 'next/server';
 import { q } from '@/lib/db';
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
   const want = Buffer.from(process.env.TELEGRAM_SECRET ?? '');
   if (!telegramReady() || got.length !== want.length || !timingSafeEqual(got, want)) return new Response(null, { status: 401 });
   const u: any = await req.json().catch(() => ({}));
-  after(() => handle(u).catch((e) => console.error('TELEGRAM', e)));
+  after(() => handle(u).catch((e) => alarm('TELEGRAM', e)));
   return Response.json({ ok: true });
 }
 
@@ -59,7 +60,7 @@ async function handle(u: any) {
       if (r) await say(r.error ?? r.answer);
     }
   } catch (e) {
-    if (!(e instanceof Say)) console.error('TELEGRAM', e);
+    if (!(e instanceof Say)) alarm('TELEGRAM', e);
     await say(e instanceof Say ? e.message : 'Something went wrong on our side. Please try again.');
   }
 }

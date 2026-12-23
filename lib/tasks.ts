@@ -1,3 +1,4 @@
+import { alarm } from './alarm';
 import type { StepNote } from '../worker/worker';
 import type { Seen, Watch } from '../worker/monitor';
 import { appTools, doAction } from './apps';
@@ -28,7 +29,10 @@ const titleOf = (ask: string) => {
 async function underDailyCap() {
   const cap = Number(process.env.DAILY_CAP_USD ?? 5);
   const [r] = await q(`select (select coalesce(sum(cost_usd), 0) + count(*) filter (where status = 'working') * 0.03 from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as n`);
-  if (r.n >= cap) throw new Say('All workers are busy right now. Please try again later.', 503);
+  if (r.n >= cap) {
+    void alarm('CAP', `The daily limit of $${cap} is used up, so new tasks are refused. Raise DAILY_CAP_USD if this is real use.`);
+    throw new Say('All workers are busy right now. Please try again later.', 503);
+  }
 }
 async function notTooMany(userId: string) {
   const [r] = await q(`select count(*)::int as n from runs r join tasks t on t.id = r.task_id where t.user_id = $1 and r.status = 'working'`, [userId]);
@@ -199,7 +203,7 @@ async function perform(userId: string, taskId: string, runId: string, x: Extra =
       onLive: async (l) => void (await q(`update runs set live = $2::jsonb where id = $1 and status = 'working'`, [runId, l && JSON.stringify(l)])),
     });
     await saving;
-    if (r.error) console.error('RUN', runId, r.error);
+    if (r.error) alarm('RUN', runId, r.error);
     const ok = !r.error;
     if (!(await finish(userId, taskId, runId, { answer: r.answer, error: ok ? undefined : `${w.name} could not finish this one. Your money is back on your balance.`, usd: r.usd }))) return;
     if (ok) {
@@ -210,7 +214,7 @@ async function perform(userId: string, taskId: string, runId: string, x: Extra =
     }
     await tell(userId, taskId, runId, skip);
   } catch (e) {
-    console.error('RUN', runId, e);
+    alarm('RUN', runId, e);
     await saving;
     if (await finish(userId, taskId, runId, { answer: '', error: 'The worker could not start. Your money is back on your balance.', usd: 0 })) await tell(userId, taskId, runId, skip);
   }
@@ -235,7 +239,7 @@ export async function decide(userId: string, id: string, yes: boolean) {
       result = await doAction(userId, a.app, a.action, a.args);
       await q(`update approvals set status = 'done', result = $2 where id = $1`, [id, result]);
     } catch (e) {
-      console.error('ACTION', id, e);
+      alarm('ACTION', id, e);
       result = e instanceof Say ? e.message : `It did not work. ${String((e as Error).message ?? e).slice(0, 200)}`;
       await q(`update approvals set status = 'failed', result = $2 where id = $1`, [id, result]);
     }
@@ -268,7 +272,7 @@ async function setUpWatch(userId: string, taskId: string, runId: string, ask: st
     });
     await finish(userId, taskId, runId, { answer: r.message, usd }, 'watching');
   } catch (e) {
-    console.error('WATCH', taskId, e);
+    alarm('WATCH', taskId, e);
     await fail('I could not set this watch up. Your money is back on your balance.');
   }
 }
@@ -329,18 +333,18 @@ export async function tick(most = 12) {
      returning w.*, t.user_id, t.title`,
     [most],
   );
-  await Promise.all(due.map((w) => look(w).catch((e) => console.error('LOOK', w.task_id, e))));
+  await Promise.all(due.map((w) => look(w).catch((e) => alarm('LOOK', w.task_id, e))));
   const plans = await q(
     `update plans p set locked_until = now() + interval '5 minutes' from tasks t
      where t.id = p.task_id and p.task_id in (select task_id from plans where is_on and next_at <= now() and (locked_until is null or locked_until < now()) order by next_at limit 6 for update skip locked)
      returning p.*, t.user_id, t.title`,
   );
-  await Promise.all(plans.map((p) => runPlan(p).catch((e) => console.error('PLAN', p.task_id, e))));
-  await checkOrders().catch((e) => console.error('ORDERS', e));
-  await flow().catch((e) => console.error('FLOW', e));
-  await tendDiscord().catch((e) => console.error('DISCORD', String(e).slice(0, 300)));
-  await tendDesks().catch((e) => console.error('DESKS', e));
-  await ensureImage().catch((e) => console.error('IMAGE', e));
+  await Promise.all(plans.map((p) => runPlan(p).catch((e) => alarm('PLAN', p.task_id, e))));
+  await checkOrders().catch((e) => alarm('ORDERS', e));
+  await flow().catch((e) => alarm('FLOW', e));
+  await tendDiscord().catch((e) => alarm('DISCORD', String(e).slice(0, 300)));
+  await tendDesks().catch((e) => alarm('DESKS', e));
+  await ensureImage().catch((e) => alarm('IMAGE', e));
   const lost = await q(`select r.id, r.task_id, t.user_id from runs r join tasks t on t.id = r.task_id where r.status = 'working' and r.created_at < now() - interval '14 minutes' limit 20`);
   for (const r of lost) await finish(r.user_id, r.task_id, r.id, { answer: '', error: 'The worker stopped before it was done. Your money is back on your balance.', usd: 0 });
   await q(`update approvals set status = 'failed', result = 'We could not see whether this went through. Look in the app before you try again.' where status = 'doing' and done_at < now() - interval '3 minutes'`);
@@ -348,6 +352,9 @@ export async function tick(most = 12) {
   await q(`delete from sessions where expires_at < now()`);
   await q(`delete from limits where until < now()`);
   await q(`delete from files where task_id is null and at < now() - interval '1 day'`);
+  await q(`update freed set net = null where net is not null and at < now() - interval '1 day'`);
+  await q(`delete from faults where last_at < now() - interval '30 days'`);
+  await q(`insert into settings (key, value) values ('tick', now()::text) on conflict (key) do update set value = excluded.value`);
   await q(`delete from frames where at < now() - interval '30 days'`);
   return { looked: due.length, started: plans.length, closed: lost.length };
 }
