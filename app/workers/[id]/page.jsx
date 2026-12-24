@@ -5,7 +5,7 @@ import { visitor } from '@/lib/accounts/door';
 
 export async function generateMetadata({ params }) {
   const w = BY_PATH[(await params).id];
-  return w ? { title: w.title, description: w.text, alternates: { canonical: '/workers/' + (await params).id } } : {};
+  return w ? { title: w.title, description: w.text, openGraph: { title: w.title, description: w.text }, alternates: { canonical: '/workers/' + (await params).id } } : {};
 }
 export default async function Page({ params }) {
   const w = BY_PATH[(await params).id];

@@ -1,3 +1,4 @@
+import { Count } from '@/components/shared/Count';
 import { X } from '@/components/shared/us';
 import './globals.css';
 
@@ -17,7 +18,7 @@ export default function Layout({ children }) {
         <link rel="preload" href="/fonts/schib.woff2" as="font" type="font/woff2" crossOrigin="" />
         <link rel="preload" href="/fonts/news-i.woff2" as="font" type="font/woff2" crossOrigin="" />
       </head>
-      <body>{children}</body>
+      <body>{children}{process.env.VERCEL && <Count />}</body>
     </html>
   );
 }

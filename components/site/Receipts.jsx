@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createPublicClient, fallback, http } from 'viem';
 import { ABI, NODES, leafOf, markOf, rootFrom } from '@/lib/onchain/leaf';
+import { shapesOf } from '@/lib/onchain/shapes';
 import { Ic, P } from '../shared/bits';
 import { PAGE, Room } from '../shared/House';
+import { Post } from '../shared/Post';
 import { End, Page, usd, useNarrow } from './Site';
 
 const SCAN = 'https://robinhoodchain.blockscout.com';
@@ -55,8 +57,8 @@ export function Receipt({ signedIn, r }) {
   const check = async () => {
     setS({}); setErr(''); setBusy(true);
     try {
-      const leaf = leafOf(r); await nap(); put('leaf', { ok: true, t: leaf });
-      const root = rootFrom(leaf, r.proof); await nap(); put('root', { ok: root === r.root, t: root });
+      const mine = leafOf(r); await nap(); put('leaf', { ok: true, t: mine });
+      const root = rootFrom(mine, r.proof); await nap(); put('root', { ok: root === r.root, t: root });
       const c = createPublicClient({ transport: fallback(NODES.map((n) => http(n, { timeout: 12_000, retryCount: 0 })), { retryCount: 1 }) });
       const p = await c.readContract({ address: r.contract, abi: ABI, functionName: 'page', args: [BigInt(r.page)] });
       put('chain', { ok: p.root === root, t: p.root === root ? `Page ${r.page + 1} holds the same number since ${utc(Number(p.sealedAt), true)}` : `The network holds ${p.root}` });
@@ -65,13 +67,16 @@ export function Receipt({ signedIn, r }) {
     setBusy(false);
   };
   useEffect(() => { if (r.sealed) check(); }, []); // eslint-disable-line
+  const leaf = leafOf(r), sum = usd(r.paid - r.back), time = took(r.to - r.from).replace(/ s$/, ' seconds').replace(/^1 seconds$/, '1 second').replace(' min', ' minutes');
+  const say = r.back >= r.paid ? 'An AI worker could not finish this job, so the money went back. The receipt:' : r.work?.task ? `I gave a job to an AI worker. ${r.worker}, ${time}, ${sum}. The receipt:` : `A job done by an AI worker. ${r.worker}, ${time}, ${sum}. The receipt:`;
   const back = r.back > 0, steps = [['leaf', 'The numbers on this receipt become one fingerprint', 'Worker, price, times and number'], ['root', 'With the other receipts of that hour, it leads to one number', `${r.proof?.length ?? 0} steps up`], ['chain', 'Robinhood Chain holds that same number', 'Read from the network by your browser'], ...(r.work ? [['work', r.work.slug && !r.work.task ? 'The shared page is what was made then' : 'Your task is what was made then', 'Request, answer and files']] : [])];
   return <Page signedIn={signedIn} css={CSS} day><section className="bd1"><div className="rl1 sl"><div className="pw"><div className="slp"><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontWeight: 600, letterSpacing: '-.02em' }}>Worvane</b><span className="mu">No. {r.no}</span></div><h1 style={{ fontSize: 34, letterSpacing: '-.046em', lineHeight: 1.05, marginTop: 16 }}>{r.worker}</h1>
       <dl><dt>Started</dt><dd>{utc(r.from, true)}</dd><dt>Finished</dt><dd>{utc(r.to, true)}</dd><dt>Took</dt><dd>{took(r.to - r.from)}</dd>{back && <><dt>Price</dt><dd>{usd(r.paid)}</dd><dt>Money back</dt><dd>{usd(r.back)}</dd></>}<dt>Page</dt><dd>{r.sealed ? <Out href={`${SCAN}/tx/${r.tx}`}>{r.page + 1}</Out> : 'Within the hour'}</dd><dt>Fingerprint</dt><dd>{cut(r.mark)}</dd></dl>
-      <div className="tt"><span>Paid</span><b>{usd(r.paid - r.back)}</b></div></div></div>
+      <div className="tt"><span>Paid</span><b>{usd(r.paid - r.back)}</b></div>
+      <svg viewBox="0 0 80 80" role="img" aria-label="The fingerprint of this receipt as shapes" style={{ display: 'block', width: '100%', marginTop: 26 }}><path fill="#B65A33" fillRule="evenodd" d={shapesOf(leaf)} /></svg><p className="mu" style={{ fontSize: 15, lineHeight: 1.4, marginTop: 14 }}>This whole receipt as one fingerprint. Change a single cent, and nearly every shape changes.</p></div></div>
     <div><h2 style={{ fontSize: 'clamp(34px,4vw,62px)' }}>{!r.sealed ? <>Not sealed<br /><span className="it">yet</span></> : err || busy || !s.chain ? <>Checking it<br /><span className="it">right here</span></> : Object.values(s).every((x) => x.ok) ? <>It is real,<br /><span className="it">and unchanged</span></> : <>This one<br /><span className="it">does not match</span></>}</h2>
       <p className="mu" style={{ marginTop: 18, maxWidth: 460 }}>{r.sealed ? 'Your browser does this by itself. You do not have to believe us.' : 'Receipts go on Robinhood Chain once an hour. Come back then and check it.'}</p>
       {r.sealed && <ol className="ck1" style={{ marginTop: 28 }} aria-live="polite">{steps.map(([k, a, b]) => <li key={k} data-s={s[k] ? (s[k].ok ? 'ok' : 'no') : ''}><span>{s[k] && <Ic d={s[k].ok ? P.ok : P.x} size={15} w={2.4} />}</span><span>{a}<small>{s[k]?.t ?? b}</small></span></li>)}</ol>}
       {err && <p role="alert" style={{ color: '#A3431B', marginTop: 14 }}>{err}</p>}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 24px', marginTop: 28 }}>{r.sealed && <button className="pl dk" disabled={busy} onClick={check}>Check again</button>}{r.work?.task ? <Link className="u1" href={'/app/t/' + r.work.task}>Open the task</Link> : r.work?.slug && <Link className="u1" href={'/r/' + r.work.slug}>See the work</Link>}<a className="u1" href={'/api/receipts/' + r.no}>As data</a><Link className="u1" href="/receipts">All receipts</Link></div></div></div></section></Page>;
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 24px', marginTop: 28 }}>{r.sealed && <button className="pl dk" disabled={busy} onClick={check}>Check again</button>}{r.work?.task ? <Link className="u1" href={'/app/t/' + r.work.task}>Open the task</Link> : r.work?.slug && <Link className="u1" href={'/r/' + r.work.slug}>See the work</Link>}<a className="u1" href={'/api/receipts/' + r.no}>As data</a><Link className="u1" href="/receipts">All receipts</Link></div><div style={{ marginTop: 26 }}><Post path={'/receipts/' + r.no} text={say} /></div></div></div></section></Page>;
 }

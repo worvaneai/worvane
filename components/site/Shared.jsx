@@ -4,6 +4,7 @@ import { WORKERS, partMicros, readShot } from '@/lib/agents/workers';
 import { Answer, Ic, P } from '../shared/bits';
 import { MAKE_CSS, Voice } from '../dashboard/Make';
 import { TeamHouse } from '../dashboard/Team';
+import { Post } from '../shared/Post';
 import { Seal } from '../shared/Seal';
 import { End, Page, usd } from './Site';
 
@@ -35,7 +36,7 @@ export function Shared({ p, signedIn, free }) {
   const sum = p.runs.reduce((n, r) => n + r.price, 0), time = p.runs.reduce((n, r) => n + r.s, 0);
   return <Page signedIn={signedIn} css={(heard.length ? MAKE_CSS : '') + CSS}><div className="fr shd" style={{ overflow: 'visible' }}>
     <TeamHouse lit={who} screens={screens} />
-    <div className="bd1"><div className="rl1"><div className="hd3" style={{ borderTop: 0 }}><div><h1>{p.title}</h1><div className="fct mu"><span>{took(time)}</span><span>{usd(sum)}</span>{p.runs.at(-1)?.receipt ? <Link className="u1" href={'/receipts/' + p.runs.at(-1).receipt}>Receipt {p.runs.at(-1).receipt}</Link> : <span>No subscription</span>}</div></div><div><p className="mu" style={{ marginBottom: 14 }}>The whole request</p><p className="nw q9">{first.ask}</p></div></div></div></div>
+    <div className="bd1"><div className="rl1"><div className="hd3" style={{ borderTop: 0 }}><div><h1>{p.title}</h1><div className="fct mu"><span>{took(time)}</span><span>{usd(sum)}</span>{p.runs.at(-1)?.receipt ? <Link className="u1" href={'/receipts/' + p.runs.at(-1).receipt}>Receipt {p.runs.at(-1).receipt}</Link> : <span>No subscription</span>}</div><div style={{ marginTop: 28 }}><Post look="pl o" path={'/r/' + p.slug} text={`${p.title}\n\nMade by ${team ? 'a team of AI workers' : 'an AI worker'} for ${usd(sum)} in ${took(time)}.`} /></div></div><div><p className="mu" style={{ marginBottom: 14 }}>The whole request</p><p className="nw q9">{first.ask}</p></div></div></div></div>
     <div className="rl1">
       {p.site && <section className="sc3" style={{ borderTop: 0 }}><h2>The site, online</h2><a className="lkc" href={p.site.url} target="_blank" rel="noopener">{p.site.look && <img src={`/r/${p.slug}/f/site?v=${p.site.version}`} alt={'The first page of ' + p.title} width="1280" height="800" />}<span><span>{p.site.url.replace(/^https?:\/\/|\/$/g, '')}</span><Ic d="M8 16L17 7M9 7h8v8" size={22} /></span></a></section>}
       {heard.length > 0 && <section className="sc3"><h2>{heard.length > 1 ? 'The recordings' : 'The recording'}</h2><div style={{ display: 'grid', gap: 14, maxWidth: 820 }}>{heard.map((f) => <Voice key={f.id} src={src(f)} name={f.name.replace(/\.\w+$/, '')} />)}</div></section>}

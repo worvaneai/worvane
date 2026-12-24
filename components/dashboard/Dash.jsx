@@ -380,7 +380,7 @@ function Task({ id, d, load, go, ready }) {
       {!busy && t.runs.at(-1)?.receipt && <Link className="sq" href={'/receipts/' + t.runs.at(-1).receipt} aria-label={`Receipt ${t.runs.at(-1).receipt}`} title="Receipt"><Ic d="M6 3.500h12v17l-2.400-1.800-2.400 1.800-2.400-1.800-2.400 1.800L6 20.500zM9.500 8.500h5M9.500 12.500h5" /></Link>}
       {t.worker !== 'team' && t.worker !== 'monitor' && t.runs.some((r) => r.status === 'done') && !busy && !sure && <button className="sq" aria-label="Share this task" title="Share" aria-expanded={share} onClick={() => setShare(!share)}><Ic d="M12 14.500V4M8 7.500L12 3.500l4 4M6 11.500v8.500h12v-8.500" /></button>}
       {!busy && (sure ? <span style={{ display: 'flex', gap: 6 }}><button className="btn" onClick={remove} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>Delete</button><button className="btn gh" onClick={() => setSure(false)} style={{ height: 38, padding: '0 13px', fontSize: 15 }}>Keep</button></span> : <button className="sq" aria-label="Delete this task" onClick={() => setSure(true)}><Ic d={P.bin} /></button>)}
-    </div>{share && <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--ln)' }}><ShareBox task={id} share={t.share} site={!!t.site && t.site.live === null} reload={pull} /></div>}</>;
+    </div>{share && <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--ln)' }}><ShareBox task={id} title={t.title} share={t.share} site={!!t.site && t.site.live === null} reload={pull} /></div>}</>;
   if (t.worker === 'team') return <>{head}{err && <p className="err" role="alert" style={{ padding: '12px 20px' }}>{err}</p>}<TeamView t={t} id={id} act={act} pull={pull} ready={ready} /></>;
   return <>
     {head}

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { EXAMPLES, WALL } from '@/lib/agents/examples';
 import { WORKERS } from '@/lib/agents/workers';
 import { Answer } from '../shared/bits';
+import { Post } from '../shared/Post';
 import { Seal } from '../shared/Seal';
 import { Say, useSay } from './Session';
 import { WEEKS, Weeks } from './Shows';
@@ -52,17 +53,17 @@ function View({ id, close, use }) {
     : <div className="txt">{x.head && <h3>{x.head}</h3>}{x.watch && <p className="wt8">$1,521</p>}{x.chart && <div style={{ marginBottom: 30 }}><Weeks /></div>}<Answer text={x.text} /></div>;
   return <dialog ref={box} className="xd day" tabIndex={-1} aria-label={x.title} onCancel={(e) => { e.preventDefault(); close(); }} onClick={(e) => e.target === box.current && close()}>
     <div className="xa"><span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Seal id={x.w} size={21} color="#1A1F28" />{x.w === 'team' ? 'The team' : <Link href={'/workers/' + PATH[x.w]}>{who(x)}</Link>}</span><p className="nw" data-l={x.ask.length > 170}>“{x.ask}”</p>
-      <dl><dt>Took</dt><dd>{took(x.s)}</dd><dt>Cost</dt><dd>{usd(x.usd)}{x.per && ' ' + x.per}</dd></dl><span className="sp9" /><button type="button" className="pl dk" onClick={() => use(x)}>Use this</button>{(x.say || x.cut || x.file) && <small>{[x.file, x.say, x.cut].filter(Boolean).join(' ')}</small>}{x.more && <Link className="u1" href={x.more[0]}>{x.more[1]}</Link>}</div>
+      <dl><dt>Took</dt><dd>{took(x.s)}</dd><dt>Cost</dt><dd>{usd(x.usd)}{x.per && ' ' + x.per}</dd></dl><span className="sp9" /><button type="button" className="pl dk" onClick={() => use(x)}>Use this</button>{(x.say || x.cut || x.file) && <small>{[x.file, x.say, x.cut].filter(Boolean).join(' ')}</small>}{x.more && <Link className="u1" href={x.more[0]}>{x.more[1]}</Link>}<div style={{ marginTop: 18 }}><Post look="u1" path={'/examples/' + id} text={`${x.title}. An AI worker did this for $${x.usd.toFixed(2)}${x.per ? ' ' + x.per : ''}.`} /></div></div>
     <div className={'xb' + (x.film || x.voice || (x.big && id !== 'ferry') ? ' dk' : '')}>{body}</div>
     <button type="button" className="xx" aria-label="Close" onClick={close}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.700" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" /></svg></button>
   </dialog>;
 }
 
-export function Examples({ signedIn, free }) {
-  const [id, setId] = useState(null), go = useRouter();
-  useEffect(() => { const f = () => { const k = location.hash.slice(1); setId(Object.hasOwn(EXAMPLES, k) ? k : null); }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+export function Examples({ signedIn, free, first = null }) {
+  const [id, setId] = useState(first), go = useRouter();
+  useEffect(() => { const f = () => { const k = location.hash.slice(1); if (Object.hasOwn(EXAMPLES, k)) open(k); }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   // The address names what is open, so that it can be sent to somebody.
-  const open = (k) => { history.replaceState(null, '', k ? '#' + k : location.pathname); setId(k); };
+  const open = (k) => { history.replaceState(null, '', k ? '/examples/' + k : '/examples'); setId(k); };
   const use = (x) => { try { sessionStorage.setItem('ask', JSON.stringify({ w: x.w, text: x.ask, shot: x.shot, big: x.big1 })); } catch {} go.push('/app'); };
   return <Page signedIn={signedIn} at="/examples" css={CSS}>
     <section className="rl1 xh"><h1>Look what<br /><span className="it">came out</span></h1><p className="lead">Sixteen real tasks from December 2026, with the exact words that were asked. Open one, then make it yours.</p></section>

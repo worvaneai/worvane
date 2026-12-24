@@ -26,6 +26,7 @@ export default function Page() {
     ['Your rights', 'You can ask for a copy of your data, have it corrected or deleted, take back a consent, object to a use or have it limited, and complain to the data protection authority where you live. We answer within 30 days, or sooner where the law says so.'],
     ['How we protect it', 'Connections are encrypted, access to your apps is stored encrypted, and there is no password that could leak. If a breach puts you at risk, we tell you and the authority without delay.'],
     ['Children', 'Worvane is for people of 18 and older. If a child made an account, tell us and we delete it.'],
+    ['Counting visits', 'So that we know how many people come and from where, Vercel counts the pages that are opened: the address of the page, the site a visit came from, the country, and the kind of device and browser. It sets no cookie and does not follow you to other sites. Pages that belong to you, such as your dashboard, shared results and private answers, are counted without their address.'],
     ['Cookies', 'One cookie keeps you signed in for 30 days, and a short one is used while you connect an app. There are no tracking cookies.'],
     ['Changes', 'When a change matters to you, we tell you in your dashboard or by message before it starts, and ask again where consent is needed.'],
   ]} />;

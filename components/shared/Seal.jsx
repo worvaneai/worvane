@@ -19,4 +19,6 @@ const tile = (k, x, y) => {
   const X = k[1] === 'l' ? x : x + 40, Y = k[0] === 't' ? y : y + 40, sx = k[1] === 'l' ? 1 : -1, sy = k[0] === 't' ? 1 : -1;
   return `M${X} ${Y}h${40 * sx}A40 40 0 0 ${sx * sy > 0 ? 1 : 0} ${X} ${Y + 40 * sy}z`;
 };
-export const Seal = ({ id, size = 24, color }) => <svg width={size} height={size} viewBox="6 6 84 84" fill={color ?? tint(id)} aria-hidden="true" style={{ flex: 'none', display: 'block' }}>{(SIGN[id] ?? own(id)).map((k, i) => <path key={i} d={tile(k, i % 2 ? 50 : 6, i > 1 ? 50 : 6)} />)}</svg>;
+/** The four tiles of a sign, in a square from 6 to 90. */
+export const pathsOf = (id) => (SIGN[id] ?? own(id)).map((k, i) => tile(k, i % 2 ? 50 : 6, i > 1 ? 50 : 6));
+export const Seal = ({ id, size = 24, color }) => <svg width={size} height={size} viewBox="6 6 84 84" fill={color ?? tint(id)} aria-hidden="true" style={{ flex: 'none', display: 'block' }}>{pathsOf(id).map((d, i) => <path key={i} d={d} />)}</svg>;

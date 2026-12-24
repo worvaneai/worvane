@@ -5,6 +5,9 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 ## 24 December 2026
 
 **New**
+- A link to a receipt, a worker, an example or a shared result shows its own picture, and can be posted on X with one press
+- Every receipt shows its fingerprint as shapes: change one cent, and nearly all of them change
+- Each of the sixteen examples has an address of its own
 - Worvane is open to everyone
 - This list as a page, with a feed
 - WalletConnect: connect a wallet from another app or another phone

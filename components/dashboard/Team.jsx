@@ -5,6 +5,7 @@ import { CHANGE_MICROS, SHOT, TEAM, WORKERS, partMicros, readShot, shotMicros, t
 import { Answer, Ic, Mark, P, api } from '../shared/bits';
 import { Draw, PAGE } from '../shared/House';
 import { Made, ShotPick, SiteView } from './Make';
+import { XLogo, postUrl } from '../shared/Post';
 import { Seal } from '../shared/Seal';
 import { FileRow, stepText } from './steps';
 import { usd } from './words';
@@ -45,7 +46,7 @@ export const planOn = (plan) => plan.parts.filter((p) => !p.off).map(({ off, ...
 export const planPrice = (plan) => teamMicros(planOn(plan));
 
 /** A link that shows a finished task to anyone. */
-export function ShareBox({ task, share, site, reload }) {
+export function ShareBox({ task, share, site, title, reload }) {
   const [wait, setWait] = useState(''), [err, setErr] = useState(''), [ok, setOk] = useState(false);
   const act = async (what1, on) => { setErr(''); setWait(what1); try { await api('shares/' + task, 'PATCH', { on }); await reload(); } catch (e) { setErr(e.message); } setWait(''); };
   const link = share && `${location.origin}/r/${share.slug}`;
@@ -53,6 +54,7 @@ export function ShareBox({ task, share, site, reload }) {
     {share?.blocked ? <span className="tx">This page was taken offline.<span className="mu" style={{ display: 'block' }}>{share.blocked}</span></span>
       : share ? <><span className="tx"><a href={link} target="_blank" rel="noopener" style={{ overflowWrap: 'anywhere' }}>{link.replace(/^https?:\/\//, '')}</a><span className="mu sm" style={{ display: 'block' }}>{share.newer ? 'Your latest work is not on it yet.' : 'Anyone with the link can open it.'}</span></span>
         {share.newer && <button className="b btn sm2" disabled={!!wait} onClick={() => act('more', true)}>{wait === 'more' ? 'Checking' : 'Add the latest'}</button>}
+        {!share.newer && <a className="b btn gh sm2" style={{ gap: 8 }} href={postUrl(`${title ? title + '\n\n' : ''}I gave this to an AI worker on Worvane:`, link)} target="_blank" rel="noopener"><XLogo size={13} />Post on X</a>}
         <button className="b btn gh sm2" onClick={() => navigator.clipboard?.writeText(link).then(() => { setOk(true); setTimeout(setOk, 1800, false); }, () => {})}>{ok ? 'Copied' : 'Copy link'}</button><button className="b btn gh sm2" disabled={!!wait} onClick={() => act('off', false)}>Stop sharing</button></>
       : <><span className="tx">Show it to someone<span className="mu sm" style={{ display: 'block' }}>One link with your request and the result{site ? ', and your site goes online with it' : ''}. Your name and the files you added are not on it.</span></span><button className="b btn sm2" disabled={!!wait} onClick={() => act('on', true)}>{wait ? 'Checking the page' : 'Make a link'}</button></>}
     {err && <p className="err" role="alert" style={{ width: '100%' }}>{err}</p>}
@@ -97,7 +99,7 @@ export function TeamView({ t, id, act, pull, ready }) {
       {busy && <p className="mu" style={{ marginTop: 14, minHeight: 24 }}>{step ? stepText(step, step.state === 'start') : open ? 'It starts within a minute.' : 'One moment'}</p>}
       {first.error && <p className="ask" style={{ marginTop: 22 }}>{first.error}</p>}
       {!busy && !first.error && <div className="rd"><Answer text={first.answer} /></div>}
-      {!busy && !first.error && <section style={{ marginTop: 30 }}><ShareBox task={id} share={t.share} site={!!t.site && t.site.live === null} reload={pull} /></section>}
+      {!busy && !first.error && <section style={{ marginTop: 30 }}><ShareBox task={id} title={t.title} share={t.share} site={!!t.site && t.site.live === null} reload={pull} /></section>}
       {busy && <section style={{ marginTop: 34 }}>{list}<details style={{ marginTop: 26 }}><summary className="mu" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Your request</summary><p style={{ marginTop: 12, whiteSpace: 'pre-wrap', maxWidth: 760, overflowWrap: 'anywhere' }}>{first.ask}</p></details></section>}
       {t.site && <section><div className="pane" style={{ height: 'min(760px, 86vh)', borderRadius: 4 }}><SiteView task={id} site={t.site} busy={t.status === 'working'} reload={pull} /></div></section>}
       {pictures.length > 0 && !busy && <section><h2>{pictures.every((f) => VIDEO.test(f.name)) ? 'Video' : pictures.some((f) => VIDEO.test(f.name)) ? 'Pictures and video' : pictures.length > 1 ? 'Pictures' : 'Picture'}</h2><Pictures files={pictures} /></section>}
