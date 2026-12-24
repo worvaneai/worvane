@@ -28,6 +28,7 @@ create index if not exists checks_task on checks (task_id, id desc);
 create table if not exists ledger (id bigint generated always as identity primary key, user_id text not null references users(id) on delete cascade, micros bigint not null, label text not null, ref text not null unique, at timestamptz not null default now());
 create index if not exists ledger_user on ledger (user_id, id desc);
 create table if not exists desks (user_id text primary key references users(id) on delete cascade, status text not null, way text, keep_on boolean not null default false, workers boolean not null default false, started_at timestamptz, seen_at timestamptz, changed_at timestamptz not null default now(), tended_at timestamptz, busy_until timestamptz, paid_to timestamptz, cpu_base float8 not null default 0, cpu_ms float8 not null default 0, note text);
+alter table desks add column if not exists size text not null default 'small';
 create table if not exists orders (id text primary key, user_id text not null references users(id) on delete cascade, usd_micros bigint not null, coin text not null, chain text not null, units text not null, price float8 not null, status text not null default 'open', tx text, note text, created_at timestamptz not null default now(), expires_at timestamptz not null, seen_at timestamptz, paid_at timestamptz);
 create unique index if not exists orders_tx on orders (chain, tx) where tx is not null;
 create unique index if not exists orders_units on orders (chain, coin, units) where status <> 'paid';

@@ -7,6 +7,7 @@ import { q, tx } from '../lib/db';
 import { addMoney } from '../lib/money';
 import { deskView, dropDesk, setDesk, tendDesks, turnOff, turnOn } from '../lib/desk';
 import { overview, startTask, taskView } from '../lib/tasks';
+import { AGENTS } from '../lib/machines';
 
 let n = 0;
 const person = async (usd: number) => { const id = 'd' + ++n; await q('insert into users (id, name) values ($1, $1)', [id]); if (usd) await tx((t) => addMoney(t, id, usd * 1e6, 'start', 'gift:' + id)); return id; };
@@ -67,4 +68,21 @@ test('a bill is not lost to millionths of a second, which a real Postgres keeps'
   await turnOff(u);
   const [l] = await q(`select micros::float8 as n from ledger where user_id = $1 and label = 'Your computer'`, [u]);
   assert.ok(l && l.n <= -120_000, JSON.stringify(l));
+});
+test('another size costs more, keeps the files, and needs the money for an hour', async () => {
+  const u = await person(3); await (await turnOn(u, 'large'))!(); let v: any = await deskView(u); assert.equal(v.status, 'on', v.note); assert.equal(v.size, 'large'); assert.equal(v.rate.hour, 480_000); const box = [...boxes.values()].at(-1)!; assert.equal(box.cpus, 8);
+  await api(v, '/file?path=a.txt', { method: 'POST', body: 'still here' });
+  // One hour of time, and up to eight processors at work in it.
+  const was = await bal(u); await ago(u, 'paid_to', '1 hour'); await tendDesks(); assert.ok(Math.abs(was - (await bal(u)) - 0.48) < 0.02, String(was - (await bal(u))));
+  await turnOff(u); await (await turnOn(u, 'medium'))!(); v = await deskView(u); assert.equal(v.size, 'medium'); assert.equal(box.cpus, 4); assert.equal(await (await api(v, '/file?path=a.txt')).text(), 'still here');
+  // Without a new choice it stays what it was.
+  await turnOff(u); await (await turnOn(u))!(); assert.equal(((await deskView(u)) as any).size, 'medium'); await turnOff(u);
+  const p = await person(0.2); await q(`insert into ledger (user_id, micros, label, ref) values ($1, 0, 'x', $2)`, [p, 'pay:base:' + p]); await assert.rejects(turnOn(p, 'medium'), /at least \$0\.24|free credit/);
+  await dropDesk(u);
+});
+test('each agent opens under its own name, and nothing else does', async () => {
+  const u = await person(3), v = await on(u);
+  for (const id of AGENTS.map((a) => a.id)) { assert.equal((await api(v, '/open', { method: 'POST', body: JSON.stringify({ id, cols: 80, rows: 24, run: id }) })).status, 200, id); await read(v, id, new RegExp(id + ' \\(stand-in\\)')); }
+  assert.deepEqual(((await (await api(v, '/stat')).json()) as any).terms.sort(), AGENTS.map((a) => a.id).sort());
+  assert.equal((await api(v, '/open', { method: 'POST', body: JSON.stringify({ id: 'x', cols: 80, rows: 24, run: 'pi; ls' }) })).status, 400); await dropDesk(u);
 });

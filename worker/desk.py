@@ -10,6 +10,20 @@ MOST = 50_000_000
 terms, guard = {}, threading.Lock()
 
 
+def first(name, says, how):
+    """Opens an agent. One that is not on this computer yet is installed before that, once."""
+    return f"command -v {name} >/dev/null || {{ printf '\\e[1mInstalling {says}\\e[0m\\nThis happens once.\\n\\n'; {how}; hash -r; clear; }}; command -v {name} >/dev/null && {name} || echo 'It could not be started. Open it again to try once more.'"
+
+
+NPM = 'npm i -g --prefix "$HOME/.npm-global" --no-fund --no-audit --loglevel=error --update-notifier=false'
+RUN = {
+    "": "", "claude": "claude", "codex": "codex", "opencode": "opencode",
+    "openclaw": first("openclaw", "OpenClaw, which takes about a minute", NPM + " --allow-scripts=openclaw openclaw@latest"),
+    "hermes": first("hermes", "Hermes Agent, which takes about two minutes", "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive --skip-browser --skip-computer-use --no-gateway-service"),
+    "gemini": first("gemini", "Gemini CLI, which takes under a minute", NPM + " @google/gemini-cli@latest"),
+}
+
+
 class Term:
     def __init__(self, cols, rows, run):
         self.buf, self.start, self.alive, self.cond = b"", 0, True, threading.Condition()
@@ -128,11 +142,11 @@ class H(BaseHTTPRequestHandler):
         if path == "/open" and post:
             o = json.loads(body)
             k = o["id"]
-            if not re.fullmatch(r"[a-z]{1,12}", k) or o.get("run", "") not in ("", "claude", "codex"):
+            if not re.fullmatch(r"[a-z]{1,12}", k) or o.get("run", "") not in RUN:
                 raise ValueError("Unknown terminal.")
             with guard:
                 if k not in terms or not terms[k].alive:
-                    terms[k] = Term(int(o["cols"]), int(o["rows"]), o.get("run", ""))
+                    terms[k] = Term(int(o["cols"]), int(o["rows"]), RUN[o.get("run", "")])
                 else:
                     terms[k].size(int(o["cols"]), int(o["rows"]))
             return {"ok": True}

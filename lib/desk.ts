@@ -6,13 +6,14 @@ import { paidOnce } from './free';
 import { real, type Host } from './host';
 import { Say } from './http';
 import { notify } from './notify';
+import { CPU_HOUR, SIZES, isSize, type Size } from './machines';
 import { lock, unlock } from './secret';
 
 /**
  * A computer that belongs to one user. Files, programs and sign-ins stay when it is off. It costs money only while it is on:
  * a rate for the time, and one for how hard it works, both a little above what Vercel asks.
  */
-export const RATE = { hour: 120_000, cpuHour: 170_000 };
+const rateOf = (size: unknown) => { const s = SIZES[isSize(size) ? size : 'small']; return { hour: s.hour, cpuHour: CPU_HOUR, cpus: s.cpus }; };
 const IDLE = 30;
 /** Vercel ends every session after 24 hours, so a computer that stays on is started again before that. */
 const LONGEST = 23 * 3600_000;
@@ -30,32 +31,31 @@ interface Way {
 const deskFetch = (w: Way, path: string, o: RequestInit = {}) => fetch(w.desk + path, { ...o, headers: { 'x-token': w.token }, signal: AbortSignal.timeout(10_000) });
 
 export async function deskView(userId: string) {
-  const [c] = await q('select status, way, keep_on, workers, started_at, note, (select coalesce(-sum(micros), 0) from ledger where user_id = $1 and ref like \'desk:%\')::float8 as spent from desks where user_id = $1', [userId]);
-  if (!c) return { status: 'none', rate: RATE };
+  const [c] = await q('select status, size, way, keep_on, workers, started_at, note, (select coalesce(-sum(micros), 0) from ledger where user_id = $1 and ref like \'desk:%\')::float8 as spent from desks where user_id = $1', [userId]);
+  if (!c) return { status: 'none', size: 'small', rate: rateOf('small') };
   if (c.status === 'on') await q('update desks set seen_at = now() where user_id = $1', [userId]);
-  return { status: c.status, keep: c.keep_on, workers: c.workers, since: c.started_at, note: c.note, spent: c.spent, rate: RATE, way: c.status === 'on' ? unlock<Way>(c.way) : null };
+  return { status: c.status, size: c.size, keep: c.keep_on, workers: c.workers, since: c.started_at, note: c.note, spent: c.spent, rate: rateOf(c.size), way: c.status === 'on' ? unlock<Way>(c.way) : null };
 }
 
-/** Marks the computer as starting. The start itself takes a while and runs after the answer. */
-export async function turnOn(userId: string) {
+/** Marks the computer as starting, in another size when one is given. The start itself takes a while and runs after the answer. */
+export async function turnOn(userId: string, size?: Size) {
   if (!(await paidOnce(userId))) throw new Say('The free credit does not cover a computer. Add to your balance first.', 402, 'balance');
+  const [had] = await q('select size from desks where user_id = $1', [userId]);
+  const want = size ?? (isSize(had?.size) ? had.size : 'small'), rate = rateOf(want);
+  const [b] = await q('select coalesce(sum(micros), 0)::float8 as n from ledger where user_id = $1', [userId]);
+  if (b.n < rate.hour) throw new Say(`Have at least $${(rate.hour / 1e6).toFixed(2)} on your balance to switch it on.`, 402, 'balance');
   const [c] = await q(
-    `insert into desks (user_id, status, changed_at) values ($1, 'starting', now())
-     on conflict (user_id) do update set status = 'starting', changed_at = now(), note = null where desks.status = 'off' or (desks.status in ('starting', 'stopping') and desks.changed_at < now() - interval '10 minutes') returning user_id`,
-    [userId],
+    `insert into desks (user_id, status, size, changed_at) values ($1, 'starting', $2, now())
+     on conflict (user_id) do update set status = 'starting', size = excluded.size, changed_at = now(), note = null where desks.status = 'off' or (desks.status in ('starting', 'stopping') and desks.changed_at < now() - interval '10 minutes') returning user_id`,
+    [userId, want],
   );
   if (!c) return;
-  const [b] = await q('select coalesce(sum(micros), 0)::float8 as n from ledger where user_id = $1', [userId]);
-  if (b.n < RATE.hour) {
-    await q(`update desks set status = 'off' where user_id = $1`, [userId]);
-    throw new Say('Have at least $0.12 on your balance to switch it on.', 402, 'balance');
-  }
-  return () => boot(userId);
+  return () => boot(userId, rate.cpus);
 }
-async function boot(userId: string) {
+async function boot(userId: string, cpus: number) {
   const token = randomBytes(24).toString('base64url');
   try {
-    const at = await host().start(nameOf(userId), token, LEASH);
+    const at = await host().start(nameOf(userId), token, LEASH, cpus);
     const [ok] = await q(
       `update desks set status = 'on', way = $2, started_at = now(), seen_at = now(), changed_at = now(), paid_to = now(), cpu_base = $3, cpu_ms = $3, tended_at = now(), note = null where user_id = $1 and status = 'starting' returning user_id`,
       [userId, lock({ token, desk: at.desk, browser: at.browser } satisfies Way), at.cpuMs],
@@ -74,9 +74,9 @@ async function bill(c: Row, cpuMs?: number) {
   const now = Date.now();
   const time = Math.max(0, now - new Date(c.paid_to).getTime());
   const used = cpuMs === undefined ? 0 : Math.max(0, cpuMs - Number(c.cpu_ms));
-  // Never more than two processors can do in that time, whatever is reported, with some room for a late report.
-  const work = Math.min(used, 2 * (time + 24 * 3600_000));
-  const micros = Math.round((time / 3.6e6) * RATE.hour + (work / 3.6e6) * RATE.cpuHour);
+  // Never more than its processors can do in that time, whatever is reported, with some room for a late report.
+  const rate = rateOf(c.size), work = Math.min(used, rate.cpus * (time + 24 * 3600_000));
+  const micros = Math.round((time / 3.6e6) * rate.hour + (work / 3.6e6) * rate.cpuHour);
   // One line a day in the list, not one every few minutes.
   const ref = `desk:${c.user_id}:${new Date(now).toISOString().slice(0, 10)}`;
   return tx(async (t) => {

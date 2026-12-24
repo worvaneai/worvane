@@ -4,16 +4,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /** Users' computers, played by folders on this machine. Files stay between starts, programs do not. */
-export const boxes = new Map<string, { root: string; run: ChildProcess[]; total: number }>();
+export const boxes = new Map<string, { root: string; run: ChildProcess[]; total: number; cpus: number }>();
 let port = 42_000 + Math.floor(Math.random() * 10_000);
 export const fail = { start: false };
 (globalThis as any).__worvaneHost = {
-  async start(name: string, token: string) {
+  async start(name: string, token: string, _ms: number, cpus: number) {
     if (fail.start) throw new Error('no computer');
-    const b = boxes.get(name) ?? { root: mkdtempSync(join(tmpdir(), 'desk-')), run: [], total: 0 };
+    const b = boxes.get(name) ?? { root: mkdtempSync(join(tmpdir(), 'desk-')), run: [], total: 0, cpus };
+    b.cpus = cpus;
     boxes.set(name, b);
     mkdirSync(join(b.root, 'home/.local/bin'), { recursive: true });
-    for (const a of ['claude', 'codex']) { writeFileSync(join(b.root, 'home/.local/bin', a), `#!/bin/bash\nprintf '\\e[1;33m${a} (stand-in)\\e[0m\\nSign in with your own account.\\n> '\nread x; echo "you said: $x"\n`); chmodSync(join(b.root, 'home/.local/bin', a), 0o755); }
+    for (const a of ['claude', 'codex', 'opencode', 'openclaw', 'hermes', 'gemini']) { writeFileSync(join(b.root, 'home/.local/bin', a), `#!/bin/bash\nprintf '\\e[1;33m${a} (stand-in)\\e[0m\\nSign in with your own account.\\n> '\nread x; echo "you said: $x"\n`); chmodSync(join(b.root, 'home/.local/bin', a), 0o755); }
     writeFileSync(join(b.root, 'home/.bash_profile'), 'export PATH="$HOME/.local/bin:$PATH"\n');
     const [d, w] = [port++, port++];
     const env = { ...process.env, NODE_OPTIONS: '', DESK_TOKEN: token, BROWSER_TOKEN: token, BROWSER_PROFILE: join(b.root, '.profile') };

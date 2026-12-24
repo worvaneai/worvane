@@ -7,7 +7,7 @@ import { imageId } from './image';
 /** Where users' own computers run. */
 export interface Host {
   /** Starts the computer, or makes it the first time. cpuMs is all the work it has ever done. */
-  start(name: string, token: string, ms: number): Promise<{ desk: string; browser: string; cpuMs: number }>;
+  start(name: string, token: string, ms: number, cpus: number): Promise<{ desk: string; browser: string; cpuMs: number }>;
   /** Saves the disk, switches off and tells all the work it has ever done. */
   stop(name: string): Promise<number | undefined>;
   /** Lets it run for at least this long from now. False when it is no longer on. */
@@ -18,9 +18,15 @@ const code = (name: string) => readFileSync(join(process.cwd(), 'worker', name))
 const gone = (e: unknown) => e instanceof APIError && e.response.status === 404;
 
 export const real: Host = {
-  async start(name, token, ms) {
+  async start(name, token, ms, cpus) {
     const image = await imageId();
     if (image === FIRST) throw new Error('The lasting image is not built yet.');
+    // A size can only change while it is off, and the next start takes it on.
+    const old = await Sandbox.get({ name, resume: false }).catch((e) => {
+      if (gone(e)) return undefined;
+      throw e;
+    });
+    if (old && old.vcpus !== cpus) await old.update({ resources: { vcpus: cpus } });
     const box = await Sandbox.getOrCreate({
       name,
       resume: true,
@@ -30,7 +36,7 @@ export const real: Host = {
       keepLastSnapshots: { count: 1, expiration: 30 * 86_400_000, deleteEvicted: true },
       timeout: ms,
       ports: [8800, 8900],
-      resources: { vcpus: 2 },
+      resources: { vcpus: cpus },
       networkPolicy: { allow: ['*'], subnets: { deny: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16'] } },
     });
     // Our two small servers live outside the user's folder and are written fresh every time.
