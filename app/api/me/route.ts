@@ -1,16 +1,13 @@
-import { isOwner, mustUser, signOut } from '@/lib/auth';
+import { mustUser, signOut } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { dropDesk } from '@/lib/desk';
+import { dashboard } from '@/lib/door';
 import { Say, body, route, str, zone } from '@/lib/http';
-import { overview } from '@/lib/tasks';
 import { WORKERS } from '@/lib/workers';
 
 export const maxDuration = 120;
 
-export const GET = route(async () => {
-  const u = await mustUser();
-  return { user: { name: u.name, first: u.first_worker, tz: u.tz, owner: await isOwner(u.id) }, ...(await overview(u.id)) };
-});
+export const GET = route(dashboard);
 export const PATCH = route(async (req) => {
   const u = await mustUser();
   const b = await body(req);
@@ -27,7 +24,7 @@ export const PATCH = route(async (req) => {
 /** Deletes the account and everything in it. The user types their name to confirm. */
 export const DELETE = route(async (req) => {
   const u = await mustUser();
-  if (str((await body(req)).name, 40) !== u.name) throw new Say('Type your name exactly as it is shown.');
+  if (str((await body(req)).name, 40) !== (u.name || 'delete')) throw new Say(u.name ? 'Type your name exactly as it is shown.' : 'Type the word delete.');
   const [busy] = await q(`select 1 from tasks where user_id = $1 and status = 'working'`, [u.id]);
   if (busy) throw new Say('Wait until your running task is finished.');
   const [out] = await q(`select 1 from payouts where user_id = $1 and status = 'waiting'`, [u.id]);

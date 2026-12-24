@@ -1,16 +1,16 @@
 import { randomInt } from 'node:crypto';
 import { APPS, appList } from '@/lib/apps';
-import { mustUser } from '@/lib/auth';
+import { mustUser, user } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { Say, body, limit, newId, route, str } from '@/lib/http';
 import { discordApp } from '@/lib/discord';
 import { telegramApp } from '@/lib/notify';
 
 export const GET = route(async () => {
-  const u = await mustUser();
-  const chats = await q('select kind, reach from chats where user_id = $1', [u.id]);
+  const id = (await user())?.id ?? '';
+  const chats = await q('select kind, reach from chats where user_id = $1', [id]);
   const of = (kind: string) => chats.filter((c) => c.kind === kind);
-  return { apps: await appList(u.id), telegram: { ready: !!(await telegramApp()), linked: !!of('telegram').length }, discord: { ready: !!(await discordApp())?.done, linked: !!of('discord').length, reach: of('discord').some((c) => c.reach), server: process.env.DISCORD_SERVER || null } };
+  return { apps: await appList(id), telegram: { ready: !!(await telegramApp()), linked: !!of('telegram').length }, discord: { ready: !!(await discordApp())?.done, linked: !!of('discord').length, reach: of('discord').some((c) => c.reach), server: process.env.DISCORD_SERVER || null } };
 });
 /** Switches an app on or off. */
 export const PATCH = route(async (req) => {

@@ -21,7 +21,7 @@ const CSS = `.cnt{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1
 @media (max-width:900px){.cnt{grid-template-columns:minmax(0,1fr)}.cnt>ul>li{padding-left:20px;min-height:82px}.cnt .p{padding:0 14px}.cnt .q{grid-template-columns:44px 24px 44px}.rcw{border-left:0;border-top:1px solid var(--ln)}.rc{position:static;margin:32px auto 44px}.g4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g4>div{padding:22px 18px 28px}.g4>div:nth-child(3){border-left:0}.g4>div:nth-child(n+3){border-top:1px solid var(--ln)}}`;
 
 export function Pricing({ signedIn, free }) {
-  const [n, setN] = useState(() => Object.fromEntries(ITEMS.map((x) => [x[0], x[4]]))), m = useNarrow(), start = useStart(signedIn);
+  const [n, setN] = useState(() => Object.fromEntries(ITEMS.map((x) => [x[0], x[4]]))), m = useNarrow(), start = useStart();
   const add = (id, d) => setN((o) => ({ ...o, [id]: Math.max(0, Math.min(99, o[id] + d)) }));
   const sum = ITEMS.reduce((a, [id, , , p]) => a + n[id] * p, 0), five = 5_000_000, any = ITEMS.filter(([id]) => n[id]);
   return <Page signedIn={signedIn} at="/pricing" css={CSS}>
@@ -32,5 +32,5 @@ export function Pricing({ signedIn, free }) {
         <div className="rcw"><div className="rc"><p style={{ fontWeight: 600, letterSpacing: '-.02em' }}>Worvane</p><p className="mu" style={{ fontSize: 16, marginBottom: 16 }}>Computers and AI included</p>{any.length ? <ul>{any.map(([id, a, , p]) => <li key={id}><span>{n[id] > 1 ? n[id] + ' × ' : ''}{a}</span><span>{usd(n[id] * p)}</span></li>)}</ul> : <p className="mu" style={{ fontSize: 16 }}>Nothing yet. An empty month costs nothing.</p>}
           <div className="tt"><span>Total</span><b>{usd(sum)}</b></div><p className="mu" style={{ fontSize: 16, marginTop: 14 }}>{sum <= five ? `Start with $5, and ${usd(five - sum)} stays on your balance.` : `Add ${usd(Math.ceil(sum / 1e6) * 1e6)} to cover it.`}</p><button className="pl dk" style={{ width: '100%', marginTop: 20 }} onClick={() => start('', undefined)}>{free ? 'Start with a free task' : 'Get started'}</button></div></div></div></div></section>
       <section className="bt"><div className="rl1"><div className="ttl"><h2>Your money<br /><span className="it">stays yours</span></h2><div style={{ display: 'flex', gap: 10, marginTop: 28 }}>{['usdg', 'eth', 'sol', 'usdc', 'usdt'].map((c) => <img key={c} src={`/a/${c}.svg`} alt={c.toUpperCase()} width="36" height="36" />)}</div></div><div className="g4 bt">{MONEY.map(([a, b]) => <div key={a}><h3>{a}</h3><p>{b}</p></div>)}</div></div></section>
-      <div className="bt"><End signedIn={signedIn} free={free} more="go a long way">Five dollars</End></div></div></Page>;
+      <div className="bt"><End free={free} more="go a long way">Five dollars</End></div></div></Page>;
 }

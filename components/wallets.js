@@ -12,6 +12,9 @@ export function watchWallets(set) {
     found.set('eth:' + info.rdns, { key: 'eth:' + info.rdns, kind: 'eth', name: info.name, icon, provider });
     say();
   };
+  // A wallet that was connected somewhere else on the page.
+  const far = () => { const w = earlier(); if (w) found.set('wc', w); say(); };
+  window.addEventListener('worvane:wallet', far);
   window.addEventListener('eip6963:announceProvider', eth);
   window.dispatchEvent(new Event('eip6963:requestProvider'));
   // Wallets can load a little later than the page.
@@ -25,6 +28,7 @@ export function watchWallets(set) {
   };
   const timers = [300, 1200].map((t) => setTimeout(look, t));
   return () => {
+    window.removeEventListener('worvane:wallet', far);
     window.removeEventListener('eip6963:announceProvider', eth);
     timers.forEach(clearTimeout);
   };
@@ -71,7 +75,7 @@ const plain = (s) => s.toLowerCase().replace(/wallet|[^a-z]/g, '');
 const sign = (name, other) => APPS.find((a) => plain(a.name) === plain(name))?.icon ?? other;
 /** The wallets to show below the ones that were found. `link` leads into the app, or to where it can be had. */
 export function otherWallets(found, uri, phone) {
-  const page = location.origin + '/sign-in';
+  const page = location.origin + (/^\/(app|sign-in)/.test(location.pathname) ? location.pathname : '/app');
   return APPS.filter((a) => !found.some((w) => plain(w.name) === plain(a.name))).flatMap((a) => {
     if (!phone) return a.app ? [] : [{ ...a, link: a.get, how: 'Install' }];
     if (uri && a.base) return [{ ...a, link: a.base.replace(/\/+$/, '') + (a.base.endsWith('://') ? '//' : '/') + 'wc?uri=' + enc(uri), how: 'wc' }];
@@ -91,7 +95,7 @@ async function client(modal) {
     ...(modal && { qrModalOptions: { themeMode: 'dark', themeVariables: { '--w3m-accent': '#F0B48C', '--w3m-color-mix': '#12151B', '--w3m-color-mix-strength': 38, '--w3m-font-family': 'Schib, system-ui, sans-serif', '--w3m-border-radius-master': '1px', '--w3m-z-index': 999 } } }),
   });
 }
-const asWallet = (p) => { const m = p.session.peer.metadata, name = (m.name || 'Your wallet').slice(0, 30), icon = sign(name, m.icons?.find((x) => /^https:\/\//.test(x)) ?? '/a/w/walletconnect.svg'); memo.set({ name, icon }); live = p; return { key: 'wc', kind: 'eth', name, icon, provider: p, far: true }; };
+const asWallet = (p) => { const m = p.session.peer.metadata, name = (m.name || 'Your wallet').slice(0, 30), icon = sign(name, m.icons?.find((x) => /^https:\/\//.test(x)) ?? '/a/w/walletconnect.svg'); memo.set({ name, icon }); live = p; window.dispatchEvent(new Event('worvane:wallet')); return { key: 'wc', kind: 'eth', name, icon, provider: p, far: true }; };
 /** Offers a connection. `uri` is what an app or a QR code takes, `done` comes once the wallet has said yes. */
 export async function offer(modal = false) {
   const p = await client(modal);

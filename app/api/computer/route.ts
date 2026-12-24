@@ -1,11 +1,11 @@
 import { after } from 'next/server';
-import { mustUser } from '@/lib/auth';
+import { mustUser, user } from '@/lib/auth';
 import { deskView, dropDesk, setDesk, turnOff, turnOn } from '@/lib/desk';
 import { Say, body, limit, route } from '@/lib/http';
 
 export const maxDuration = 300;
 
-export const GET = route(async () => deskView((await mustUser()).id));
+export const GET = route(async () => deskView((await user())?.id ?? ''));
 /** { on: true } switches the user's computer on, { on: false } off. */
 export const POST = route(async (req) => {
   const u = await mustUser();

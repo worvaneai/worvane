@@ -237,7 +237,7 @@ export async function brief(userId: string, taskId: string, runId: string, worke
     return 'The user has been asked. It happens only if they approve. Do not ask for the same thing again.';
   });
   const now = new Intl.DateTimeFormat('en-US', { timeZone: me.tz, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
-  const about = [`Name: ${me.name}`, `Local time: ${now} (${me.tz})`, ...mem.map((m) => m.line)];
+  const about = [me.name ? `Name: ${me.name}` : 'Name: not given. Where one is needed, leave a blank for it.', `Local time: ${now} (${me.tz})`, ...mem.map((m) => m.line)];
   if (role.apps.length) about.push(apps.names.length ? `Connected apps: ${apps.names.join(', ')}` : 'No apps are connected yet.');
   if (role.apps.includes('gmail') && !apps.names.includes('Gmail') && !(await appOpen('gmail', userId))) about.push('Email cannot be connected to Worvane yet. If the task needs it, say so and do not send the user to the Apps page for it.');
   const facts = [
@@ -712,6 +712,9 @@ export async function setWatch(userId: string, id: string, o: { on?: boolean; ev
 }
 
 /** Everything the dashboard shows. */
+export const siteNotice = async (): Promise<string | null> => (await q(`select value from settings where key = 'notice'`))[0]?.value || null;
+/** A name to show for an account whose owner gave none: the start and end of its wallet, or its email. */
+const shortWay = (v?: string) => (!v ? '' : v.includes('@') || v.length < 20 ? v : v.slice(0, 6) + '...' + v.slice(-4));
 export async function overview(userId: string) {
   const [[notice], [money], tasks, watches, plans, approvals, files, workers, ledger, memory, week, on, mail, [ways], bill] = await Promise.all([
     q(`select value from settings where key = 'notice'`),
@@ -732,7 +735,7 @@ export async function overview(userId: string) {
     q(`select at, micros::float8 as micros from ledger where user_id = $1 and at > now() - interval '7 days' and ((micros < 0 and ref not like 'out:%') or ref like 'back:%')`, [userId]),
     q('select app from apps where user_id = $1 and is_on', [userId]),
     appOpen('gmail', userId),
-    q('select count(*)::int as n from identities where user_id = $1', [userId]),
+    q('select count(*)::int as n, (array_agg(value order by at))[1] as who from identities where user_id = $1', [userId]),
     // What each worker cost since the first of the month, where the user is. Work that was paid back is not on it.
     q(`select case when l.ref like 'desk:%' then 'computer' else coalesce(t.worker, 'gone') end as worker, count(*) filter (where l.micros < 0)::int - count(*) filter (where l.micros > 0)::int as n, -sum(l.micros)::float8 as micros
        from ledger l left join runs r on r.id = case when l.ref like 'back:%' then substr(l.ref, 6) else l.ref end
@@ -740,7 +743,7 @@ export async function overview(userId: string) {
        where l.user_id = $1 and ((l.micros < 0 and l.ref not like 'out:%') or l.ref like 'back:%') and l.at >= (select date_trunc('month', now() at time zone tz) at time zone tz from users where id = $1)
        group by 1 having sum(l.micros) < 0 order by 3 desc`, [userId]),
   ]);
-  return { ways: ways.n as number, apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, tz: p.tz, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week, bill };
+  return { ways: ways.n as number, who: shortWay(ways.who), apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, tz: p.tz, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week, bill };
 }
 
 export async function taskView(userId: string, id: string) {

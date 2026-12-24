@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { nextRun } from '@/lib/workers';
-import { Ic, P, api } from './bits';
+import { Ic, P, api, enterFirst } from './bits';
 import { Seal } from './Seal';
 import { Ways } from './Ways';
 import { Every, When, clock, host, spoken, usd, when, workerOf, zone } from './words';
@@ -91,7 +91,7 @@ export function Apps({ d }) {
   const cut = (k) => <button className="b btn gh" style={small} onClick={() => act('DELETE', { app: k })}>Disconnect</button>;
   const list = a && <>{open.length > 0 && <div style={{ marginTop: 44 }}>{open.map((x) => x.connected
         ? row(x.id, x.icon, x.name, x.on ? <>{x.can}{x.label && `. ${x.label}`}<span style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 9 }}>{users(x.id).slice(0, 5).map((u) => <Seal key={u} id={u} size={19} />)}<span className="cut">Used by {users(x.id).slice(0, 2).map((u) => workerOf(d, u).name).join(' and ')}{users(x.id).length > 2 && ` and ${users(x.id).length - 2} more`}</span></span></> : 'Off. No worker can open it.', <>{cut(x.id)}<button className="sw" role="switch" aria-checked={x.on} aria-label={x.name} onClick={() => act('PATCH', { app: x.id, on: !x.on })} /></>, null)
-        : row(x.id, x.icon, x.name, x.can, <a className="b btn" style={small} href={'/api/connect?app=' + x.id}>Connect</a>, SAY[x.id]))}</div>}
+        : row(x.id, x.icon, x.name, x.can, <a className="b btn" style={small} href={'/api/connect?app=' + x.id} onClick={(e) => { if (!d.user.guest) return; e.preventDefault(); enterFirst('apps').then(() => { location.href = '/api/connect?app=' + x.id; }, () => {}); }}>Connect</a>, SAY[x.id]))}</div>}
       {later.length > 0 && <p className="mu" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 22px', marginTop: open.length ? 26 : 44, fontSize: 17 }}>Opening later{later.map((x) => <span key={x.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 9, color: 'var(--sf)' }}><span style={{ display: 'grid', placeItems: 'center', width: 30, height: 30, borderRadius: 4, background: '#fff' }}><img src={`/a/${x.icon}.svg`} alt="" width="17" height="17" /></span>{x.name}</span>)}</p>}</>;
   // While no app is open yet, Telegram and Discord come first: they are what a person can connect.
   const pocket = a && <><h2 className="bg">Your workers in your pocket</h2>
@@ -145,13 +145,14 @@ export function Account({ d, load, out }) {
   const [note, setNote] = useState('');
   const [bad, setBad] = useState('');
   const [sure, setSure] = useState(null);
+  const word = d.user.name || 'delete';
   return <div className="pg"><h1>Account</h1>
-    <form style={{ marginTop: 44 }} onSubmit={async (e) => { e.preventDefault(); try { await api('me', 'PATCH', { name }); await load(); setNote('Saved.'); } catch (x) { setNote(x.message); } }}><label htmlFor="an" className="mu" style={{ fontSize: 18 }}>Your workers call you</label><div className="nm"><input id="an" maxLength={40} autoComplete="off" value={name} onChange={(e) => { setName(e.target.value); setNote(''); }} />{name !== d.user.name && <button className="b btn" type="submit" disabled={!name.trim()} style={{ marginBottom: 8 }}>Save</button>}</div><p role="status" className="mu" style={{ minHeight: 24, marginTop: 8, marginBottom: -24 }}>{note}</p></form>
+    <form style={{ marginTop: 44 }} onSubmit={async (e) => { e.preventDefault(); try { await api('me', 'PATCH', { name }); await load(); setNote('Saved.'); } catch (x) { setNote(x.message); } }}><label htmlFor="an" className="mu" style={{ fontSize: 18 }}>Your workers call you</label><div className="nm"><input id="an" maxLength={40} autoComplete="off" placeholder="Your name" value={name} onChange={(e) => { setName(e.target.value); setNote(''); }} />{name !== d.user.name && <button className="b btn" type="submit" disabled={!name.trim()} style={{ marginBottom: 8 }}>Save</button>}</div><p role="status" className="mu" style={{ minHeight: 24, marginTop: 8, marginBottom: -24 }}>{note}</p></form>
     <Ways load={load} />
     <section className="card sect"><div><h2 style={{ marginBottom: 6 }}>Sign out</h2><p className="mu">Lost a phone, or used someone else’s computer? Sign out everywhere at once.</p></div><div style={{ display: 'flex', flexWrap: 'wrap', gap: 9, alignContent: 'start' }}><button className="b btn gh" type="button" onClick={() => out(false)}><Ic d={P.out} />Sign out here</button><button className="b btn gh" type="button" onClick={() => out(true)}>On every device</button></div></section>
     <section className="card sect" style={{ borderBottom: '1px solid var(--ln)' }}><div><h2 style={{ marginBottom: 6 }}>Delete account</h2><p className="mu">Your tasks, files, memory, connected apps and the {usd(d.balance)} on your balance are gone at once. This cannot be undone.{d.balance > 0 && <> You can <Link href="/app/balance">take your money out</Link> first.</>}</p></div>
       <div>{sure === null ? <button className="b btn gh" onClick={() => setSure('')}>Delete my account</button>
-        : <form onSubmit={async (e) => { e.preventDefault(); setBad(''); try { await api('me', 'DELETE', { name: sure }); location.href = '/'; } catch (x) { setBad(x.message); } }}><label htmlFor="dn" style={{ display: 'block', marginBottom: 7 }}>Type "{d.user.name}" to delete everything</label><div style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}><input id="dn" className="in" autoComplete="off" value={sure} onChange={(e) => setSure(e.target.value)} style={{ flex: '1 1 200px', width: 'auto' }} /><button className="b btn" type="submit" disabled={sure !== d.user.name} style={{ height: 48 }}>Delete</button><button className="b btn gh" type="button" onClick={() => setSure(null)} style={{ height: 48 }}>Keep it</button></div>{bad && <p className="err" role="alert" style={{ marginTop: 10 }}>{bad}</p>}</form>}</div></section>
+        : <form onSubmit={async (e) => { e.preventDefault(); setBad(''); try { await api('me', 'DELETE', { name: sure }); location.href = '/'; } catch (x) { setBad(x.message); } }}><label htmlFor="dn" style={{ display: 'block', marginBottom: 7 }}>Type "{word}" to delete everything</label><div style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}><input id="dn" className="in" autoComplete="off" value={sure} onChange={(e) => setSure(e.target.value)} style={{ flex: '1 1 200px', width: 'auto' }} /><button className="b btn" type="submit" disabled={sure !== word} style={{ height: 48 }}>Delete</button><button className="b btn gh" type="button" onClick={() => setSure(null)} style={{ height: 48 }}>Keep it</button></div>{bad && <p className="err" role="alert" style={{ marginTop: 10 }}>{bad}</p>}</form>}</div></section>
     <p className="mu" style={{ marginTop: 26, display: 'flex', flexWrap: 'wrap', gap: '0 22px' }}>{['Terms', 'Privacy', 'Help'].map((n) => <Link key={n} href={'/' + n.toLowerCase()} style={{ padding: '10px 0' }}>{n}</Link>)}</p>
   </div>;
 }

@@ -31,7 +31,7 @@ const CSS = `
 
 /** The house at night. One lamp after the other goes on. A typed task, or a tap on a room, lights the room that fits. */
 function Hero({ signedIn }) {
-  const start = useStart(signedIn), [text, setText] = useState(''), [pick, setPick] = useState(null), box = useRef(null), k = useNight(box);
+  const start = useStart(), [text, setText] = useState(''), [pick, setPick] = useState(null), box = useRef(null), k = useNight(box);
   const t = text.trim(), all = t.length > 2 && crew(t), mine = t.length > 2 ? guess(t) : pick, at = mine ?? NIGHT[k], lit = all ? TEAM : mine ? [mine] : NIGHT.slice(0, k + 1), w = WORKERS[at];
   return <section className="hn" ref={box} onPointerLeave={(e) => e.pointerType === 'mouse' && setPick(null)}>
     <div className="htx"><h1>Hire AI workers<br /><span className="it">by the task</span></h1><p className="lead">Each has its own room and its own computer. You see the price first.</p>
@@ -72,12 +72,12 @@ const HAND = [['charts', 1040, 590, 1.05, 'The price comes first', 'It stands on
 const LINES = [['23:41', 'You ask for a venue, then close the laptop.', { f: 'study', x: 385, y: 480, s: 1.05 }], ['23:52', 'Researcher has read the pages and has three that fit.', { f: 'library', x: 1378, y: 455, s: .95 }], ['02:10', 'Web Monitor sees the fare you wait for, and writes to you.', { f: 'watch', x: 262, y: 560, s: .62 }], ['05:30', 'Assistant finds an hour with Dana. It waits for your yes.', { f: 'office', x: 352, y: 588, s: 1.15, day: true }], ['07:00', 'You wake up. Everything is there.', { f: 'hall', x: 232, y: 148, s: 1.15, w: 377, h: 265, day: true }]];
 
 export function Front({ signedIn, free }) {
-  const start = useStart(signedIn);
+  const start = useStart();
   return <Page signedIn={signedIn} css={CSS + CREW_CSS}><Hero signedIn={signedIn} /><Crew start={start} />
     <div className="bt"><div className="rl1"><div className="ttl"><h2>Eight rooms,<br /><span className="it">and the lights are on</span></h2><p className="lead" style={{ marginTop: 20 }}>What you see on the screens are real tasks from December 2026. Only the invite is an example.</p></div><Plan /></div></div>
     <div className="bt"><div className="rl1"><div className="ttl"><h2>Nothing happens<br /><span className="it">behind your back</span></h2></div></div></div><div className="bt"><div className="rl1 hnd">{HAND.map(([f, x, y, s, h, p]) => <div key={h}><Obj f={f} x={x} y={y} s={s} /><h3>{h}</h3><p>{p}</p></div>)}</div></div>
     <section className="ngt" aria-label="One night"><ol className="rl1">{LINES.map(([t, p, o]) => <li key={t}><time>{t}</time><p>{p}</p><Obj {...o} /></li>)}</ol></section>
     <div className="day"><section className="bd1"><div className="rl1 led"><div><h2>No plan.<br /><span className="it">Only what you use.</span></h2><p className="lead" style={{ marginTop: 20, maxWidth: 420 }}>Start with $5 in USDG on Robinhood Chain, or in ETH, SOL, USDC or USDT. It does not expire, and what you do not use you can take out again.</p><Link className="pl gy" href="/pricing" style={{ marginTop: 28 }}>Work out your bill</Link></div>
       <ul>{ORDER.map((id) => <li key={id}><Link href={'/workers/' + PATH[id]}>{WORKERS[id].name}<span>{usd(WORKERS[id].micros)}<small>{PRICE[id]}</small></span></Link></li>)}</ul></div></section>
-      <End signedIn={signedIn} free={free} more="It’s done.">Good morning.</End></div></Page>;
+      <End free={free} more="It’s done.">Good morning.</End></div></Page>;
 }

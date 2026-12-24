@@ -43,6 +43,6 @@ export function Shared({ p, signedIn, free }) {
       {team && <section className="sc3"><h2>{and(who.map(name))}</h2><div className="wd3">{team.map((x, i) => <details key={i}><summary><Seal id={x.who} size={27} /><span style={{ minWidth: 0 }}><b>{x.title}</b><span className="mu" style={{ display: 'block', fontSize: 16 }}>{name(x.who)}{x.who === 'studio' ? `, ${readShot(x.shot).kind === 'video' ? 'a video' : 'a picture'}` : ''}</span></span><span>{usd(partMicros(x))}</span></summary><div className="in3">{x.who === 'studio' ? x.files.map((id) => show.find((f) => f.id === id)).filter(Boolean).map((f) => (VIDEO.test(f.name) ? <video key={f.id} src={src(f)} controls playsInline preload="metadata" style={{ width: '100%', maxWidth: 520, borderRadius: 4 }} /> : <img key={f.id} src={src(f)} alt={f.name.replace(/\.\w+$/, '')} style={{ width: '100%', maxWidth: 520, borderRadius: 4 }} />)) : <Answer text={x.note ?? ''} />}</div></details>)}</div></section>}
       <div className="sc3 mu" style={{ paddingBlock: 26, fontSize: 16 }}>Made with AI for a user of Worvane, and not checked by us. Something wrong with it? <a className="u1" href={'/report?page=' + p.slug}>Report it</a>.</div>
     </div></div>
-    <End signedIn={signedIn} free={free} more="your turn">One request,</End>
+    <End free={free} more="your turn">One request,</End>
   </Page>;
 }

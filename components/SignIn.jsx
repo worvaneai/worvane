@@ -4,8 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Google, Ic, Mark, P, api } from './bits';
 import { HOUSE_CSS, Night } from './House';
-import { Seal } from './Seal';
-import { WORKERS } from '@/lib/workers';
 import { Connect, Logos } from './Connect';
 import { walletSignIn, watchWallets } from './wallets';
 
@@ -29,18 +27,14 @@ button,input{font-family:inherit}p,h1{margin:0}p{text-wrap:pretty}a{color:inheri
 input::placeholder{color:var(--mu);opacity:1}
 @media (max-width:900px){.pic{inset:0 0 auto;height:300px;border:0;-webkit-mask-image:linear-gradient(transparent 14%,#000 40%,#000 52%,transparent);mask-image:linear-gradient(transparent 14%,#000 40%,#000 52%,transparent)}.ds{display:none}.mbl{display:block;width:178%;margin:0 0 0 -8%}.frm{padding:8px 20px 28px;width:100%}.in{margin:0 auto;padding:236px 0 34px;max-width:none}}
 `;
-// Builder and Studio cost more than the free first task, so they are not offered as the first one.
-const KINDS = Object.entries(WORKERS).filter(([id]) => !['builder', 'studio'].includes(id)).map(([id, w]) => [id, w.name, w.does]);
 
-export function SignIn({ email: mail, google, setup }) {
+export function SignIn({ email: mail, google }) {
   const go = useRouter();
-  const [step, setStep] = useState(setup ? 'setup' : 'start');
+  const [step, setStep] = useState('start');
   const [wallets, setWallets] = useState(null);
   const [pick, setPick] = useState(false);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [first, setFirst] = useState('researcher');
   const [wait, setWait] = useState('');
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -63,9 +57,8 @@ export function SignIn({ email: mail, google, setup }) {
     }
     setWait('');
   };
-  const entered = (r) => (r.isNew ? setStep('setup') : (go.push('/app'), go.refresh()));
+  const entered = () => { go.push('/app'); go.refresh(); };
   const list = (wallets ?? []).filter((w) => !w.far);
-  const chooseW = KINDS.find((w) => w[0] === first)[1];
 
   return (
     <main style={{ fontSize: 16, lineHeight: 1.5, position: 'relative' }}>
@@ -108,20 +101,6 @@ export function SignIn({ email: mail, google, setup }) {
               <button className="lnk" onClick={() => { setErr(''); setStep('start'); }}>Use another email</button>
             </>}
 
-            {!wait && step === 'setup' && <form onSubmit={run('Setting things up', async () => { await api('me', 'PATCH', { name, first, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); go.push('/app'); go.refresh(); await new Promise((r) => setTimeout(r, 4000)); })}>
-              <h1>Pick your first worker</h1><p className="sub">There are eight, and you can use any of them later.</p>
-              <label className="lbl" htmlFor="nm" style={{ marginTop: 24 }}>Your name</label>
-              <input id="nm" className="fld" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-              <div style={{ marginTop: 22, borderBottom: '1px solid var(--ln)' }}>
-                {KINDS.map(([id, n, t], i) => <button key={id} type="button" className="b" aria-pressed={first === id} onClick={() => setFirst(id)} style={{ display: 'flex', alignItems: 'center', gap: 16, width: '100%', minHeight: 66, padding: '9px 0', border: 0, borderTop: '1px solid var(--ln)', background: 'transparent', color: 'var(--tx)', fontSize: 16, textAlign: 'left', cursor: 'pointer' }}>
-                  <Seal id={id} size={30} color={first === id ? undefined : '#7D8794'} />
-                  <span style={{ flex: 1, lineHeight: 1.35 }}><span style={{ display: 'block', fontWeight: 500 }}>{n}</span><span style={{ display: 'block', color: 'var(--mu)', fontSize: 15 }}>{t}</span></span>
-                  <span style={{ color: 'var(--hot)', opacity: first === id ? 1 : 0 }}><Ic d={P.ok} size={20} w={2.2} /></span>
-                </button>)}
-              </div>
-              <p className="alert" role="alert">{err}</p>
-              <button className="b main" type="submit">Continue with {chooseW}</button>
-            </form>}
           </div>
           <p style={{ color: 'var(--mu)', fontSize: 15 }}>By continuing you accept the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy policy</Link>.</p>
         </div>

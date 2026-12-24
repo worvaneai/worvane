@@ -21,7 +21,7 @@ export const GET = route(async () => {
   const u = await mustUser();
   if (!(await isOwner(u.id))) throw new Say('This page is for the owner.', 403);
   const [letters, faults, [tick], [s], [w], m, wallet, credit] = await Promise.all([
-    q(`select l.id, l.text, l.contact, l.answer, l.at, u.name, l.user_id is not null as member from letters l left join users u on u.id = l.user_id where l.done_at is null or l.done_at > now() - interval '7 days' order by l.done_at is not null, l.at desc limit 50`),
+    q(`select l.id, l.text, l.contact, l.answer, l.at, case when u.id is not null then coalesce(nullif(u.name, ''), 'Without a name') end as name, l.user_id is not null as member from letters l left join users u on u.id = l.user_id where l.done_at is null or l.done_at > now() - interval '7 days' order by l.done_at is not null, l.at desc limit 50`),
     q('select id, tag, text, n, last_at from faults order by last_at desc limit 20'),
     q(`select value from settings where key = 'tick'`),
     q(`select (select count(*) from users)::int as users, (select coalesce(sum(usd_micros), 0) from orders where status = 'paid')::float8 as paid, (select coalesce(sum(cost_usd), 0) from runs)::float8 + (select coalesce(sum(cost_usd), 0) from checks)::float8 as cost, (select coalesce(sum(micros), 0) from ledger)::float8 as owed`),
@@ -31,7 +31,7 @@ export const GET = route(async () => {
     process.env.OPENROUTER_MANAGEMENT_KEY ? balance(process.env.OPENROUTER_MANAGEMENT_KEY).catch(() => undefined) : undefined,
   ]);
   const [payouts, items, cap, [day]] = await Promise.all([
-    q(`select p.id, p.micros::float8 as micros, p.chain, p.address, p.known, p.at, u.name, u.created_at as since, (select coalesce(sum(micros), 0) from ledger where user_id = p.user_id and ref like 'pay:%')::float8 as paid from payouts p left join users u on u.id = p.user_id where p.status = 'waiting' order by p.at`),
+    q(`select p.id, p.micros::float8 as micros, p.chain, p.address, p.known, p.at, coalesce(nullif(u.name, ''), 'Without a name') as name, u.created_at as since, (select coalesce(sum(micros), 0) from ledger where user_id = p.user_id and ref like 'pay:%')::float8 as paid from payouts p left join users u on u.id = p.user_id where p.status = 'waiting' order by p.at`),
     setup(),
     dailyCap(),
     q(`select (select coalesce(sum(cost_usd), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as cost`),
@@ -39,8 +39,8 @@ export const GET = route(async () => {
   const [n] = await q(`select value from settings where key = 'notice'`);
   const empty = wallet && dry(wallet);
   if (empty) items.splice(items.findIndex((x) => x.name === 'Buying AI credit'), 0, { name: 'Network fees', state: empty.length ? 'todo' : 'ok', note: empty.length ? `USDC, USDT and USDG can only move on where the server wallet also has a little of the network's own coin. Missing: ${empty.map((c) => `${c === 'ethereum' ? '$5' : '$1'} of ${CHAINS[c].native} on ${CHAINS[c].name}`).join(', ')}. Send it to ${[...new Set(empty.map(address))].join(' and ')}.` : 'There is enough on every network.' });
-  const sites = await q('select s.id, s.title, s.slug, s.blocked, s.updated_at as at, u.name from sites s join users u on u.id = s.user_id where s.live is not null or s.blocked is not null order by exists (select 1 from reports r where r.site_id = s.id and r.done_at is null) desc, s.updated_at desc limit 50');
-  const pages = await q(`select 'page:' || s.task_id as id, t.title, s.slug, s.blocked, s.at, u.name from shares s join tasks t on t.id = s.task_id join users u on u.id = s.user_id order by exists (select 1 from reports r where r.page_id = s.task_id and r.done_at is null) desc, s.at desc limit 50`);
+  const sites = await q(`select s.id, s.title, s.slug, s.blocked, s.updated_at as at, coalesce(nullif(u.name, ''), 'Without a name') as name from sites s join users u on u.id = s.user_id where s.live is not null or s.blocked is not null order by exists (select 1 from reports r where r.site_id = s.id and r.done_at is null) desc, s.updated_at desc limit 50`);
+  const pages = await q(`select 'page:' || s.task_id as id, t.title, s.slug, s.blocked, s.at, coalesce(nullif(u.name, ''), 'Without a name') as name from shares s join tasks t on t.id = s.task_id join users u on u.id = s.user_id order by exists (select 1 from reports r where r.page_id = s.task_id and r.done_at is null) desc, s.at desc limit 50`);
   const reports = await q(`select id, coalesce(site_id, 'page:' || page_id) as site, reason, text, contact, at from reports where done_at is null order by at desc limit 200`);
   const told = (id: string) => reports.filter((r) => r.site === id).slice(0, 5).map((r) => ({ ...r, reason: REASONS[r.reason as keyof typeof REASONS] }));
   return { ...s, receipts: await bookState().catch(() => ({ missing: 'Robinhood Chain did not answer.' })), sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: told(x.id) })), pages: pages.map((x) => ({ ...x, url: '/r/' + x.slug, reports: told(x.id) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet: wallet && wallet.map((x) => ({ coin: x.coin, chain: x.chain, usd: x.usd })), credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };

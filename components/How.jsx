@@ -39,6 +39,6 @@ export function How({ signedIn, free }) {
     <div className="day">
       <section className="bt"><div className="rl1"><div className="ttl"><h2>Where the work<br /><span className="it">happens</span></h2></div><div className="g3 bt">{FACTS.map(([a, b]) => <div key={a}><h3>{a}</h3><p>{b}</p></div>)}</div></div></section>
       <section className="bd1"><div className="rl1 g2"><div style={{ padding: 0 }}><div className="tall" style={{ height: '100%' }} aria-hidden="true"><Own key={more} at={more} /></div></div><div style={{ padding: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}><div className="pd" style={{ paddingBlock: 'clamp(32px,4vw,60px)' }}><h2>Room for<br /><span className="it">longer work</span></h2></div><Accordion items={MORE} at={more} set={setMore} /></div></div></section>
-      <End signedIn={signedIn} free={free} more="something small">Try it on</End></div>
+      <End free={free} more="something small">Try it on</End></div>
   </Page>;
 }

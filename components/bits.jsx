@@ -24,8 +24,14 @@ export const P = {
   clock: 'M12 7v5l3 2M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17', x: 'M7 7l10 10M17 7L7 17', search: 'M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M16 16l4 4', down: 'M12 4.500V15M7 10.500l5 5 5-5M5 19.500h14', bin: 'M5 7h14M9.500 7V4.500h5V7M7 7l1 13h8l1-13', workers: 'M8.500 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 19.500c.4-3.500 2.700-5.500 6-5.500s5.600 2 6 5.500M16 5a3.300 3.300 0 0 1 0 6.300M17.500 14.300c2.300.6 3.700 2.400 4 5.200', apps: 'M4.500 4.500h6v6h-6zM13.500 4.500h6v6h-6zM4.500 13.500h6v6h-6zM13.500 13.500h6v6h-6z', me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.500 20c.6-4 3.500-6 7.500-6s6.900 2 7.500 6', clip: 'M19 11.500l-7.300 7.300a4.600 4.600 0 0 1-6.500-6.500l7.600-7.600a3.100 3.100 0 0 1 4.400 4.400l-7.500 7.500a1.500 1.500 0 0 1-2.200-2.200l6.800-6.800', pc: 'M4 5h16v11H4zM9 20h6M12 16v4', folder: 'M4 6.500h5.500l2 2H20v10.500H4z', tune: 'M5 8h9M18 8h1M5 16h1M10 16h9M16 5.800v4.400M8 13.800v4.400', bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4',
 };
 
+/* Every page can be read without an account. The first thing that needs one opens the wallet sheet, and once that is done it goes on by itself. */
+let gate;
+export const setGate = (f) => { gate = f; return () => { if (gate === f) gate = undefined; }; };
+/** Resolves once somebody is signed in, and fails when they close the sheet. */
+export const enterFirst = (path = '') => (gate ? gate(path) : Promise.reject(new Error('Please sign in first.')));
+
 /** Calls the site's own API. Errors carry the text meant for the user. */
-export async function api(path, method = 'GET', data) {
+export async function api(path, method = 'GET', data, again) {
   let r;
   try {
     r = await fetch('/api/' + path, { method, headers: data ? { 'content-type': 'application/json' } : undefined, body: data ? JSON.stringify(data) : undefined });
@@ -34,14 +40,16 @@ export async function api(path, method = 'GET', data) {
   }
   const b = await r.json().catch(() => ({}));
   if (r.ok) return b;
-  if (b.code === 'signed-out') location.href = '/sign-in';
+  if (b.code === 'signed-out' && !gate) location.href = '/sign-in';
+  if (b.code === 'signed-out' && gate && method !== 'GET' && !again) { await gate(path); return api(path, method, data, true); }
   throw Object.assign(new Error(b.error ?? 'Something went wrong. Please try again.'), { code: b.code });
 }
 
-export async function upload(file) {
+export async function upload(file, again) {
   if (file.size > 4_000_000) throw new Error('That file is too large. The most is 4 MB.');
   const r = await fetch('/api/files?name=' + encodeURIComponent(file.name), { method: 'POST', body: file }).catch(() => null);
   const b = await r?.json().catch(() => ({}));
+  if (b?.code === 'signed-out' && gate && !again) { await gate('files'); return upload(file, true); }
   if (!r?.ok) throw new Error(b?.error ?? 'The file could not be added. Please try again.');
   return b;
 }

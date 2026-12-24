@@ -25,7 +25,8 @@ export async function GET(req: Request) {
         return to('/app/account', 'Added. You can sign in with Google now.');
       }
       // A proven address is the same account as a code sent to that address.
-      return to((await enter('email', String(g.email).toLowerCase())).isNew ? '/sign-in' : '/app');
+      await enter('email', String(g.email).toLowerCase());
+      return to('/app');
     }
     const u = await user();
     if (!u || u.id !== s.value) return to('/sign-in', 'Please sign in again.');

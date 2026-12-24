@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Ic, Mark, P } from './bits';
 import { REOWN, isPhone, offer, otherWallets, remember, watchWallets } from './wallets';
 
@@ -26,7 +27,7 @@ export const Logos = ({ size = 26 }) => <span aria-hidden="true" style={{ displa
  * The wallets someone can use, in a sheet over the page. `use` gets the wallet once it is connected and does the rest,
  * such as asking for the signature. Wallets in this browser come first, then WalletConnect, then the others.
  */
-export function Connect({ open, close, use, text = 'Then you sign a short message. It costs nothing and moves no funds.', next = 'Sign in', evm }) {
+export function Connect({ open, close, use, lead, other, terms, text = 'Then you sign a short message. It costs nothing and moves no funds.', next = 'Sign in', evm }) {
   const box = useRef(null), deal = useRef(null), alive = useRef(false), [found, setFound] = useState([]), [uri, setUri] = useState(''), [phone, setPhone] = useState(false), [at, setAt] = useState({ on: 'list' }), [err, setErr] = useState('');
   useEffect(() => { setPhone(isPhone()); return watchWallets(setFound); }, []);
   const drop = () => { deal.current?.then((d) => d.stop(), () => {}); deal.current = null; setUri(''); };
@@ -55,13 +56,15 @@ export function Connect({ open, close, use, text = 'Then you sign a short messag
   };
   const shut = () => close(), list = found.filter((w) => !evm || w.kind === 'eth'), more = open ? otherWallets(list, uri, phone).filter((a) => !evm || a.how !== 'web') : [], w = at.w ?? at.app;
   return <dialog ref={box} className="cw" aria-label="Connect a wallet" onCancel={(e) => { e.preventDefault(); shut(); }} onClick={(e) => e.target === box.current && shut()}><style dangerouslySetInnerHTML={{ __html: CSS }} />
-    {at.on === 'list' ? <><div className="cwh"><div><h2>Connect a wallet</h2><p>{text}</p></div><button className="cwx" aria-label="Close" onClick={shut}><Ic d={P.x} size={22} /></button></div>
+    {at.on === 'list' ? <><div className="cwh"><div><h2>Connect a wallet</h2><p>{lead && lead + ' '}{text}</p></div><button className="cwx" aria-label="Close" onClick={shut}><Ic d={P.x} size={22} /></button></div>
       {err && <p className="cwe" role="alert">{err}</p>}
       <div className="cwl">
         {list.length > 0 && <><h3 style={{ paddingTop: 4 }}>Ready to use</h3><div>{list.map((x) => <button key={x.key} className="cwr on" onClick={() => run(x)}><img src={x.icon} alt="" /><b>{x.name}</b><em>{x.far ? 'Connected' : 'Found'}</em></button>)}</div></>}
         {REOWN && <div style={{ paddingTop: list.length ? 22 : 4 }}><button className="cwr wc" onClick={reown}><img src="/a/w/walletconnect.svg" alt="" /><span><b>WalletConnect</b><small>{phone ? 'Any other wallet on this phone' : 'Scan a code with your phone'}</small></span><em><Ic d="M9 5.500l6.500 6.500L9 18.500" size={20} /></em></button></div>}
         {more.length > 0 && <><h3>{phone ? 'Open an app' : list.length ? 'Other wallets' : 'Get a wallet'}</h3><div>{more.map((a) => <a key={a.id} className="cwr" href={a.link} {...(a.how === 'Install' && { target: '_blank', rel: 'noopener noreferrer' })} onClick={() => { if (a.how === 'wc') { remember(a); setAt({ on: 'open', app: a }); } }}><img src={a.icon} alt="" /><b>{a.name}</b><em>{a.how === 'Install' ? 'Install' : 'Open'}<Ic d="M8 16.500L16.500 8M9 7.500h8V15.500" size={17} /></em></a>)}</div></>}
         {!list.length && !more.length && !REOWN && <p style={{ paddingBottom: 8 }}>There is no wallet in this browser. Open Worvane in the browser of your wallet app, or send the amount by hand.</p>}
+        {terms && <p style={{ color: '#A9AFBA', fontSize: 15, paddingTop: 18 }}>By connecting you accept the <Link href="/terms" style={{ color: '#F1F1EF' }}>Terms</Link> and <Link href="/privacy" style={{ color: '#F1F1EF' }}>Privacy policy</Link>.</p>}
+        {other && <Link className="cwb" href="/sign-in" style={{ display: 'inline-block', padding: '18px 0 4px' }}>Use email or Google instead</Link>}
       </div></>
       : <><div className="cwh" style={{ paddingBottom: 0 }}><span /><button className="cwx" aria-label="Close" onClick={shut}><Ic d={P.x} size={22} /></button></div><div className="cwo" aria-live="polite">
         <div className="ln3"><span><Mark size={38} turn={at.on !== 'sign'} /></span><i><b /></i><img src={w?.icon ?? '/a/w/walletconnect.svg'} alt="" /></div>

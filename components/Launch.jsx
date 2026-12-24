@@ -33,9 +33,9 @@ export function Launch({ signedIn, free }) {
     e?.preventDefault();
     if (f.name.trim().length < 2 || f.what.trim().length < 12) { setMiss(true); first.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return (f.name.trim().length < 2 ? first.current : first.current?.form.elements.what)?.focus({ preventScroll: true }); }
     try { sessionStorage.setItem('ask', JSON.stringify({ w: 'team', text: plan.text, plan: { title: plan.title, parts: plan.parts.map((p, i) => ({ ...p, off: off.includes(i) })) } })); } catch {}
-    go.push(signedIn ? '/app' : '/sign-in');
+    go.push('/app');
   };
-  const task = (w, text) => { try { sessionStorage.setItem('ask', JSON.stringify({ w, text })); } catch {} go.push(signedIn ? '/app' : '/sign-in'); };
+  const task = (w, text) => { try { sessionStorage.setItem('ask', JSON.stringify({ w, text })); } catch {} go.push('/app'); };
   return <Page signedIn={signedIn} at="/launch" css={CSS}>
     <section className="rl1 lh"><h1>Launch it<br /><span className="it">tonight</span></h1><p className="lead">Tell us about your project once. Four workers make the words, the pictures, the film, the posts and the site. You see the price first.</p></section>
     <div className="day"><section className="bt"><div className="rl1 lf">
@@ -51,13 +51,13 @@ export function Launch({ signedIn, free }) {
       <aside className="lp2" aria-label="What you get"><div><h2 style={{ fontSize: 'clamp(28px,2.6vw,40px)', letterSpacing: '-.044em' }}>{f.name.trim() ? <>The launch of <span className="it">{f.name.trim()}</span></> : <>What you <span className="it">get</span></>}</h2>
         <ul style={{ marginTop: 24 }}>{plan.parts.map((p, i) => <li key={i} data-off={off.includes(i)}><Seal id={p.who} size={24} color="#1A1F28" /><span><b>{p.title}</b><span>{what(p)}</span></span><span>{usd(partMicros(p))}</span><button type="button" className="swt" role="switch" aria-checked={!off.includes(i)} aria-label={p.title} onClick={() => setOff(off.includes(i) ? off.filter((x) => x !== i) : [...off, i])} /></li>)}</ul>
         <div className="ltt"><span>All of it</span><b>{usd(teamMicros(on))}</b></div>
-        <button className="pl dk" style={{ width: '100%', height: 58, marginTop: 24 }} onClick={send} disabled={!on.length}>{signedIn ? 'Open the plan' : 'Sign in and open the plan'}</button>
+        <button className="pl dk" style={{ width: '100%', height: 58, marginTop: 24 }} onClick={send} disabled={!on.length}>Open the plan</button>
         <p role={miss ? 'alert' : undefined} className="mu" style={{ marginTop: 14, fontSize: 16, color: miss && (f.name.trim().length < 2 || f.what.trim().length < 12) ? '#A3431B' : undefined }}>{miss && (f.name.trim().length < 2 || f.what.trim().length < 12) ? 'Add a name and a sentence or two about it first.' : 'Nothing starts before you press Start in your dashboard. It takes about two minutes.'}</p></div></aside></div></section></div>
     <section className="bt"><div className="rl1"><div className="ttl g2" style={{ gap: 0, alignItems: 'end' }}><h2 style={{ padding: 0 }}>What it made<br /><span className="it">for a coffee brand</span></h2><p className="lead" style={{ border: 0, padding: 0 }}>Night Ferry, for people who work nights. A real run from December 23, 2026: 82 seconds, $1.78.</p></div>
       <div className="exs"><figure className="a1"><img src="/a/crew/wide.webp" alt="A bag of coffee and a steaming mug on a wooden table at night" loading="lazy" /><figcaption>The picture</figcaption></figure><figure className="a2"><img src="/a/crew/site.webp" alt="The site for Night Ferry" loading="lazy" /><figcaption>The site</figcaption></figure><figure className="a3"><video ref={film} src="/a/crew/film.mp4" poster="/a/crew/film.webp" muted loop playsInline preload="none" /><figcaption>The film</figcaption></figure></div>
       <div className="bt pd" style={{ paddingBlock: 24 }}><Link className="u1" href="/r/launch-of-night-ferry-coffee-fca811">See everything they made</Link></div></div></section>
     <div className="day"><section className="bt"><div className="rl1 g2"><List t="What you have at the end" x={['A site at an address you choose, or as files to host yourself.', 'A picture for the banner, one for the profile and a film for the first post, yours to use.', 'Six posts for the first week, ready to copy.', 'A look at who else does this, with links.']} /><List t="What it leaves to you" x={['It does not create a token or a contract, and never touches your wallet.', 'It does not post for you. You copy, and you press send.', 'It makes no promises about a price, and invents no partners or numbers.', 'What is legal where you and your buyers live. A token can be a matter for a lawyer.']} /></div></section>
       <section className="bt"><div className="rl1"><div className="ttl"><h2>And the days<br /><span className="it">after</span></h2></div><div className="g3 bt">{AFTER.map(([id, h, p, t]) => <div key={id}><h3>{h}</h3><p>{p}</p><div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, marginTop: 22 }}><Link className="u1" href={'/workers/' + PATH[id]} onClick={(e) => { e.preventDefault(); task(id, t); }}>Ask {WORKERS[id].name}</Link><span>{usd(WORKERS[id].micros)}{id === 'monitor' && ' a day'}</span></div></div>)}</div></div></section>
-      <div className="bt"><End signedIn={signedIn} free={free} more="tomorrow">Be out there</End></div></div>
+      <div className="bt"><End free={free} more="tomorrow">Be out there</End></div></div>
   </Page>;
 }

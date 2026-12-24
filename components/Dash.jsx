@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { BIG_MICROS, CHANGE_MICROS, SHOT, WORKERS, canBeBig, canRepeat, readShot, readTeam } from '@/lib/workers';
-import { Answer, Ic, Mark, P, api, upload } from './bits';
+import { Answer, Ic, Mark, P, api, enterFirst, setGate, upload } from './bits';
+import { Connect, Logos } from './Connect';
+import { walletSignIn } from './wallets';
 import { BOARD_CSS, Fresh, Gallery, MonthBill, TaskRow, WorkerRows, canFresh } from './Board';
 import { LiveScreen } from './Computer';
 import { MAKE_CSS, Made, ShotPick, SiteView, shotPrice, shrink } from './Make';
@@ -63,6 +65,13 @@ ${HOUSE_CSS}${MAKE_CSS}${BOARD_CSS}${ROOMS_CSS}${TEAM_CSS}
 }
 `;
 
+/** Said above the wallets, so that nobody wonders where their work went. */
+const LEAD = [[/^(tasks$|team|files)/, 'Your task stays as you wrote it.'], [/^pay$/, 'Money goes on a balance that belongs to your wallet.'], [/^computer/, 'Your computer belongs to your wallet.']];
+/** What a page says to somebody without an account when all of it is about the account. */
+const Shut = ({ title, children }) => <div className="pg"><h1>{title}</h1><p className="ld">{children}</p><button className="b btn" onClick={() => enterFirst().catch(() => {})} style={{ height: 56, padding: '0 14px 0 24px', gap: 20, fontSize: 18, marginTop: 34 }}>Connect a wallet<span style={{ '--rim': 'var(--hot)' }}><Logos /></span></button></div>;
+const GuestAccount = () => <Shut title="Account">Your wallet is your account. There is no password and nothing to fill in. Connect it once, and your tasks, files and balance are there on any device.</Shut>;
+const GuestTask = () => <Shut title="This task is private">Only the account that started it can open it. Connect the wallet you used.</Shut>;
+
 export function Dash({ first }) {
   const go = useRouter();
   const path = usePathname();
@@ -73,20 +82,26 @@ export function Dash({ first }) {
   // Dates depend on the reader's time zone, so they are drawn in the browser only.
   const [ready, setReady] = useState(false);
   const load = useCallback(() => api('me').then(setD, () => {}), []);
+  const guest = d.user.guest;
+  const [ask, setAsk] = useState(null);
+  useEffect(() => setGate((path) => new Promise((yes, no) => setAsk({ path, yes, no }))), []);
+  const enter = async (w) => { await walletSignIn(w, api); await api('me', 'PATCH', { tz: zone() }).catch(() => {}); await load(); ask.yes(); };
+  const leave = () => { ask?.no(Object.assign(new Error('Nothing has started. Connect a wallet when you are ready.'), { code: 'stopped' })); setAsk(null); };
   const busy = d.tasks.some((t) => t.status === 'working');
   useEffect(() => {
     setReady(true);
     try { setHush(localStorage.getItem('hush') ?? ''); } catch {}
-    if (zone() !== first.user.tz) api('me', 'PATCH', { tz: zone() }).catch(() => {});
+    if (!first.user.guest && zone() !== first.user.tz) api('me', 'PATCH', { tz: zone() }).catch(() => {});
   }, []); // eslint-disable-line
   useEffect(() => {
     setMenu(false);
-    load();
-  }, [path, load]);
+    if (!guest) load();
+  }, [path, load]); // eslint-disable-line
   useEffect(() => {
+    if (guest) return;
     const t = setInterval(() => document.hidden || load(), busy ? 3000 : 30_000);
     return () => clearInterval(t);
-  }, [busy, load]);
+  }, [busy, load, guest]);
   const out = async (all) => {
     await api('auth/out', 'POST', { all }).catch(() => {});
     location.href = '/';
@@ -94,15 +109,15 @@ export function Dash({ first }) {
   const NAV = [['home', '/app', 'Tasks', P.tasks], ['schedule', '/app/schedule', 'Schedule', P.sched], ['workers', '/app/workers', 'Workers', P.workers], ['computer', '/app/computer', 'Computer', P.pc], ['files', '/app/files', 'Files', P.file], ['apps', '/app/apps', 'Apps', P.apps], ['memory', '/app/memory', 'Memory', P.mem], ['balance', '/app/balance', 'Balance', P.pay], ...(d.user.owner ? [['owner', '/app/owner', 'Owner', P.lock]] : [])];
   const nav = NAV.map(([k, to, n, i]) => <Link key={k} className="nav nv" href={to} aria-current={view === k || (view === 't' && k === 'home') ? 'page' : undefined}><Ic d={i} />{n}{k === 'home' && d.approvals.length > 0 && <span className="num" aria-label={`${d.approvals.length} waiting for you`} style={{ marginLeft: 'auto', background: 'var(--hot)', color: 'var(--ink)', borderRadius: 99, fontSize: 13, fontWeight: 600, minWidth: 20, height: 20, lineHeight: '20px', textAlign: 'center' }}>{d.approvals.length}</span>}</Link>);
   const props = { d, setD, load, go, ready, out };
-  const View = { schedule: Schedule, workers: Workers, computer: Desk, files: Files, apps: Apps, memory: Memory, balance: Balance, account: Account, owner: Owner }[view] ?? Home;
+  const View = { schedule: Schedule, workers: Workers, computer: Desk, files: Files, apps: Apps, memory: Memory, balance: Balance, account: guest ? GuestAccount : Account, owner: d.user.owner ? Owner : Home, t: guest ? GuestTask : undefined }[view] ?? Home;
 
   return (
     <div style={{ background: 'var(--bg)', fontSize: 16, lineHeight: 1.5, position: 'relative', letterSpacing: '.002em' }}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <header className="mob" style={{ alignItems: 'stretch', justifyContent: 'space-between', height: 64, boxSizing: 'border-box', padding: '0 0 0 20px', background: 'var(--bg)', borderBottom: '1px solid var(--ln)', position: 'relative', zIndex: 22 }}>
-        <Link href="/app" style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--tx)', fontSize: 19, fontWeight: 560, padding: '8px 0', textDecoration: 'none' }}><Mark />Worvane</Link>
+        <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--tx)', fontSize: 19, fontWeight: 560, padding: '8px 0', textDecoration: 'none' }}><Mark />Worvane</Link>
         <div style={{ display: 'flex' }}>
-          <Link className="num" href="/app/balance" style={{ display: 'flex', alignItems: 'center', padding: '0 20px', borderLeft: '1px solid var(--ln)', textDecoration: 'none', fontWeight: 500 }}>{usd(d.balance)}</Link>
+          {guest ? <button className="b" onClick={() => enterFirst().catch(() => {})} style={{ border: 0, padding: '0 18px', background: 'var(--hot)', color: 'var(--ink)', fontSize: 16, fontWeight: 600, cursor: 'pointer' }}>Connect wallet</button> : <Link className="num" href="/app/balance" style={{ display: 'flex', alignItems: 'center', padding: '0 20px', borderLeft: '1px solid var(--ln)', textDecoration: 'none', fontWeight: 500 }}>{usd(d.balance)}</Link>}
           <button className="sq" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label="Menu" style={{ height: 'auto', width: 64, borderLeft: '1px solid var(--ln)', borderRadius: 0 }}><Ic d={menu ? P.x : P.menu} size={23} w={1.8} /></button>
         </div>
       </header>
@@ -118,15 +133,16 @@ export function Dash({ first }) {
           <Link className="b btn" href="/app" style={{ height: 56, flex: 'none', borderRadius: 0 }}><Ic d={P.plus} size={17} />New task</Link>
           <nav aria-label="Main" style={{ marginTop: 12 }}>{nav}</nav>
           <div style={{ flex: 1, minHeight: 30 }} />
-          <div style={{ padding: '16px 20px', borderTop: '1px solid var(--ln)', borderBottom: '1px solid var(--ln)' }}>
+          {guest ? <button className="nv" onClick={() => enterFirst().catch(() => {})} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, height: 76, padding: '0 20px', border: 0, borderTop: '1px solid var(--ln)', borderBottom: '1px solid var(--ln)', background: 'transparent', color: 'var(--tx)', fontSize: 17, fontWeight: 500, cursor: 'pointer', flex: 'none', whiteSpace: 'nowrap' }}>Connect wallet<Logos size={20} /></button> : <div style={{ padding: '16px 20px', borderTop: '1px solid var(--ln)', borderBottom: '1px solid var(--ln)' }}>
             <div className="mu sm">Balance</div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}><span className="num" style={{ fontSize: 25, fontWeight: 500, letterSpacing: '-0.02em' }}>{usd(d.balance)}</span><Link className="b btn gh" href="/app/balance" style={{ height: 38, padding: '0 16px', fontSize: 15 }}>Add</Link></div>
-          </div>
-          <Link className="nav nv" href="/app/account" aria-current={view === 'account' ? 'page' : undefined} style={{ marginTop: 8, flex: 'none' }}><Ic d={P.me} /><span className="cut">{d.user.name}</span></Link>
+          </div>}
+          <Link className="nav nv" href="/app/account" aria-current={view === 'account' ? 'page' : undefined} style={{ marginTop: 8, flex: 'none' }}><Ic d={P.me} /><span className="cut">{d.user.name || d.who || 'Account'}</span></Link>
           <Link className="nav nv" href="/help" style={{ flex: 'none' }}><Ic d={P.help} />Help</Link>
         </aside>
-        <main style={{ minWidth: 0 }}>{d.notice && view !== 't' && d.notice !== hush && <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '11px 20px', background: 'var(--up)', borderBottom: '1px solid var(--ln)', position: 'relative', zIndex: 2 }}><span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{d.notice}</span><button className="sq" aria-label="Close this message" onClick={() => { setHush(d.notice); try { localStorage.setItem('hush', d.notice); } catch {} }}><Ic d={P.x} /></button></div>}{view === 't' && id ? <Task key={id} id={id} {...props} /> : <View {...props} />}</main>
+        <main style={{ minWidth: 0 }}>{d.notice && view !== 't' && d.notice !== hush && <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '11px 20px', background: 'var(--up)', borderBottom: '1px solid var(--ln)', position: 'relative', zIndex: 2 }}><span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{d.notice}</span><button className="sq" aria-label="Close this message" onClick={() => { setHush(d.notice); try { localStorage.setItem('hush', d.notice); } catch {} }}><Ic d={P.x} /></button></div>}{view === 't' && id && !guest ? <Task key={id} id={id} {...props} /> : <View {...props} />}</main>
       </div>
+      <Connect open={!!ask} close={leave} use={enter} terms other={d.other} lead={LEAD.find(([r]) => r.test(ask?.path ?? ''))?.[1]} />
     </div>
   );
 }
@@ -208,12 +224,15 @@ function Home({ d, load, go, ready }) {
     if (!ok) return box.current?.focus();
     setSending(true);
     setErr(null);
+    // Signing in can lead away from this page, and what was typed has to survive that.
+    if (d.user.guest) try { sessionStorage.setItem('ask', JSON.stringify({ w, text: ask, plan })); } catch {}
     if (team && !plan) {
       try { setPlan(await api('team', 'POST', { ask, pictures: f.files.filter((x) => PICTURE.test(x.name)).length })); } catch (x) { setErr(x); }
       return setSending(false);
     }
     try {
       const r = await api('tasks', 'POST', team ? { worker: 'team', ask, files: f.ids, title: plan.title, parts: planOn(plan) } : { worker: w, ask, files: k.files ? f.ids : [], repeat: !canRepeat(w) || big ? undefined : rep, big, shot: w === 'studio' ? shot : undefined, tz: zone() });
+      try { sessionStorage.removeItem('ask'); } catch {}
       await load();
       go.push('/app/t/' + r.id);
     } catch (x) {
@@ -227,8 +246,8 @@ function Home({ d, load, go, ready }) {
   const nextOf = Object.fromEntries(d.watches.map((x) => [x.id, x]));
   return <>
     <div className="hm"><div>
-      <h1>What should we do, <span className="it">{d.user.name.split(' ')[0]}?</span></h1>
-      {!d.tasks.length && d.ledger.some((l) => l.label === 'First task, on us') && d.balance > 0 && <p className="mu" style={{ marginTop: 14 }}>Your first task is on us. It covers every worker except Builder and Studio.</p>}
+      <h1>What should we do{d.user.name && ','} <span className="it">{d.user.name.split(' ')[0] || 'today'}?</span></h1>
+      {(d.free || (!d.tasks.length && d.ledger.some((l) => l.label === 'First task, on us') && d.balance > 0)) && <p className="mu" style={{ marginTop: 14 }}>Your first task is on us. It covers every worker except Builder and Studio.</p>}
       <form onSubmit={start} onDragOver={(e) => k.files && e.preventDefault()} onDrop={(e) => { if (k.files && e.dataTransfer.files.length) { e.preventDefault(); f.add(e.dataTransfer.files); } }} style={{ marginTop: 28, background: 'var(--pan)', borderRadius: 4, padding: 18, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.16)' }}>
         <textarea ref={box} aria-label="Describe a task" placeholder={k.hint} value={ask} maxLength={6000} rows={2} onChange={(e) => { setAsk(e.target.value); setPlan(null); setErr(null); }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) start(e); }} style={{ display: 'block', width: '100%', boxSizing: 'border-box', border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 17, lineHeight: 1.5, padding: '3px 5px', resize: 'none', outline: 'none', borderRadius: 6, fieldSizing: 'content', maxHeight: 260 }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
@@ -260,8 +279,8 @@ function Home({ d, load, go, ready }) {
         <div>
           <h2>Next up</h2>
           <div className="card rows" style={{ padding: 0 }}>{next.length ? next.slice(0, 5).map((s) => <Link key={s.id} href={'/app/t/' + s.id} className="ln" style={{ display: 'block', padding: '13px 0', lineHeight: 1.38, textDecoration: 'none' }}><span style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span className="cut">{s.title}</span><span className="num" style={{ color: 'var(--sf)', whiteSpace: 'nowrap' }}>{ready && (day(s.next) === 'Today' ? clock(s.next) : day(s.next))}</span></span><span className="mu sm cut" style={{ display: 'block' }}>{s.sub}</span></Link>) : <p className="mu" style={{ padding: '14px 0' }}>Watches and repeating tasks show here with their next time.</p>}</div>
-          <h2 style={{ marginTop: 52 }}>Spent this week</h2>
-          <Week rows={d.week} ready={ready} />
+          {!d.user.guest && <><h2 style={{ marginTop: 52 }}>Spent this week</h2>
+          <Week rows={d.week} ready={ready} /></>}
         </div>
       </div>
     </div>
@@ -432,6 +451,7 @@ function Files({ d, ready }) {
     {mine.length > 0 && <><h2 style={{ marginTop: 52 }}>Added by you</h2>{list(mine)}</>}</div>;
 }
 function Balance({ d, load, ready }) {
+  if (d.user.guest) return <div className="pg"><h1>Balance</h1><p className="ld">Add from $5, once. It does not expire, and what you do not use you can take out again.</p><div style={{ marginTop: 44, maxWidth: 620 }}><h2>Add money</h2><AddMoney load={load} /></div></div>;
   return <div className="pg"><h1>Balance</h1><div className="num" style={{ fontSize: 'clamp(64px,8vw,104px)', fontWeight: 420, letterSpacing: '-.05em', lineHeight: 1, marginTop: 30 }}>{usd(d.balance)}</div><div className="mu" style={{ marginTop: 8 }}>It does not expire.</div><div className="cols" style={{ marginTop: 44 }}>
     <div>{d.ways === 1 && d.balance > 0 && <p className="ask" style={{ marginBottom: 26 }}>You have one way to sign in. <Link href="/app/account">Add a second one</Link>, so that losing it does not cost you this balance.</p>}<h2>Add money</h2><AddMoney load={load} /><TakeMoney load={load} balance={d.balance} /></div>
     <MonthBill rows={d.bill} nameOf={(id) => workerOf(d, id).name} ready={ready} />

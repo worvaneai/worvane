@@ -13,7 +13,7 @@ export const POST = route(async (req) => {
   if (ask.length < 8) throw new Say('Say what you need in a few more words.');
   await limit(`plan:${u.id}`, 20, 3600);
   const mem = await q('select line from memory where user_id = $1 order by at limit 20', [u.id]);
-  const about = `About the user:\n- Name: ${u.name}\n${mem.map((m) => `- ${m.line}\n`).join('')}`;
+  const about = `About the user:\n- Name: ${u.name || 'not given'}\n${mem.map((m) => `- ${m.line}\n`).join('')}`;
   const p = await planTeam(ask, about, Math.min(6, Math.max(0, Number(b.pictures) || 0))).catch((e) => { void alarm('PLANNER', e); return undefined; });
   if (!p?.parts.length) throw new Say('The plan did not work out just now. Please try again.', 503);
   return { title: p.title, parts: p.parts };

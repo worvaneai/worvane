@@ -35,7 +35,7 @@ export function Help({ signedIn, free, email, x }) {
     setErr(''); setState('sending');
     try { await api('help', 'POST', { text, contact }); setState('sent'); setText(''); load(); } catch (z) { setErr(z.message); setState(''); }
   };
-  return <div className="day"><style dangerouslySetInnerHTML={{ __html: CSS }} /><Bar to={signedIn ? '/app' : '/sign-in'} label={signedIn ? 'Dashboard' : 'Get started'} /><main className="hp">
+  return <div className="day"><style dangerouslySetInnerHTML={{ __html: CSS }} /><Bar to="/app" label="Dashboard" /><main className="hp">
     <div className="hg">
       <div>
         <h1 style={{ fontSize: 'clamp(50px, 7vw, 100px)', lineHeight: .98, letterSpacing: '-.042em' }}>Help</h1>

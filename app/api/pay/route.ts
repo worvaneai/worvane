@@ -1,4 +1,4 @@
-import { isOwner, mustUser } from '@/lib/auth';
+import { isOwner, mustUser, user } from '@/lib/auth';
 import type { ChainId, Coin } from '@/lib/coins';
 import { Say, body, limit, route, str } from '@/lib/http';
 import { openChains, order } from '@/lib/pay';
@@ -7,8 +7,7 @@ import { payClosed } from '@/lib/where';
 /** Whether money can be added from here. The owner has to be able to try it from anywhere. */
 const shut = async (req: Request, id: string) => payClosed(req.headers) && !(await isOwner(id));
 export const GET = route(async (req) => {
-  const u = await mustUser();
-  const closed = await shut(req, u.id);
+  const closed = await shut(req, (await user())?.id ?? '');
   return { chains: closed ? [] : openChains(), closed };
 });
 export const POST = route(async (req) => {
