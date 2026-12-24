@@ -86,8 +86,10 @@ npm run receipt -- 3            # checks receipt number 3 against Robinhood Chai
 
 ## Where things stand
 
-Worvane is finished enough to use and not yet open to everyone. The payment path has been run end to end on a local chain, and the contract has 83 lines so that one evening is enough to read it. No outside firm has audited any of this. [SECURITY.md](SECURITY.md) says how to tell us about a problem.
+Worvane is open to everyone at [worvane.xyz](https://worvane.xyz). The payment path has been run end to end on a local chain, and the contract has 83 lines so that one evening is enough to read it. No outside firm has audited any of this. [SECURITY.md](SECURITY.md) says how to tell us about a problem.
 
 The contract is under the MIT licence, and the fonts under [their own](public/fonts/OFL.txt). Everything else has no licence yet: read it, learn from it, and ask before you use it. Logos of networks, coins and apps belong to their owners.
 
 Built on Robinhood Chain.
+
+Receipts contract on Robinhood Chain (chain ID 4663): [`0x9072a727D704E83Ed53F455322dfDCAC40801dd1`](https://robinhoodchain.blockscout.com/address/0x9072a727D704E83Ed53F455322dfDCAC40801dd1)
