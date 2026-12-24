@@ -41,7 +41,7 @@ Every page works, every task finishes, and nothing costs anything.
 
 ## What you need
 
-Node 22 or newer, Python 3 with `playwright`, and Chrome or Chromium. Without `CHROME` the tests that open a page fail, which is the most common surprise.
+Node 22 or newer, Python 3 with the packages in [`test/requirements.txt`](../test/requirements.txt), `ffmpeg`, and Chrome or Chromium. Without `CHROME` the tests that open a page fail, which is the most common surprise.
 
 ## Writing one
 

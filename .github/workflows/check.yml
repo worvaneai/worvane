@@ -30,6 +30,7 @@ jobs:
       - run: npm ci
       - run: pip install -r test/requirements.txt
       - run: python3 -m playwright install --with-deps chromium-headless-shell
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm run types
       - run: npm run build
       - name: npm test
