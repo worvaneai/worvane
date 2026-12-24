@@ -62,6 +62,9 @@ create table if not exists seals (id int primary key, root text not null, n int 
 create table if not exists hires (id text primary key, user_id text not null references users(id) on delete cascade, task_id text references tasks(id) on delete set null, run_id text references runs(id) on delete set null, worker text not null, payer text not null, units bigint not null, "after" bigint not null, "before" bigint not null, nonce text not null, signature text not null, status text not null default 'working', tx text, cost float8 not null default 0, at timestamptz not null default now(), unique (payer, nonce));
 create index if not exists hires_run on hires (run_id);
 create table if not exists memory (id text primary key, user_id text not null references users(id) on delete cascade, line text not null, at timestamptz not null default now());
+create table if not exists pulse (id bigint generated always as identity primary key, at timestamptz not null default now(), worker text not null, ok boolean not null, secs int not null, paid bigint not null, back bigint not null default 0);
+create index if not exists pulse_at on pulse (at);
+insert into pulse (at, worker, ok, secs, paid, back) select r.done_at, case when t.worker like 'my:%' then 'own' else t.worker end, r.status = 'done', greatest(0, extract(epoch from r.done_at - r.created_at))::int, r.price, case when r.status = 'failed' or r.opts ? 'back' then r.price else 0 end from runs r join tasks t on t.id = r.task_id where r.status in ('done', 'failed') and r.done_at is not null and not exists (select 1 from pulse) order by r.done_at;
 `;
 
 /** Sets the tables up once per change of the schema. Doing it on every start would wait for tables that others are writing to, and they for us. */

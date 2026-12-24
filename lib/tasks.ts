@@ -15,7 +15,8 @@ import { Say, newId } from './http';
 import { ensureImage } from './image';
 import { flow } from './flow';
 import { QUICK_MIN, findCoin, findToken, linkOf, lookQuick, short, tokensOpen, type Quick, type QuickSeen } from './onchain';
-import { charge, refund, closeTrial, trialView } from './money';
+import { charge, closeTrial, refund, trialView } from './money';
+import { pulse } from './stats';
 import { checkOrders } from './pay';
 import { tendDiscord } from './discord';
 import { notify, tendTelegram } from './notify';
@@ -185,6 +186,7 @@ export async function finish(userId: string, taskId: string, runId: string, r: {
     if (!run) return false;
     // What the work really cost, next to what the user paid.
     console.log('RUN', JSON.stringify({ worker: run.worker.startsWith('my:') ? 'own' : run.worker, ok, paid: run.price / 1e6, cost: Number(run.cost.toFixed(4)), s: run.s }));
+    await pulse(t, { worker: run.worker, ok, secs: run.s, paid: run.price, back: ok ? (r.back ?? 0) : run.price });
     if (!ok) {
       await refund(t, userId, run.price, titleOf(run.ask), runId);
       // Nothing that a failed run prepared may still be sent.
