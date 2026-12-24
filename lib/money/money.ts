@@ -4,17 +4,17 @@ import { Say } from '../core/http';
 export const addMoney = (t: Q, userId: string, micros: number, label: string, ref: string) =>
   t('insert into ledger (user_id, micros, label, ref) values ($1, $2, $3, $4) on conflict (ref) do nothing', [userId, micros, label.slice(0, 120), ref]);
 
-/* A new account gets $1 for three tasks of any kind. Replies in a task belong to it. Once the third is finished, what is left goes back.
+/* A new account gets $1.50 for three tasks of any kind. Replies in a task belong to it. Once the third is finished, what is left goes back.
    The list of tasks is kept apart from the tasks themselves, so deleting one does not make room for another. */
-export const FREE = 1_000_000;
+export const FREE = 1_500_000;
 export const FREE_TASKS = 3;
 export const FREE_LABEL = 'Free credit for three tasks';
 
 const balanceOf = async (t: Q, userId: string) => (await t('select coalesce(sum(micros), 0)::float8 as n from ledger where user_id = $1', [userId]))[0].n as number;
-/** What is left of the free credit. It is spent before money that was paid in. */
+/** What is left of the free credit. It is spent before money that was paid in. What an account was given stands in its ledger, so a later change of the amount leaves older accounts as they are. */
 async function freeLeftOf(t: Q, userId: string, balance: number) {
-  const [r] = await t(`select coalesce(-sum(micros), 0)::float8 as spent from ledger where user_id = $1 and ref !~ '^(pay|gift|free|freeend|out|outback):'`, [userId]);
-  return Math.max(0, Math.min(balance, FREE - r.spent));
+  const [r] = await t(`select coalesce(-sum(micros) filter (where ref !~ '^(pay|gift|free|freeend|out|outback):'), 0)::float8 as spent, coalesce(sum(micros) filter (where ref like 'free:%'), 0)::float8 as given from ledger where user_id = $1`, [userId]);
+  return Math.max(0, Math.min(balance, r.given - r.spent));
 }
 const trialOf = async (t: Q, userId: string) => (await t('select tasks, ended_at from trials where user_id = $1', [userId]))[0] as { tasks: string[]; ended_at: string | null } | undefined;
 /** Where somebody stands with the free credit, for the dashboard. */

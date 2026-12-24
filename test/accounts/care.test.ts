@@ -17,12 +17,12 @@ after(() => { globalThis.fetch = real; console.error = log; });
 beforeEach(async () => { await q('delete from freed'); await q('delete from faults'); told.length = 0; process.env.FREE_TASKS_DAY = '4'; });
 
 const has = async (id: string) => (await overview(id));
-test('a new account gets $1 for three tasks, and what is left then goes away', async () => {
+test('a new account gets $1.50 for three tasks, and what is left then goes away', async () => {
   const a = await free('0x1', '1.1.1.1'); assert.equal(a.got, true); assert.equal(await paidOnce(a.id), false); assert.deepEqual((await has(a.id)).trial, { used: 0, of: 3, over: false, left: FREE });
-  await (await startTask(a.id, 'researcher', 'Compare')).work(); let v = await has(a.id); assert.deepEqual([v.balance, v.trial!.used, v.trial!.left], [920_000, 1, 920_000]);
+  await (await startTask(a.id, 'researcher', 'Compare')).work(); let v = await has(a.id); assert.deepEqual([v.balance, v.trial!.used, v.trial!.left], [FREE - 80_000, 1, FREE - 80_000]);
   // An answer in the same task is not another one, and a task that fails does not count.
-  await (await replyTask(a.id, v.tasks[0].id, 'And cheaper?'))(); assert.deepEqual([(await has(a.id)).balance, (await has(a.id)).trial!.used], [840_000, 1]);
-  script.work = [new Error('down')]; await (await startTask(a.id, 'researcher', 'Fails')).work(); assert.deepEqual([(await has(a.id)).balance, (await has(a.id)).trial!.used], [840_000, 1]);
+  await (await replyTask(a.id, v.tasks[0].id, 'And cheaper?'))(); assert.deepEqual([(await has(a.id)).balance, (await has(a.id)).trial!.used], [FREE - 160_000, 1]);
+  script.work = [new Error('down')]; await (await startTask(a.id, 'researcher', 'Fails')).work(); assert.deepEqual([(await has(a.id)).balance, (await has(a.id)).trial!.used], [FREE - 160_000, 1]);
   // Deleting a task does not make room for another.
   await (await startTask(a.id, 'researcher', 'Second')).work(); await q('delete from tasks where user_id = $1', [a.id]); assert.equal((await has(a.id)).trial!.used, 2);
   const three = await startTask(a.id, 'researcher', 'Third'); await assert.rejects(startTask(a.id, 'researcher', 'Fourth'), /three free tasks are used/);
@@ -63,4 +63,8 @@ test('the owner hears of a problem once, without secrets', async () => {
 test('a full day limit and a broken task reach the owner', async () => {
   const a = await person(); await tx((t) => addMoney(t, a, 500_000, 'x', 'pay:' + a)); script.work = [new Error('No credit left at the model')]; await (await startTask(a, 'researcher', 'Compare')).work(); await new Promise((r) => setTimeout(r, 200)); assert.match((await q('select text from faults')).map((x) => x.text).join(), /No credit left/);
   process.env.DAILY_CAP_USD = '0'; await assert.rejects(startTask(a, 'researcher', 'Compare'), /busy/); delete process.env.DAILY_CAP_USD; await new Promise((r) => setTimeout(r, 200)); assert.match((await q(`select text from faults where tag = 'CAP'`))[0].text, /owner page/);
+});
+test('an account from before keeps what it was given, and its own money is not taken for free credit', async () => {
+  const a = await free('0x77', '7.1.1.1'); await q(`update ledger set micros = 1000000 where user_id = $1 and ref like 'free:%'`, [a.id]); await tx((t) => addMoney(t, a.id, 5_000_000, 'Added', 'pay:o' + a.id));
+  assert.equal((await has(a.id)).trial!.left, 1_000_000); for (const x of ['One', 'Two', 'Three']) await (await startTask(a.id, 'researcher', x)).work(); assert.equal((await has(a.id)).balance, 5_000_000);
 });

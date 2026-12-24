@@ -5,6 +5,7 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 ## 24 December 2026
 
 **New**
+- Worvane is open to everyone
 - Check a token for free, without a wallet: copies, traps, large holders and thin pools in plain words, with a link and a picture to share
 - Web Monitor keeps watch over a token: its pools, its large wallets, its supply, its code and its owner
 - A full report on a token by Chain Analyst and Researcher, for $0.16
@@ -29,7 +30,7 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 - The page before opening shows the house
 - The Files page opens again when there are files on it
 - The dashboard is open to look around in. A wallet is asked for when something runs or money goes in
-- $1 for three tasks of any kind for a new account
+- $1.50 for three tasks of any kind for a new account, enough for most ready-made packages
 - One sheet with every wallet
 - The front page opens with the house alone, and on a phone four times faster
 - Menus fit on tablets and small laptops

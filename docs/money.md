@@ -39,7 +39,7 @@ A request shows up in every chat app of the account, so nobody can take money ou
 
 ## Free credit
 
-A new account gets $1 for three tasks. Once per wallet, twice a day per network, and only so many a day in all. When the third task is finished, the rest goes back. What we keep about it is a mark that says "had one already" and does not show who.
+A new account gets $1.50 for three tasks. Once per wallet, twice a day per network, and only so many a day in all. When the third task is finished, the rest goes back. What we keep about it is a mark that says "had one already" and does not show who.
 
 ## Where it is not allowed
 

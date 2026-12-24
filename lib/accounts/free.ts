@@ -25,7 +25,7 @@ export async function freeLeft() {
   const [r] = await q(`select count(*)::int as n from freed where at > now() - interval '1 day'`);
   return Math.max(0, perDay() - r.n);
 }
-/** $1 to try three tasks with, for a new account: once per sign-in, twice a day per network, and so many a day in all. */
+/** $1.50 to try three tasks with, for a new account: once per sign-in, twice a day per network, and so many a day in all. */
 export async function giveFree(t: Q, userId: string, kind: string, value: string, ip: string) {
   if (!perDay()) return false;
   await t('select pg_advisory_xact_lock(727002)');

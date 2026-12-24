@@ -23,8 +23,8 @@ Nothing here belongs in the repository. On Vercel, keys are stored as sensitive 
 | `OPENROUTER_API_KEY` | Models and web search. Without it no worker runs |
 | `OPENROUTER_MANAGEMENT_KEY` | Lets the server buy more credit |
 | `DAILY_CAP_USD` | The most that all tasks together may cost us in a day, 20 when absent. A number saved on the owner page goes first |
-| `FREE_TASKS_DAY` | New accounts a day that get $1 for three tasks, 10 when absent, 0 for none |
-| `STARTER_CREDIT_USD` | Credit for every new account, for tests. The $1 is not given while this is above 0 |
+| `FREE_TASKS_DAY` | New accounts a day that get $1.50 for three tasks, 10 when absent, 0 for none |
+| `STARTER_CREDIT_USD` | Credit for every new account, for tests. The $1.50 is not given while this is above 0 |
 
 ## Payments
 
