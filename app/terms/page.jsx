@@ -6,7 +6,7 @@ export const viewport = { themeColor: '#F2F4F4' };
 export default function Page() {
   const l = legal();
   return <Legal title="Terms" parts={[
-    ['Who we are', `${l.name ? `Worvane is run by ${l.name}${l.address ? `, ${l.address}` : ''}. "We" means that company.` : '"We" means the company that runs Worvane.'} By making an account you agree to these terms. ${reach()}`],
+    ['Who we are', `${l.name ? `Worvane is run by ${l.name}${l.address ? `, ${l.address}` : ''}. "We" means that company.` : '"We" means whoever runs Worvane. The name is not published yet. Ask us for it, and we will answer.'} By making an account you agree to these terms. ${reach()}`],
     ['Who can use it', 'You have to be at least 18 years old and allowed to use Worvane under the laws where you live. Adding money with crypto is closed in countries that do not allow it as a way to pay, and in countries under broad sanctions. Do not hide your location to get around this.'],
     ['What you get', 'You describe a task and a Worvane worker does it with AI on a cloud computer. The price is shown before you start and covers the computer and the AI. A big task is split into parts and has one price for all of it. We can change prices for tasks that you have not started.'],
     ['What you pay', 'Each task takes its price from your balance when it starts. A watch takes its price once a day while it is on. If a worker cannot finish a task, the price goes back to your balance. Your balance is prepaid credit for Worvane. It is not a bank account, it earns nothing, and you cannot pass it on to someone else. It does not expire.'],
