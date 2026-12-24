@@ -1,7 +1,7 @@
-import { tellOwner } from '@/lib/alarm';
-import { mustUser, user } from '@/lib/auth';
-import { q } from '@/lib/db';
-import { Say, body, ip, limit, newId, route, str } from '@/lib/http';
+import { tellOwner } from '@/lib/core/alarm';
+import { mustUser, user } from '@/lib/accounts/auth';
+import { q } from '@/lib/core/db';
+import { Say, body, ip, limit, newId, route, str } from '@/lib/core/http';
 import { waitUntil } from '@vercel/functions';
 
 /** The user's own questions with their answers. */

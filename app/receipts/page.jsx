@@ -1,6 +1,6 @@
-import { Receipts } from '@/components/Receipts';
-import { visitor } from '@/lib/door';
-import { ledgerOfWork } from '@/lib/receipts';
+import { Receipts } from '@/components/site/Receipts';
+import { visitor } from '@/lib/accounts/door';
+import { ledgerOfWork } from '@/lib/onchain/receipts';
 
 export const metadata = { title: 'Receipts', description: 'Every job on Worvane leaves a receipt: the worker, the price and the time, sealed on Robinhood Chain once an hour.', alternates: { canonical: '/receipts' } };
 export default async function Page({ searchParams }) {

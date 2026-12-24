@@ -1,6 +1,6 @@
 'use client';
 import { useEffect } from 'react';
-import { Lost } from '@/components/Lost';
+import { Lost } from '@/components/site/Lost';
 
 export default function Broken({ error, unstable_retry, reset }) {
   useEffect(() => {

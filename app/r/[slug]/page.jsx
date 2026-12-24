@@ -1,8 +1,8 @@
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
-import { Shared } from '@/components/Shared';
-import { visitor } from '@/lib/door';
-import { shared } from '@/lib/share';
+import { Shared } from '@/components/site/Shared';
+import { visitor } from '@/lib/accounts/door';
+import { shared } from '@/lib/publish/share';
 
 export const dynamic = 'force-dynamic';
 const get = cache(async (slug) => shared(slug));

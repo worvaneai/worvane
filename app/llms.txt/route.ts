@@ -1,7 +1,7 @@
-import { HIRED } from '@/lib/hire';
-import { originOf } from '@/lib/http';
-import { BY_PATH } from '@/lib/pages';
-import { WORKERS } from '@/lib/workers';
+import { HIRED } from '@/lib/money/hire';
+import { originOf } from '@/lib/core/http';
+import { BY_PATH } from '@/lib/agents/pages';
+import { WORKERS } from '@/lib/agents/workers';
 
 /** What Worvane is, for programs that read. */
 export const GET = (req: Request) => {

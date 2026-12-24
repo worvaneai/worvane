@@ -1,5 +1,5 @@
-import { checkCode, mustUser, sendCode } from '@/lib/auth';
-import { Say, body, ip, limit, route, str } from '@/lib/http';
+import { checkCode, mustUser, sendCode } from '@/lib/accounts/auth';
+import { Say, body, ip, limit, route, str } from '@/lib/core/http';
 
 /** { email } sends a code. { email, code } signs in. With { add: true } the email is added to the account that is signed in. */
 export const POST = route(async (req) => {

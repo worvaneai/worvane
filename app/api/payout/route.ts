@@ -1,6 +1,6 @@
-import { mustUser } from '@/lib/auth';
-import { body, limit, route, str } from '@/lib/http';
-import { askPayout, canTake, leastOut, myPayouts, returnPayout } from '@/lib/payout';
+import { mustUser } from '@/lib/accounts/auth';
+import { body, limit, route, str } from '@/lib/core/http';
+import { askPayout, canTake, leastOut, myPayouts, returnPayout } from '@/lib/money/payout';
 
 export const GET = route(async () => {
   const u = await mustUser();

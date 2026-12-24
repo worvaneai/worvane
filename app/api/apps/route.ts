@@ -1,10 +1,10 @@
 import { randomInt } from 'node:crypto';
-import { APPS, appList } from '@/lib/apps';
-import { mustUser, user } from '@/lib/auth';
-import { q } from '@/lib/db';
-import { Say, body, limit, newId, route, str } from '@/lib/http';
-import { discordApp } from '@/lib/discord';
-import { telegramApp } from '@/lib/notify';
+import { APPS, appList } from '@/lib/channels/apps';
+import { mustUser, user } from '@/lib/accounts/auth';
+import { q } from '@/lib/core/db';
+import { Say, body, limit, newId, route, str } from '@/lib/core/http';
+import { discordApp } from '@/lib/channels/discord';
+import { telegramApp } from '@/lib/channels/notify';
 
 export const GET = route(async () => {
   const id = (await user())?.id ?? '';

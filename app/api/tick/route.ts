@@ -1,5 +1,5 @@
 import { handleSchedule } from '@vercel/schedules';
-import { tick } from '@/lib/tasks';
+import { tick } from '@/lib/agents/tasks';
 
 export const maxDuration = 800;
 

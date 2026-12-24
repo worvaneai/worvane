@@ -1,6 +1,6 @@
-import { mustUser } from '@/lib/auth';
-import { body, limit, route } from '@/lib/http';
-import { setShare, shareOf } from '@/lib/share';
+import { mustUser } from '@/lib/accounts/auth';
+import { body, limit, route } from '@/lib/core/http';
+import { setShare, shareOf } from '@/lib/publish/share';
 
 export const maxDuration = 120;
 /** Shares a finished task as a page, or closes that page. */

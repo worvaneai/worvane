@@ -1,6 +1,6 @@
-import { mustUser } from '@/lib/auth';
-import { q } from '@/lib/db';
-import { Say, route } from '@/lib/http';
+import { mustUser } from '@/lib/accounts/auth';
+import { q } from '@/lib/core/db';
+import { Say, route } from '@/lib/core/http';
 
 /** One picture of the worker's screen, for the owner of the task only. */
 export const GET = route(async (_req, { params }: { params: Promise<{ id: string; run: string; n: string }> }) => {

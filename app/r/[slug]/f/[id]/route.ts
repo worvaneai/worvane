@@ -1,5 +1,5 @@
-import { sendFile } from '@/lib/send';
-import { sharedFile } from '@/lib/share';
+import { sendFile } from '@/lib/core/send';
+import { sharedFile } from '@/lib/publish/share';
 
 /** A file of a shared page. "site" is the picture of its site. */
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string; id: string }> }) {

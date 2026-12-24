@@ -1,7 +1,7 @@
-import { alarm } from '@/lib/alarm';
-import { APPS, exchange, saveApp } from '@/lib/apps';
-import { addWay, enter, returned, user } from '@/lib/auth';
-import { Say, originOf } from '@/lib/http';
+import { alarm } from '@/lib/core/alarm';
+import { APPS, exchange, saveApp } from '@/lib/channels/apps';
+import { addWay, enter, returned, user } from '@/lib/accounts/auth';
+import { Say, originOf } from '@/lib/core/http';
 
 /** Where the other site sends the browser back to. */
 export async function GET(req: Request) {

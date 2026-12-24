@@ -1,6 +1,6 @@
-import { HIRED, hireReady, terms } from '@/lib/hire';
-import { originOf } from '@/lib/http';
-import { WORKERS } from '@/lib/workers';
+import { HIRED, hireReady, terms } from '@/lib/money/hire';
+import { originOf } from '@/lib/core/http';
+import { WORKERS } from '@/lib/agents/workers';
 
 /** The list of workers a program can hire, with prices and how to ask. */
 export const GET = async (req: Request) => {

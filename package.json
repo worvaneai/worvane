@@ -6,7 +6,8 @@
     "build": "next build",
     "start": "next start",
     "types": "tsc --noEmit",
-    "test": "node --import tsx --test test/*.test.ts"
+    "receipt": "tsx scripts/check-receipt.ts",
+    "test": "node --import tsx --test \"test/**/*.test.ts\""
   },
   "dependencies": {
     "@noble/curves": "^2.5.2",

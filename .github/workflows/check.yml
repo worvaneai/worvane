@@ -1,0 +1,38 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: test/requirements.txt
+      - run: npm ci
+      - run: pip install -r test/requirements.txt
+      - run: python3 -m playwright install --with-deps chromium-headless-shell
+      - run: npm run types
+      - run: npm run build
+      - name: npm test
+        run: |
+          export CHROME=$(find ~/.cache/ms-playwright -type f -name 'chrome-headless-shell' | head -1)
+          npm test

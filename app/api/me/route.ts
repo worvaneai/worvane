@@ -1,9 +1,9 @@
-import { mustUser, signOut } from '@/lib/auth';
-import { q } from '@/lib/db';
-import { dropDesk } from '@/lib/desk';
-import { dashboard } from '@/lib/door';
-import { Say, body, route, str, zone } from '@/lib/http';
-import { WORKERS } from '@/lib/workers';
+import { mustUser, signOut } from '@/lib/accounts/auth';
+import { q } from '@/lib/core/db';
+import { dropDesk } from '@/lib/computers/desk';
+import { dashboard } from '@/lib/accounts/door';
+import { Say, body, route, str, zone } from '@/lib/core/http';
+import { WORKERS } from '@/lib/agents/workers';
 
 export const maxDuration = 120;
 

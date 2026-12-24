@@ -46,7 +46,7 @@ export interface Machine {
   root: string;
 }
 
-const code = (name: string) => readFileSync(join(process.cwd(), 'worker', name));
+const code = (name: string) => readFileSync(join(process.cwd(), 'worker', 'box', name));
 const PORT = '8800';
 /** The folder on a cloud computer where our programs, the browser and the work live. */
 export const ROOT = '/vercel/sandbox';

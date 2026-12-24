@@ -1,6 +1,6 @@
-import { user } from '@/lib/auth';
-import { Say, route } from '@/lib/http';
-import { receipt } from '@/lib/receipts';
+import { user } from '@/lib/accounts/auth';
+import { Say, route } from '@/lib/core/http';
+import { receipt } from '@/lib/onchain/receipts';
 
 /** One receipt with its proof, for people and programs that check it with their own tools. */
 export const GET = route(async (_req, { params }: { params: Promise<{ no: string }> }) => {

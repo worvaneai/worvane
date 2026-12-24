@@ -1,6 +1,6 @@
-import { Report } from '@/components/Report';
-import { REASONS, siteBySlug } from '@/lib/reports';
-import { shareBySlug } from '@/lib/share';
+import { Report } from '@/components/site/Report';
+import { REASONS, siteBySlug } from '@/lib/publish/reports';
+import { shareBySlug } from '@/lib/publish/share';
 
 export const metadata = { title: 'Report a site', robots: { index: false } };
 export const viewport = { themeColor: '#F2F4F4' };

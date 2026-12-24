@@ -1,6 +1,6 @@
 import { headers } from 'next/headers';
-import { Agents } from '@/components/Agents';
-import { visitor } from '@/lib/door';
+import { Agents } from '@/components/site/Agents';
+import { visitor } from '@/lib/accounts/door';
 
 export const metadata = { title: 'For agents', description: 'Programs can hire Worvane workers without an account: they sign a payment in USDG on Robinhood Chain and get the work back.', alternates: { canonical: '/agents' } };
 export default async function Page() {

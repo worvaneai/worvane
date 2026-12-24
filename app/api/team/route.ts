@@ -1,8 +1,8 @@
-import { mustUser } from '@/lib/auth';
-import { q } from '@/lib/db';
-import { Say, body, limit, route, str } from '@/lib/http';
-import { alarm } from '@/lib/alarm';
-import { planTeam } from '@/lib/team';
+import { mustUser } from '@/lib/accounts/auth';
+import { q } from '@/lib/core/db';
+import { Say, body, limit, route, str } from '@/lib/core/http';
+import { alarm } from '@/lib/core/alarm';
+import { planTeam } from '@/lib/agents/team';
 
 export const maxDuration = 60;
 /** The plan for a team, with nothing started and nothing paid. */

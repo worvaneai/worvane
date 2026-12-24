@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.avif binary
+*.webp binary
+*.woff2 binary
+*.mp4 binary
+*.mp3 binary
+
+# Made by machines or shown as they are. Not counted as code
+public/made/** linguist-vendored
+test/fixtures/** linguist-vendored
+contracts/*.json linguist-generated
+test/support/contracts.json linguist-generated
+package-lock.json linguist-generated

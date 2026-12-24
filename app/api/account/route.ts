@@ -1,5 +1,5 @@
-import { dropWay, emailReady, googleReady, mustUser, waysOf } from '@/lib/auth';
-import { body, limit, route, str } from '@/lib/http';
+import { dropWay, emailReady, googleReady, mustUser, waysOf } from '@/lib/accounts/auth';
+import { body, limit, route, str } from '@/lib/core/http';
 
 /** How this account signs in, and what could be added. */
 export const GET = route(async () => ({ ways: await waysOf((await mustUser()).id), email: emailReady(), google: googleReady() }));

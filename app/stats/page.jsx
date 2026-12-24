@@ -1,6 +1,6 @@
-import { Stats } from '@/components/Stats';
-import { visitor } from '@/lib/door';
-import { stats } from '@/lib/stats';
+import { Stats } from '@/components/site/Stats';
+import { visitor } from '@/lib/accounts/door';
+import { stats } from '@/lib/agents/stats';
 
 export const metadata = { title: 'Stats', description: 'How many tasks the workers of Worvane finished, how long they took, and what went back when one failed. Counted by the server.', alternates: { canonical: '/stats' } };
 export const dynamic = 'force-dynamic';

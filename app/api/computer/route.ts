@@ -1,8 +1,8 @@
 import { after } from 'next/server';
-import { mustUser, user } from '@/lib/auth';
-import { deskView, dropDesk, setDesk, turnOff, turnOn } from '@/lib/desk';
-import { isSize } from '@/lib/machines';
-import { Say, body, limit, route } from '@/lib/http';
+import { mustUser, user } from '@/lib/accounts/auth';
+import { deskView, dropDesk, setDesk, turnOff, turnOn } from '@/lib/computers/desk';
+import { isSize } from '@/lib/computers/machines';
+import { Say, body, limit, route } from '@/lib/core/http';
 
 export const maxDuration = 300;
 

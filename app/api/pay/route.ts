@@ -1,8 +1,8 @@
-import { isOwner, mustUser, user } from '@/lib/auth';
-import type { ChainId, Coin } from '@/lib/coins';
-import { Say, body, limit, route, str } from '@/lib/http';
-import { openChains, order } from '@/lib/pay';
-import { payClosed } from '@/lib/where';
+import { isOwner, mustUser, user } from '@/lib/accounts/auth';
+import type { ChainId, Coin } from '@/lib/money/coins';
+import { Say, body, limit, route, str } from '@/lib/core/http';
+import { openChains, order } from '@/lib/money/pay';
+import { payClosed } from '@/lib/money/where';
 
 /** Whether money can be added from here. The owner has to be able to try it from anywhere. */
 const shut = async (req: Request, id: string) => payClosed(req.headers) && !(await isOwner(id));

@@ -1,7 +1,7 @@
-import { mustUser } from '@/lib/auth';
-import { q } from '@/lib/db';
-import { Say, route } from '@/lib/http';
-import { sendFile } from '@/lib/send';
+import { mustUser } from '@/lib/accounts/auth';
+import { q } from '@/lib/core/db';
+import { Say, route } from '@/lib/core/http';
+import { sendFile } from '@/lib/core/send';
 
 /** A file for its owner. */
 export const GET = route(async (req, { params }: { params: Promise<{ id: string }> }) => {

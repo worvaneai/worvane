@@ -1,6 +1,6 @@
-import { mustUser } from '@/lib/auth';
-import { body, limit, route } from '@/lib/http';
-import { decide } from '@/lib/tasks';
+import { mustUser } from '@/lib/accounts/auth';
+import { body, limit, route } from '@/lib/core/http';
+import { decide } from '@/lib/agents/tasks';
 
 export const maxDuration = 60;
 export const POST = route(async (req, { params }: { params: Promise<{ id: string }> }) => {

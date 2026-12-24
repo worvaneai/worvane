@@ -1,6 +1,6 @@
 import { waitUntil } from '@vercel/functions';
-import { body, ip, limit, route, str } from '@/lib/http';
-import { report } from '@/lib/reports';
+import { body, ip, limit, route, str } from '@/lib/core/http';
+import { report } from '@/lib/publish/reports';
 
 export const maxDuration = 60;
 export const POST = route(async (req) => {

@@ -1,5 +1,5 @@
-import { mustUser, user, walletCheck, walletMessage } from '@/lib/auth';
-import { Say, body, ip, limit, route, str } from '@/lib/http';
+import { mustUser, user, walletCheck, walletMessage } from '@/lib/accounts/auth';
+import { Say, body, ip, limit, route, str } from '@/lib/core/http';
 
 /** First call: { kind, address } gives the message to sign. Second call: { id, signature } signs in. With { add: true } the wallet is added to the account that is signed in. */
 export const POST = route(async (req) => {

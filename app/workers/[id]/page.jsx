@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
-import { Worker } from '@/components/Worker';
-import { BY_PATH } from '@/lib/pages';
-import { visitor } from '@/lib/door';
+import { Worker } from '@/components/site/Worker';
+import { BY_PATH } from '@/lib/agents/pages';
+import { visitor } from '@/lib/accounts/door';
 
 export async function generateMetadata({ params }) {
   const w = BY_PATH[(await params).id];

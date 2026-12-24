@@ -1,20 +1,20 @@
-import { returnPayout, sentPayout } from '@/lib/payout';
-import { setup } from '@/lib/setup';
-import { dailyCap } from '@/lib/tasks';
-import { closedIn } from '@/lib/where';
-import { balance } from '@/worker/topup';
-import { REASONS } from '@/lib/reports';
-import { blockShare } from '@/lib/share';
-import { blockSite, publicUrl } from '@/lib/sites';
-import { isOwner, mustUser } from '@/lib/auth';
-import { address, evmReady } from '@/lib/chain';
-import { CHAINS } from '@/lib/coins';
-import { q } from '@/lib/db';
-import { dry, moves, pots } from '@/lib/flow';
-import { Say, body, route, str } from '@/lib/http';
-import { bookState, publish } from '@/lib/receipts';
-import { emailReady, sendMail } from '@/lib/mail';
-import { notify } from '@/lib/notify';
+import { returnPayout, sentPayout } from '@/lib/money/payout';
+import { setup } from '@/lib/core/setup';
+import { dailyCap } from '@/lib/agents/tasks';
+import { closedIn } from '@/lib/money/where';
+import { balance } from '@/lib/money/credit';
+import { REASONS } from '@/lib/publish/reports';
+import { blockShare } from '@/lib/publish/share';
+import { blockSite, publicUrl } from '@/lib/publish/sites';
+import { isOwner, mustUser } from '@/lib/accounts/auth';
+import { address, evmReady } from '@/lib/money/chain';
+import { CHAINS } from '@/lib/money/coins';
+import { q } from '@/lib/core/db';
+import { dry, moves, pots } from '@/lib/money/flow';
+import { Say, body, route, str } from '@/lib/core/http';
+import { bookState, publish } from '@/lib/onchain/receipts';
+import { emailReady, sendMail } from '@/lib/channels/mail';
+import { notify } from '@/lib/channels/notify';
 
 /** Money in, money out and what is left. Only for the wallets or emails in OWNER. */
 export const GET = route(async () => {

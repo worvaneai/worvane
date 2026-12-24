@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation';
-import { Receipt } from '@/components/Receipts';
-import { user } from '@/lib/auth';
-import { visitor } from '@/lib/door';
-import { receipt } from '@/lib/receipts';
+import { Receipt } from '@/components/site/Receipts';
+import { user } from '@/lib/accounts/auth';
+import { visitor } from '@/lib/accounts/door';
+import { receipt } from '@/lib/onchain/receipts';
 
 export async function generateMetadata({ params }) {
   return { title: `Receipt ${Number((await params).no) || ''}`, robots: { index: false } };

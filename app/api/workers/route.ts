@@ -1,7 +1,7 @@
-import { APPS } from '@/lib/apps';
-import { mustUser } from '@/lib/auth';
-import { q } from '@/lib/db';
-import { Say, body, newId, route, str } from '@/lib/http';
+import { APPS } from '@/lib/channels/apps';
+import { mustUser } from '@/lib/accounts/auth';
+import { q } from '@/lib/core/db';
+import { Say, body, newId, route, str } from '@/lib/core/http';
 
 /** Makes a worker, or changes one when an id is given. */
 export const POST = route(async (req) => {

@@ -15,7 +15,7 @@ export default {
   // A site made by Builder lives below a slash: /s/name/. See app/s.
   skipTrailingSlashRedirect: true,
   serverExternalPackages: ['@electric-sql/pglite', 'pg', '@vercel/sandbox'],
-  outputFileTracingIncludes: { '/api/**': ['./worker/*.py'] },
+  outputFileTracingIncludes: { '/api/**': ['./worker/box/*.py'] },
   headers: async () => [
     { source: '/((?!s/|made/).*)', headers },
     // Pages that Builder made, shown inside the front page.

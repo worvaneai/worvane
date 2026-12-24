@@ -1,4 +1,4 @@
-import { Lost } from '@/components/Lost';
+import { Lost } from '@/components/site/Lost';
 
 export const metadata = { title: 'Page not found' };
 export default function NotFound() {

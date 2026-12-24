@@ -1,5 +1,5 @@
 import { after } from 'next/server';
-import { receive } from '@/lib/commands';
+import { receive } from '@/lib/channels/commands';
 
 export const maxDuration = 800;
 

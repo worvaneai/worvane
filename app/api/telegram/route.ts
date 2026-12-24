@@ -1,12 +1,12 @@
-import { alarm } from '@/lib/alarm';
+import { alarm } from '@/lib/core/alarm';
 import { timingSafeEqual } from 'node:crypto';
 import { after } from 'next/server';
-import { q } from '@/lib/db';
-import { route as pick } from '@/lib/engine';
-import { Say, limit } from '@/lib/http';
-import { telegram, telegramSecret } from '@/lib/notify';
-import { decide, startTask } from '@/lib/tasks';
-import { WORKERS, pickFrom, pickedByHand } from '@/lib/workers';
+import { q } from '@/lib/core/db';
+import { route as pick } from '@/lib/agents/engine';
+import { Say, limit } from '@/lib/core/http';
+import { telegram, telegramSecret } from '@/lib/channels/notify';
+import { decide, startTask } from '@/lib/agents/tasks';
+import { WORKERS, pickFrom, pickedByHand } from '@/lib/agents/workers';
 
 export const maxDuration = 800;
 

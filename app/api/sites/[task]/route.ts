@@ -1,9 +1,9 @@
-import { mustUser } from '@/lib/auth';
-import { q } from '@/lib/db';
-import { fileName } from '@/lib/engine';
-import { Say, body, limit, route } from '@/lib/http';
-import { filesOf, setSite, siteView } from '@/lib/sites';
-import { zip } from '@/lib/zip';
+import { mustUser } from '@/lib/accounts/auth';
+import { q } from '@/lib/core/db';
+import { fileName } from '@/lib/agents/engine';
+import { Say, body, limit, route } from '@/lib/core/http';
+import { filesOf, setSite, siteView } from '@/lib/publish/sites';
+import { zip } from '@/lib/core/zip';
 
 export const maxDuration = 60;
 type P = { params: Promise<{ task: string }> };

@@ -1,6 +1,6 @@
-import { mustUser } from '@/lib/auth';
-import { q } from '@/lib/db';
-import { Say, body, newId, route, str } from '@/lib/http';
+import { mustUser } from '@/lib/accounts/auth';
+import { q } from '@/lib/core/db';
+import { Say, body, newId, route, str } from '@/lib/core/http';
 
 export const POST = route(async (req) => {
   const u = await mustUser();

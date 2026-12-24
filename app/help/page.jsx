@@ -1,7 +1,7 @@
-import { Help } from '@/components/Help';
-import { user } from '@/lib/auth';
-import { freeLeft } from '@/lib/free';
-import { legal } from '@/lib/legal';
+import { Help } from '@/components/site/Help';
+import { user } from '@/lib/accounts/auth';
+import { freeLeft } from '@/lib/accounts/free';
+import { legal } from '@/lib/core/legal';
 
 export const metadata = { title: 'Help', description: 'How tasks, prices, payments and privacy work in Worvane, and how to reach us.', alternates: { canonical: '/help' } };
 export const viewport = { themeColor: '#F2F4F4' };

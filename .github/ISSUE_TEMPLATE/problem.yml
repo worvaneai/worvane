@@ -1,0 +1,28 @@
+name: Something is broken
+description: A page, a worker or a payment did not do what it should
+labels: [bug]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you had expected.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [A worker, The dashboard, A public page, Balance or payments, A computer, Telegram or Discord, Receipts, Hiring by program, Somewhere else]
+    validations:
+      required: true
+  - type: input
+    id: receipt
+    attributes:
+      label: Receipt number
+      description: If it was a paid task. A receipt shows nothing about you.
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone, Safari

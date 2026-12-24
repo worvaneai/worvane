@@ -1,6 +1,6 @@
-import { APPS, appOpen, authUrl } from '@/lib/apps';
-import { leave, user } from '@/lib/auth';
-import { Say, ip, limit, originOf, route } from '@/lib/http';
+import { APPS, appOpen, authUrl } from '@/lib/channels/apps';
+import { leave, user } from '@/lib/accounts/auth';
+import { Say, ip, limit, originOf, route } from '@/lib/core/http';
 
 /** Sends the browser to Google, Notion or GitHub. ?app=gmail connects an app, ?app=login signs in with Google, &add adds that address to the account that is signed in. */
 export const GET = route(async (req) => {

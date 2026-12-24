@@ -1,5 +1,5 @@
-import { Dash } from '@/components/Dash';
-import { dashboard } from '@/lib/door';
+import { Dash } from '@/components/dashboard/Dash';
+import { dashboard } from '@/lib/accounts/door';
 
 export const metadata = { title: 'Dashboard', robots: { index: false } };
 /** Open to everyone. An account is needed only to run something or to add money. */

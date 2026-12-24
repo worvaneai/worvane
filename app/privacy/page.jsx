@@ -1,5 +1,5 @@
-import { Legal } from '@/components/Legal';
-import { legal, reach } from '@/lib/legal';
+import { Legal } from '@/components/site/Legal';
+import { legal, reach } from '@/lib/core/legal';
 
 export const metadata = { title: 'Privacy policy', description: 'What Worvane keeps about you, why, for how long, and who else sees it.', alternates: { canonical: '/privacy' } };
 export const viewport = { themeColor: '#F2F4F4' };

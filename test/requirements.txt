@@ -1,0 +1,8 @@
+# The same packages that a cloud computer gets, for the tests that run its programs on your own machine.
+matplotlib
+openpyxl
+pandas
+playwright
+pypdf
+python-docx
+reportlab

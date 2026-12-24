@@ -1,9 +1,9 @@
 import { after } from 'next/server';
-import { mustUser } from '@/lib/auth';
-import { q } from '@/lib/db';
-import { Say, body, limit, route, str, zone } from '@/lib/http';
-import { replyTask, setPlan, setWatch, taskView, wrapUp } from '@/lib/tasks';
-import { readSpec } from '@/lib/workers';
+import { mustUser } from '@/lib/accounts/auth';
+import { q } from '@/lib/core/db';
+import { Say, body, limit, route, str, zone } from '@/lib/core/http';
+import { replyTask, setPlan, setWatch, taskView, wrapUp } from '@/lib/agents/tasks';
+import { readSpec } from '@/lib/agents/workers';
 
 export const maxDuration = 800;
 type P = { params: Promise<{ id: string }> };

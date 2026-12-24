@@ -1,8 +1,8 @@
-import { alarm } from '@/lib/alarm';
-import { Unpaid, b64, hire, hireReady, isHired, job, terms } from '@/lib/hire';
-import { CHAINS } from '@/lib/coins';
-import { Say, body, ip, limit, originOf, str } from '@/lib/http';
-import { payClosed } from '@/lib/where';
+import { alarm } from '@/lib/core/alarm';
+import { Unpaid, b64, hire, hireReady, isHired, job, terms } from '@/lib/money/hire';
+import { CHAINS } from '@/lib/money/coins';
+import { Say, body, ip, limit, originOf, str } from '@/lib/core/http';
+import { payClosed } from '@/lib/money/where';
 
 export const maxDuration = 800;
 type Ctx = { params: Promise<{ worker: string }> };

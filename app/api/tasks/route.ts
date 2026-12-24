@@ -1,8 +1,8 @@
 import { after } from 'next/server';
-import { mustUser } from '@/lib/auth';
-import { Say, body, limit, route, str, zone } from '@/lib/http';
-import { startTask } from '@/lib/tasks';
-import { readShot, readSpec, readTeam } from '@/lib/workers';
+import { mustUser } from '@/lib/accounts/auth';
+import { Say, body, limit, route, str, zone } from '@/lib/core/http';
+import { startTask } from '@/lib/agents/tasks';
+import { readShot, readSpec, readTeam } from '@/lib/agents/workers';
 
 export const maxDuration = 800;
 
