@@ -58,6 +58,8 @@ create table if not exists receipts (no bigint generated always as identity prim
 create index if not exists receipts_seal on receipts (seal);
 create table if not exists salts (run_id text primary key references runs(id) on delete cascade, salt text not null);
 create table if not exists seals (id int primary key, root text not null, n int not null, a bigint not null, b bigint not null, status text not null default 'sent', tx text, at timestamptz not null default now());
+create table if not exists hires (id text primary key, user_id text not null references users(id) on delete cascade, task_id text references tasks(id) on delete set null, run_id text references runs(id) on delete set null, worker text not null, payer text not null, units bigint not null, "after" bigint not null, "before" bigint not null, nonce text not null, signature text not null, status text not null default 'working', tx text, cost float8 not null default 0, at timestamptz not null default now(), unique (payer, nonce));
+create index if not exists hires_run on hires (run_id);
 create table if not exists memory (id text primary key, user_id text not null references users(id) on delete cascade, line text not null, at timestamptz not null default now());
 `;
 

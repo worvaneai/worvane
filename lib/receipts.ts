@@ -79,7 +79,7 @@ export async function workOf(runId: string) {
 async function write(since: string) {
   const runs = await q(
     `select r.id, r.price::float8 as paid, floor(extract(epoch from r.created_at))::int as a, floor(extract(epoch from r.done_at))::int as b, t.worker, coalesce((select sum(micros) from ledger where ref = 'back:' || r.id), 0)::float8 as back
-     from runs r join tasks t on t.id = r.task_id where r.done_at >= $1 and r.status in ('done', 'failed') and r.price > 0 and not exists (select 1 from receipts x where x.run_id = r.id) order by r.done_at limit 500`,
+     from runs r join tasks t on t.id = r.task_id where r.done_at >= $1 and r.status in ('done', 'failed') and r.price > 0 and not exists (select 1 from receipts x where x.run_id = r.id) and not exists (select 1 from hires h where h.run_id = r.id and h.status <> 'paid') order by r.done_at limit 500`,
     [since],
   );
   for (const r of runs) {
@@ -89,6 +89,8 @@ async function write(since: string) {
     await q(`with n as (insert into receipts (run_id, worker, paid, back, a, b, mark) values ($1, $2, $3, $4, $5, $6, $7) on conflict (run_id) do nothing returning run_id) insert into salts (run_id, salt) select run_id, $8 from n`, [r.id, nameOf(r.worker), r.paid, Math.min(r.paid, r.back), r.a, r.b, markOf(salt, w), salt]).catch((e) => console.error('RECEIPT', String(e).slice(0, 200)));
   }
 }
+/** For work that was just paid for, so that its receipt can go out with the answer. */
+export const writeNow = async () => { const b = await book(); if (b) await write(b.since); };
 const slip = (r: Row): Slip => ({ no: Number(r.no), worker: r.worker, paid: Number(r.paid), back: Number(r.back), from: Number(r.a), to: Number(r.b), mark: r.mark });
 const onPage = (id: number) => q('select * from receipts where seal = $1 order by no', [id]);
 

@@ -1,0 +1,28 @@
+import { HIRED } from '@/lib/hire';
+import { originOf } from '@/lib/http';
+import { BY_PATH } from '@/lib/pages';
+import { WORKERS } from '@/lib/workers';
+
+/** What Worvane is, for programs that read. */
+export const GET = (req: Request) => {
+  const o = originOf(req), usd = (m: number) => '$' + (m / 1e6).toFixed(2);
+  return new Response(`# Worvane
+
+> AI workers, hired by the task. Each has one kind of work, its own computer and one price. No subscription. Built on Robinhood Chain.
+
+## Hire a worker without an account
+Send {"task": "..."} as JSON with POST to one of the addresses below. The answer is 402 with the terms (x402 version 2, scheme "exact", USDG on Robinhood Chain, eip155:4663). Sign them and send the same request again with the header PAYMENT-SIGNATURE. The work comes back in the answer. You are charged only when it is done.
+${HIRED.map((id) => `- ${o}/api/hire/${id}: ${WORKERS[id].does}, ${usd(WORKERS[id].micros)}`).join('\n')}
+- ${o}/api/hire: this list as JSON
+
+## Pages
+${Object.entries(BY_PATH).map(([p, x]) => `- [${x.title}](${o}/workers/${p}): ${x.text}`).join('\n')}
+- [Launch a project](${o}/launch): words, pictures, a film, posts and a site from one form
+- [For agents](${o}/agents): how programs hire workers, with code
+- [Receipts](${o}/receipts): every paid job, sealed on Robinhood Chain once an hour
+- [Pricing](${o}/pricing)
+- [Help](${o}/help)
+- [Terms](${o}/terms)
+- [Privacy](${o}/privacy)
+`, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+};

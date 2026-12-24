@@ -59,6 +59,10 @@ if (process.env.RECEIPTS) {
   await net.listen(8946);
   const { evmAccount } = await import('../lib/chain'), { publish, tendReceipts } = await import('../lib/receipts');
   await net.provider.request({ method: 'evm_setAccountBalance', params: [evmAccount().address, '0x2386f26fc10000'] });
+  // USDG, and an agent with a dollar of it.
+  const code = JSON.parse(readFileSync('test/contracts.json', 'utf8')), { createWalletClient, http, parseAbi } = await import('viem'), { privateKeyToAccount } = await import('viem/accounts'), USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168';
+  await net.provider.request({ method: 'evm_setAccountCode', params: [USDG, code.dollar] });
+  await createWalletClient({ account: evmAccount(), chain: { id: 4663, name: 'x', nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 }, rpcUrls: { default: { http: ['http://127.0.0.1:8946'] } } }, transport: http() }).writeContract({ address: USDG, abi: parseAbi(['function mint(address,uint256)']), functionName: 'mint', args: [privateKeyToAccount(`0x${'66'.repeat(32)}`).address, 1_000_000n] });
   if (process.env.RECEIPTS !== 'empty') {
     await publish(); await sql(`update settings set value = jsonb_set(value::jsonb, '{since}', to_jsonb((now() - interval '9 hours')::text))::text where key = 'receipts'`);
     await sql(`insert into users (id, name) values ('demo', 'Demo')`);

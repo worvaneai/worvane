@@ -69,6 +69,18 @@ export async function enter(kind: 'email' | 'eth' | 'sol' | 'google', value: str
   return { isNew: u.isNew };
 }
 
+/** The account behind a wallet that paid with a signature. It is the same one that the wallet can sign in to. */
+export async function walletUser(address: string): Promise<string> {
+  const find = async () => (await q(`select user_id from identities where kind = 'eth' and value = $1`, [address]))[0]?.user_id as string | undefined;
+  return (await find()) ?? tx(async (t) => {
+    const id = newId();
+    await t('insert into users (id) values ($1)', [id]);
+    const [mine] = await t(`insert into identities (kind, value, user_id) values ('eth', $1, $2) on conflict do nothing returning user_id`, [address, id]);
+    if (!mine) throw new Say('Please try once more.', 409);
+    return id;
+  });
+}
+
 /* More than one way in, so that a lost wallet does not cost anyone their account */
 
 type Way = 'email' | 'eth' | 'sol';

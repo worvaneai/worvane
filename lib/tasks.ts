@@ -50,7 +50,7 @@ export async function dailyCap() {
 /** All tasks together may not use more than this in AI and computers per day. */
 async function underDailyCap(price: number) {
   const cap = await dailyCap();
-  const [r] = await q(`select (select coalesce(sum(cost_usd), 0) + coalesce(sum(case when status <> 'working' then 0 else greatest(0, price / 2e6 - cost_usd) end), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 as n`);
+  const [r] = await q(`select (select coalesce(sum(cost_usd), 0) + coalesce(sum(case when status <> 'working' then 0 else greatest(0, price / 2e6 - cost_usd) end), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 + (select coalesce(sum(cost), 0) from hires where at > now() - interval '1 day')::float8 as n`);
   if (r.n + (price > 100_000 ? price / 2e6 : 0) >= cap) {
     void alarm('CAP', `The daily limit of $${cap} is used up, so new tasks are refused. Raise it on your owner page if this is real use.`);
     throw new Say('All workers are busy right now. Please try again later.', 503);
@@ -94,7 +94,7 @@ export interface Extra {
   /** The plan of a team, as the user agreed to it. */
   team?: { title: string; parts: TeamPart[] };
   /** Where the task came from. Discord answers under the command itself, so nothing else is sent there. */
-  via?: 'web' | 'telegram' | 'discord';
+  via?: 'web' | 'telegram' | 'discord' | 'agent';
   /** Called when the worker needs the user for one step. */
   onHelp?: (reason: string, task: string) => Promise<void>;
 }
@@ -278,7 +278,9 @@ async function perform(userId: string, taskId: string, runId: string, x: Extra =
     const r = await work({
       role: { about: role.about, web: role.web, check: role.check, tools },
       desk: role.desk,
-      lend: role.web ? () => lendBrowser(userId) : undefined,
+      lend: role.web && x.via !== 'agent' ? () => lendBrowser(userId) : undefined,
+      // A program cannot take the mouse.
+      alone: x.via === 'agent',
       documents: role.documents,
       ask: `${facts}\n\nThe request now:\n${ask}`,
       said: [ask, ...said], sealed,
@@ -299,12 +301,13 @@ async function perform(userId: string, taskId: string, runId: string, x: Extra =
     if (r.error) alarm('RUN', runId, r.error);
     const ok = !r.error;
     if (!(await finish(userId, taskId, runId, { answer: r.answer, error: ok ? undefined : `${w.name} could not finish this one. Your money is back on your balance.`, usd: r.usd }))) return;
+    if (x.via === 'agent') return;
     if (ok) await remember(userId, runId, ask, mem);
     await tell(userId, taskId, runId, skip);
   } catch (e) {
     alarm('RUN', runId, e);
     await rest();
-    if (await finish(userId, taskId, runId, { answer: '', error: 'The worker could not start. Your money is back on your balance.', usd: 0 })) await tell(userId, taskId, runId, skip);
+    if (await finish(userId, taskId, runId, { answer: '', error: 'The worker could not start. Your money is back on your balance.', usd: 0 }) && x.via !== 'agent') await tell(userId, taskId, runId, skip);
   }
 }
 
@@ -363,7 +366,7 @@ async function performStudio(userId: string, taskId: string, runId: string, x: E
   if (!run) return;
   const end = async (r: { answer: string; error?: string; usd: number }) => {
     await rest();
-    if (await finish(userId, taskId, runId, r)) await tell(userId, taskId, runId, x.via === 'discord' ? x.via : undefined);
+    if (await finish(userId, taskId, runId, r) && x.via !== 'agent') await tell(userId, taskId, runId, x.via === 'discord' ? x.via : undefined);
   };
   try {
     const shot = readShot(run.opts?.shot);
@@ -666,6 +669,7 @@ export async function tick(most = 12) {
   await checkOrders().catch((e) => alarm('ORDERS', e));
   await flow().catch((e) => alarm('FLOW', e));
   await tend();
+  await (await import('./hire')).tendHires().catch((e) => alarm('HIRE', e));
   await tendTelegram().catch((e) => alarm('TELEGRAM', String(e).slice(0, 300)));
   await tendDiscord().catch((e) => alarm('DISCORD', String(e).slice(0, 300)));
   await tendDesks().catch((e) => alarm('DESKS', e));
