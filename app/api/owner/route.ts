@@ -13,7 +13,7 @@ import { q } from '@/lib/core/db';
 import { dry, moves, pots } from '@/lib/money/flow';
 import { Say, body, route, str } from '@/lib/core/http';
 import { bookState, publish } from '@/lib/onchain/receipts';
-import { emailReady, sendMail } from '@/lib/channels/mail';
+import { emailReady } from '@/lib/channels/mail';
 import { notify } from '@/lib/channels/notify';
 
 /** Money in, money out and what is left. Only for the wallets or emails in OWNER. */
@@ -21,7 +21,7 @@ export const GET = route(async () => {
   const u = await mustUser();
   if (!(await isOwner(u.id))) throw new Say('This page is for the owner.', 403);
   const [letters, faults, [tick], [s], [w], m, wallet, credit] = await Promise.all([
-    q(`select l.id, l.text, l.contact, l.answer, l.at, case when u.id is not null then coalesce(nullif(u.name, ''), 'Without a name') end as name, l.user_id is not null as member from letters l left join users u on u.id = l.user_id where l.done_at is null or l.done_at > now() - interval '7 days' order by l.done_at is not null, l.at desc limit 50`),
+    q(`select l.id, l.text, l.contact, l.answer, l.at, case when u.id is not null then coalesce(nullif(u.name, ''), 'Without a name') end as name, l.user_id is not null as member, l.key is not null as open from letters l left join users u on u.id = l.user_id where l.done_at is null or l.done_at > now() - interval '7 days' order by l.done_at is not null, l.at desc limit 50`),
     q('select id, tag, text, n, last_at from faults order by last_at desc limit 20'),
     q(`select value from settings where key = 'tick'`),
     q(`select (select count(*) from users)::int as users, (select coalesce(sum(usd_micros), 0) from orders where status = 'paid')::float8 as paid, (select coalesce(sum(cost_usd), 0) from runs)::float8 + (select coalesce(sum(cost_usd), 0) from checks)::float8 as cost, (select coalesce(sum(micros), 0) from ledger)::float8 as owed`),
@@ -41,7 +41,7 @@ export const GET = route(async () => {
   if (empty) items.splice(items.findIndex((x) => x.name === 'Buying AI credit'), 0, { name: 'Network fees', state: empty.length ? 'todo' : 'ok', note: empty.length ? `USDC, USDT and USDG can only move on where the server wallet also has a little of the network's own coin. Missing: ${empty.map((c) => `${c === 'ethereum' ? '$5' : '$1'} of ${CHAINS[c].native} on ${CHAINS[c].name}`).join(', ')}. Send it to ${[...new Set(empty.map(address))].join(' and ')}.` : 'There is enough on every network.' });
   const sites = await q(`select s.id, s.title, s.slug, s.blocked, s.updated_at as at, coalesce(nullif(u.name, ''), 'Without a name') as name from sites s join users u on u.id = s.user_id where s.live is not null or s.blocked is not null order by exists (select 1 from reports r where r.site_id = s.id and r.done_at is null) desc, s.updated_at desc limit 50`);
   const pages = await q(`select 'page:' || s.task_id as id, t.title, s.slug, s.blocked, s.at, coalesce(nullif(u.name, ''), 'Without a name') as name from shares s join tasks t on t.id = s.task_id join users u on u.id = s.user_id order by exists (select 1 from reports r where r.page_id = s.task_id and r.done_at is null) desc, s.at desc limit 50`);
-  const reports = await q(`select id, coalesce(site_id, 'page:' || page_id) as site, reason, text, contact, at from reports where done_at is null order by at desc limit 200`);
+  const reports = await q(`select id, coalesce(site_id, 'page:' || page_id) as site, reason, text, key is not null as reach, at from reports where done_at is null order by at desc limit 200`);
   const told = (id: string) => reports.filter((r) => r.site === id).slice(0, 5).map((r) => ({ ...r, reason: REASONS[r.reason as keyof typeof REASONS] }));
   return { ...s, receipts: await bookState().catch(() => ({ missing: 'Robinhood Chain did not answer.' })), sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: told(x.id) })), pages: pages.map((x) => ({ ...x, url: '/r/' + x.slug, reports: told(x.id) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet: wallet && wallet.map((x) => ({ coin: x.coin, chain: x.chain, usd: x.usd })), credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
 });
@@ -61,7 +61,7 @@ export const POST = route(async (req) => {
   }
   if (b.site) {
     const page = str(b.site, 60).startsWith('page:'), id = str(b.site, 60).replace(/^page:/, '');
-    await q(`update reports set done_at = now() where ${page ? 'page_id' : 'site_id'} = $1 and done_at is null`, [id]);
+    await q(`update reports set done_at = now(), outcome = $2, answer = $3 where ${page ? 'page_id' : 'site_id'} = $1 and done_at is null`, [id, b.fine === true || b.why === null ? 'fine' : 'down', str(b.say, 1000) || null]);
     if (b.fine === true) return { ok: true };
     await (page ? blockShare : blockSite)(id, b.why === null ? null : str(b.why, 200) || 'It was taken down because it is against our terms.');
     return { ok: true };
@@ -79,10 +79,9 @@ export const POST = route(async (req) => {
   }
   const answer = str(b.answer, 3000);
   if (!answer) throw new Say('Write an answer.');
-  const [l] = await q('select user_id, contact, text from letters where id = $1 and done_at is null', [str(b.letter, 40)]);
+  const [l] = await q('select user_id, key from letters where id = $1 and done_at is null', [str(b.letter, 40)]);
   if (!l) throw new Say('This one was already answered.', 409);
-  // Without an account the answer can only go by email, so it counts as answered once the email is out.
-  if (!l.user_id && !(emailReady() && (await sendMail(l.contact, 'Your question to Worvane', `${answer}\n\nYou wrote:\n${l.text}`)))) throw new Say('The email could not be sent. Use "Open in email" instead, then mark it as answered.', 502, 'mail');
+  if (!l.user_id && !l.key) throw new Say('This one left no link. Write to the address, then mark it as answered.', 409);
   await q('update letters set answer = $2, done_at = now() where id = $1', [str(b.letter, 40), answer]);
   if (l.user_id) await notify(l.user_id, `Worvane answered your question\n\n${answer}`);
   return { ok: true };
@@ -91,6 +90,6 @@ export const POST = route(async (req) => {
 export const PATCH = route(async (req) => {
   const u = await mustUser();
   if (!(await isOwner(u.id))) throw new Say('This page is for the owner.', 403);
-  await q(`update letters set done_at = now(), answer = 'Answered by email.' where id = $1 and done_at is null`, [str((await body(req)).letter, 40)]);
+  await q(`update letters set done_at = now(), answer = 'Answered.' where id = $1 and done_at is null`, [str((await body(req)).letter, 40)]);
   return { ok: true };
 });

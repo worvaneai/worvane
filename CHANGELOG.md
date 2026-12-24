@@ -8,6 +8,7 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 - Worvane is open to everyone
 - This list as a page, with a feed
 - WalletConnect: connect a wallet from another app or another phone
+- Questions and reports need no email any more. A private link shows the answer
 - Check a token for free, without a wallet: copies, traps, large holders and thin pools in plain words, with a link and a picture to share
 - Web Monitor keeps watch over a token: its pools, its large wallets, its supply, its code and its owner
 - A full report on a token by Chain Analyst and Researcher, for $0.16

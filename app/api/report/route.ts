@@ -7,6 +7,7 @@ export const POST = route(async (req) => {
   await limit(`report:${ip(req.headers)}`, 6, 3600);
   await limit('report:all', 200, 3600);
   const b = await body(req);
-  waitUntil((await report(str(b.site, 60), { reason: str(b.reason, 20), text: str(b.text, 2000), contact: str(b.contact, 120) }, b.page === true))());
-  return { ok: true };
+  const r = await report(str(b.site, 60), { reason: str(b.reason, 20), text: str(b.text, 2000) }, b.page === true);
+  waitUntil(r.later());
+  return { key: r.key };
 });

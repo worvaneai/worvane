@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { BIG_MICROS, CHANGE_MICROS, WORKERS } from '@/lib/agents/workers';
 import { Ic, P, api } from '../shared/bits';
 import { Bar } from '../shared/Bar';
+import { KeepLink, keepSent, sentHere } from './Reply';
 
 const CSS = `
 .hp{max-width:1120px;margin:0 auto;padding:clamp(48px,7vw,104px) 24px 110px;box-sizing:border-box;font-size:18px;line-height:1.5}
@@ -24,16 +25,17 @@ const Q = ({ q, children }) => <details className="hq"><summary>{q}<Ic d={P.plus
 
 export function Help({ signedIn, free, email, x }) {
   const [text, setText] = useState('');
-  const [contact, setContact] = useState('');
+  const [key, setKey] = useState(''), [here, setHere] = useState([]);
   const [state, setState] = useState('');
   const [err, setErr] = useState('');
   const [mine, setMine] = useState([]);
   const load = useCallback(() => { if (signedIn) api('help').then((r) => setMine(r.letters), () => {}); }, [signedIn]);
   useEffect(load, [load]);
+  useEffect(() => { if (!signedIn) setHere(sentHere()); }, [signedIn, key]);
   const send = async (e) => {
     e.preventDefault();
     setErr(''); setState('sending');
-    try { await api('help', 'POST', { text, contact }); setState('sent'); setText(''); load(); } catch (z) { setErr(z.message); setState(''); }
+    try { const a = await api('help', 'POST', { text }); if (a.key) { keepSent(a.key, text.trim()); setKey(a.key); } setState('sent'); setText(''); load(); } catch (z) { setErr(z.message); setState(''); }
   };
   return <div className="day"><style dangerouslySetInnerHTML={{ __html: CSS }} /><Bar to="/app" label="Dashboard" /><main className="hp">
     <div className="hg">
@@ -53,7 +55,7 @@ export function Help({ signedIn, free, email, x }) {
         <Q q="Can I show a result to someone?"><p>Yes. Open a finished task and make a link. The page shows your request, the result and what each worker did. Your name, your account and the files you added are not on it. You can stop sharing at any time.</p></Q>
         <Q q="What can Builder make?"><p>Websites and small apps that run in the browser: a page for a shop or an event, a portfolio, a calculator, a quiz, a simple game. It tries the site on a computer and a phone before you get it.</p><p>It cannot make anything that needs a server of its own, such as logins, payments, a shared database or an app for an app store. A contact button opens an email.</p><p>You see a private preview first. You can put the site online with a link, take it offline again, go back to an older version, or download all files and use them anywhere.</p></Q>
         <Q q="Why was my site not put online?"><p>Every site is checked first. It is refused when it looks like it belongs to someone else, asks visitors for passwords, card numbers or wallet keys, or breaks our terms. The message says what the problem is, and you can ask Builder to change it. If we got it wrong, write to us.</p></Q>
-        <Q q="How do I report a site made with Worvane?"><p>Press Report next to “Made with Worvane” on the site, or open the <Link href="/report">report page</Link>. The site is checked again at once, and a person looks at it.</p></Q>
+        <Q q="How do I report a site made with Worvane?"><p>Press Report next to “Made with Worvane” on the site, or open the <Link href="/report">report page</Link>. The site is checked again at once, and a person looks at it. You get a link where our answer comes.</p></Q>
         <Q q="What can Studio make?"><p>Pictures, and videos of four, six or eight seconds with sound. Add a picture of your own to start from it. A video takes a few minutes, and you can close the page meanwhile.</p><p>It can also read a text aloud in one of five voices, for up to one or three minutes. Paste the words, or say what it should be about. It does not copy the voice of a real person, and it does not record messages made to deceive.</p><p>It does not picture real people, known characters or logos of others, sexual content, or fake documents. When it declines, you get your money back.</p><p>Each file carries a note that AI made it, which photo apps and platforms can read.</p></Q>
         <Q q="What is the free token check?"><p><Link href="/check">Paste an address</Link>, or a name, and you see within seconds what could cost you money: copies with the same name, traps and taxes in the contract, large holders and thin pools. It needs no wallet and no account.</p><p>It is worked out from public sources without an AI model. It is not advice, and a token without a warning can still lose all its value.</p></Q>
         <Q q="What are the ready-made packages?"><p><Link href="/start">Forms</Link> for things many people need: opening a business, applying for a job, inviting people, selling a house or a car, launching a project. Each has a plan and one price. You can leave parts out, and nothing starts before you press Start.</p></Q>
@@ -69,14 +71,14 @@ export function Help({ signedIn, free, email, x }) {
       </div>
       <div className="hf" id="write">
         <h2 style={{ fontSize: 30, lineHeight: 1.12 }}>Write to us</h2>
-        {state === 'sent' ? <div role="status" style={{ marginTop: 14, color: 'var(--sf)', display: 'grid', gap: 16, justifyItems: 'start' }}><p>Thank you, we have your message. {signedIn ? 'The answer will show here, and in Telegram or Discord if you connected one.' : 'We answer by email.'}</p><button className="pill q" type="button" onClick={() => setState('')}>Write another</button></div>
+        {state === 'sent' ? <div role="status" style={{ marginTop: 14, color: 'var(--sf)', display: 'grid', gap: 16, justifyItems: 'start' }}><p>Thank you, we have your message.{signedIn && ' The answer will show here, and in Telegram or Discord if you connected one.'}</p>{!signedIn && <KeepLink path={'/answer/' + key} />}<button className="pill q" type="button" onClick={() => setState('')}>Write another</button></div>
           : <form onSubmit={send} style={{ display: 'grid', gap: 14, marginTop: 16 }}>
-            {!signedIn && <div><label htmlFor="hc" style={{ display: 'block', marginBottom: 6, fontSize: 16 }}>Your email</label><input id="hc" className="hi2" type="email" autoComplete="email" maxLength={120} required value={contact} onChange={(e) => setContact(e.target.value)} /></div>}
             <div><label htmlFor="ht" style={{ display: 'block', marginBottom: 6, fontSize: 16 }}>What happened?</label><textarea id="ht" className="hi2" rows={6} maxLength={3000} required value={text} onChange={(e) => setText(e.target.value)} placeholder="For a payment, add the transaction link." style={{ display: 'block', resize: 'vertical', lineHeight: 1.5 }} /></div>
             <p style={{ fontSize: 15, color: 'var(--mu)' }}>Never send a recovery phrase, private key or password. We do not ask for them.</p>
             {err && <p role="alert" style={{ color: '#A3431B', fontSize: 16 }}>{err}</p>}
             <button className="pill" type="submit" disabled={state === 'sending' || text.trim().length < 5}>{state === 'sending' ? 'Sending' : 'Send'}</button></form>}
         {(email || x) && <p style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--ln)', fontSize: 16, color: 'var(--sf)' }}>{email && <a href={'mailto:' + email}>{email}</a>}{email && x && <br />}{x && <a href={'https://x.com/' + x} target="_blank" rel="noopener noreferrer">@{x} on X</a>}</p>}
+        {here.length > 0 && state !== 'sent' && <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--ln)', display: 'grid', gap: 10, fontSize: 16 }}><p style={{ color: 'var(--mu)' }}>Sent from this browser</p>{here.map((m) => <Link key={m.key} href={'/answer/' + m.key} style={{ color: 'inherit', textUnderlineOffset: 3, overflowWrap: 'anywhere' }}>{m.text}</Link>)}</div>}
         {mine.length > 0 && <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--ln)', display: 'grid', gap: 18 }}>{mine.map((l) => <div key={l.id} style={{ fontSize: 16, overflowWrap: 'anywhere' }}><p style={{ color: 'var(--mu)', whiteSpace: 'pre-wrap' }}>{l.text}</p><p style={{ marginTop: 6, whiteSpace: 'pre-wrap', color: l.answer ? 'var(--tx)' : 'var(--mu)' }}>{l.answer ?? 'Not answered yet.'}</p></div>)}</div>}
       </div>
     </div>

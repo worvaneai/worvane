@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { api } from '../shared/bits';
 import { Bar } from '../shared/Bar';
+import { KeepLink, keepSent } from './Reply';
 
 const CSS = `
 .rp1{max-width:680px;margin:0 auto;padding:clamp(48px,7vw,104px) 24px 110px;box-sizing:border-box;font-size:18px;line-height:1.5}.day{min-height:100vh;min-height:100dvh}.rp1 a{color:inherit}.rp1 p{margin:0;text-wrap:pretty}.rp1 h1{font-size:clamp(44px,6.6vw,84px);line-height:1;letter-spacing:-.042em;font-weight:480;margin:0}
@@ -14,7 +15,7 @@ export function Report({ slug, title, reasons, page }) {
   const [site, setSite] = useState(slug);
   const [reason, setReason] = useState('');
   const [text, setText] = useState('');
-  const [contact, setContact] = useState('');
+  const [key, setKey] = useState('');
   const [state, setState] = useState('');
   const [err, setErr] = useState('');
   const send = async (e) => {
@@ -22,17 +23,16 @@ export function Report({ slug, title, reasons, page }) {
     setErr(''); setState('sending');
     // A whole address works too: its last part, or its first when every site has one of its own.
     const r = site.trim().match(/\/r\/([\w-]+)/), m = r ?? site.trim().match(/\/s\/([\w-]+)/) ?? site.trim().match(/^(?:https?:\/\/)?([\w-]+)/);
-    try { await api('report', 'POST', { site: m?.[1] ?? '', page: page || !!r, reason, text, contact }); setState('sent'); } catch (x) { setErr(x.message); setState(''); }
+    try { const a = await api('report', 'POST', { site: m?.[1] ?? '', page: page || !!r, reason, text }); setKey(a.key); keepSent(a.key, 'Report: ' + (title || site.trim())); setState('sent'); } catch (x) { setErr(x.message); setState(''); }
   };
   return <div className="day"><style dangerouslySetInnerHTML={{ __html: CSS }} /><Bar to="/" label="What is Worvane?" /><main className="rp1">
-    {state === 'sent' ? <div role="status"><h1>Thank you</h1><p style={{ marginTop: 22, color: 'var(--sf)' }}>The {page ? 'page' : 'site'} is being checked again now, and a person will look at your report.{contact && ' We write to you when that is done.'}</p><p style={{ marginTop: 14, color: 'var(--sf)' }}>If you typed a password or card number into it, change the password or call your bank now.</p></div>
+    {state === 'sent' ? <div role="status"><h1>Thank you</h1><p style={{ marginTop: 22, color: 'var(--sf)' }}>The {page ? 'page' : 'site'} is being checked again now, and a person will look at your report.</p><KeepLink path={'/answer/' + key} /><p style={{ marginTop: 26, color: 'var(--sf)' }}>If you typed a password or card number into it, change the password or call your bank now.</p></div>
       : <form onSubmit={send}><h1>Report a {page ? 'page' : 'site'}</h1><p style={{ marginTop: 20, color: 'var(--mu)' }}>{title ? <>“{title}” was made by a user of Worvane, not by us.</> : 'Sites made with Worvane belong to our users. Tell us when one breaks the rules.'}</p>
         {!slug && <div style={{ marginTop: 36 }}><label className="lb" htmlFor="rs">Address of the site or page</label><input id="rs" className="fi" required maxLength={200} autoCapitalize="none" spellCheck="false" value={site} onChange={(e) => setSite(e.target.value)} /></div>}
         <fieldset><legend>What is wrong?</legend>{reasons.map(([k, n]) => <label key={k} className="ch"><input type="radio" name="reason" required checked={reason === k} onChange={() => setReason(k)} />{n}</label>)}</fieldset>
         <div style={{ marginTop: 34 }}><label className="lb" htmlFor="rt">What should we know? <span style={{ fontWeight: 400, color: 'var(--mu)' }}>If you like</span></label><textarea id="rt" className="fi" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} style={{ resize: 'vertical' }} /></div>
-        <div style={{ marginTop: 24 }}><label className="lb" htmlFor="rc">Your email <span style={{ fontWeight: 400, color: 'var(--mu)' }}>If you want an answer</span></label><input id="rc" className="fi" type="email" autoComplete="email" maxLength={120} value={contact} onChange={(e) => setContact(e.target.value)} /></div>
         {err && <p role="alert" style={{ color: '#A3431B', marginTop: 18 }}>{err}</p>}
         <button className="pill" type="submit" disabled={state === 'sending' || !reason} style={{ marginTop: 28 }}>{state === 'sending' ? 'Sending' : 'Send report'}</button>
-        <p style={{ marginTop: 26, fontSize: 16, color: 'var(--mu)' }}>The maker of the {page ? 'page' : 'site'} does not learn who reported it. For anything else, use the <Link href="/help" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Help page</Link>.</p></form>}
+        <p style={{ marginTop: 26, fontSize: 16, color: 'var(--mu)' }}>The maker of the {page ? 'page' : 'site'} does not learn that it was you, and you get a link where our answer comes. For anything else, use the <Link href="/help" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Help page</Link>.</p></form>}
   </main></div>;
 }
