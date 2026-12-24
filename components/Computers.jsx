@@ -1,8 +1,9 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { AGENTS, CPU_HOUR, SIZES } from '@/lib/machines';
-import { PAGE, Room } from './House';
+import { Room } from './House';
+import { Session } from './Session';
 import { End, Page, usd, useNarrow } from './Site';
 
 const CSS = `
@@ -23,29 +24,6 @@ function Cabinet({ cpus }) {
   const n = cpus / 2, h = 62, H = n * h + 34;
   return <svg viewBox={`-2 -14 200 ${H + 16}`} aria-hidden="true"><path className="ink" d={`M0 0L16-12H196V${H - 26}L180 ${H - 12}z`} /><path className="ink" d={`M180 0L196-12V${H - 26}L180 ${H - 12}z`} /><path className="ink" d={`M0 0H180V${H - 12}H0z`} />{Array.from({ length: n }, (_, i) => <g key={i} transform={`translate(10 ${10 + i * h})`}><path className="ink" d="M0 0H160V52H0z" /><circle className="lp" cx="18" cy="26" r="6.500" /><circle className="lp" cx="38" cy="26" r="6.500" />{[0, 1, 2, 3, 4].map((k) => <path key={k} className="th" d={`M62 ${12 + k * 7}H146`} />)}</g>)}<path className="ink" d={`M14 ${H - 12}h22v10H14zM144 ${H - 12}h22v10h-22z`} /></svg>;
 }
-/** What was really typed, and what came back. */
-const SAID = [['nproc', '2'], ['echo keep > note.txt'], null, ['nproc', '8'], ['cat note.txt', 'keep']];
-const LONG = 86;
-function Session() {
-  const [t, setT] = useState(LONG);
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    setT(0);
-    const i = setInterval(() => document.hidden || setT((x) => (x > LONG + 60 ? 0 : x + 1)), 90);
-    return () => clearInterval(i);
-  }, []);
-  // Each line is typed, its answer comes at once, and then there is a short wait.
-  let at = 6, y = 0, big = false, off = false; const rows = [];
-  for (const s of SAID) {
-    if (!s) { if (t >= at && t < at + 16) off = true; if (t >= at + 16) { big = true; rows.length = 0; y = 0; } at += 22; continue; }
-    const [say, back] = s;
-    if (t >= at) { rows.push([say.slice(0, t - at), y, '#F1F1EF']); y += 24; }
-    at += say.length + 3;
-    if (back && t >= at) { rows.push([back, y, '#F0B48C']); y += 24; }
-    if (back) at += 5;
-  }
-  return <svg {...PAGE}><path fill="#0E1116" d="M0-20h320v220H0z" />{off ? <text x="160" y="94" fontSize="15" textAnchor="middle" fill="#77808E">Off</text> : <><text x="18" y="31" fontSize="13" fill="#8C94A1">{big ? 'Large, 16 GB' : 'Small, 4 GB'}</text><path d="M0 44h320" stroke="#2A303B" />{rows.map(([s, b, c], i) => <text key={i} x="18" y={70 + b} fontSize="15.500" fill={c} style={{ fontFamily: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' }}>{c === '#F1F1EF' ? '$ ' : ''}{s}</text>)}</>}</svg>;
-}
 const List = ({ t, x }) => <div><h3>{t}</h3><ul className="ls">{x.map((y) => <li key={y}>{y}</li>)}</ul></div>;
 
 export function Computers({ signedIn }) {
@@ -53,7 +31,7 @@ export function Computers({ signedIn }) {
   const to = (o) => '/app/computer?' + new URLSearchParams({ size, ...o });
   return <Page signedIn={signedIn} at="/computers" css={CSS}>
     <section className="rl1 cph"><h1>Close the laptop,<br /><span className="it">it keeps going</span></h1><p className="lead">A cloud computer of your own, with the agent you like to work with. Tell it to stay on, and it works through the night. You pay only while it is on.</p></section>
-    <section className="bt"><Room id="builder" eager ratio={m ? 1.06 : 2.35} fill={m ? .72 : .33} up={m ? .5 : .54} label="Your computer"><Session /></Room><div className="rl1 cap"><span>A real one, on December 24, 2026: made as Small, switched off, back on as Large. The note is still there.</span></div></section>
+    <section className="bt"><Room id="own" eager ratio={m ? 1.06 : 2.35} fill={m ? .72 : .33} up={m ? .5 : .54} label="Your computer"><Session /></Room><div className="rl1 cap"><span>A real one, on December 24, 2026: made as Small, switched off, back on as Large. The note is still there.</span></div></section>
     <div className="day"><section className="bt"><div className="rl1"><div className="ttl"><h2>Two lamps or eight,<br /><span className="it">you choose</span></h2><p className="lead" style={{ marginTop: 22 }}>Each lamp is a processor. Choose again every time you switch it on.</p></div>
       <div className="rck bt" role="radiogroup" aria-label="Size">{Object.entries(SIZES).map(([k, s]) => <label key={k}><input type="radio" name="size" value={k} checked={size === k} onChange={() => setSize(k)} /><div className="mch"><Cabinet cpus={s.cpus} /></div><h3>{s.name}<span>{usd(s.hour)} an hour</span></h3><p>{s.cpus} processors, {s.gb} GB of memory</p><p>{s.for}</p></label>)}
         <div className="bil"><span>A month of {z.name}</span><b aria-live="polite">${month < 100 ? month.toFixed(2) : Math.round(month)}</b><label htmlFor="hrs"><span>Hours a day it is on</span><span>{h === 24 ? 'All day' : h}</span></label><input id="hrs" type="range" min="1" max="24" value={h} onChange={(e) => setH(+e.target.value)} style={{ '--v': ((h - 1) / 23) * 100 + '%' }} /><small>Work comes on top: {usd(CPU_HOUR)} for each hour a processor is busy. While an agent waits for its model, they mostly are not.</small><span className="sp" /><Link className="pl" href={to({})}>Make this computer</Link></div></div></div></section></div>
