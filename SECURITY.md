@@ -3,7 +3,7 @@
 Please do not open a public issue for something that could hurt people who use Worvane.
 
 1. Use **Security, then Report a vulnerability** on this repository, if you see that button.
-2. Otherwise write through the [Help page](https://worvane.xyz/help). Say that it is about security, and leave out the details until we answer.
+2. Otherwise write to [@worvane](https://x.com/worvane) on X, or through the [Help page](https://worvane.xyz/help). Say that it is about security, and leave out the details until we answer.
 
 Tell us what you did, what happened, and what somebody could gain from it. A few lines are enough.
 

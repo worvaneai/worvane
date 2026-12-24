@@ -50,6 +50,10 @@
     },
     "jayson": {
       "uuid": "^11.1.1"
-    }
+    },
+    "@reown/appkit": {
+      "semver": "^7.8.6"
+    },
+    "es-toolkit": "^1.54.0"
   }
 }

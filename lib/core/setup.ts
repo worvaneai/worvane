@@ -1,3 +1,4 @@
+import { X } from '../../components/shared/us';
 import { evmAccount, solKey } from '../money/chain';
 import { IMAGE } from '../computers/image';
 import { q } from './db';
@@ -35,7 +36,7 @@ export async function setup(): Promise<Item[]> {
     item('Computers', !!image, 'The lasting image is built.', 'The lasting image is not built yet. The schedule does that by itself.'),
     item('Address', /^https:\/\/[^/]+\.[^/]+\/?$/.test(site), site, 'Set SITE_URL to your domain, such as https://worvane.xyz.', !!site),
     item('Who runs it', has('LEGAL_NAME', 'LEGAL_ADDRESS', 'LEGAL_LAW'), `${e.LEGAL_NAME}, law of ${e.LEGAL_LAW}`, 'Set LEGAL_NAME, LEGAL_ADDRESS and LEGAL_LAW. Terms and Privacy show them.'),
-    item('Contact', has('CONTACT_EMAIL') || has('CONTACT_X'), e.CONTACT_EMAIL || e.CONTACT_X || '', 'Set CONTACT_X to the name of your X account, or CONTACT_EMAIL. People need a way to reach you.'),
+    item('Contact', true, e.CONTACT_EMAIL || '@' + (e.CONTACT_X?.replace(/^@/, '') || X), ''),
     wallet('Payments with ETH, USDC, USDT, USDG', 'PAY_KEY_EVM', 'TREASURY_EVM', () => evmAccount().address, (s) => isAddress(s)),
     wallet('Payments with SOL', 'PAY_KEY_SOL', 'TREASURY_SOL', () => solKey().publicKey.toBase58(), (s) => { try { return !!new PublicKey(s); } catch { return false; } }),
     item('Buying AI credit', has('OPENROUTER_MANAGEMENT_KEY'), 'The key is set.', 'Set OPENROUTER_MANAGEMENT_KEY.'),

@@ -4,7 +4,7 @@ You type one sentence. A worker reads it, tells you the price, does the job on a
 
 There are eight workers. Each has one kind of work, one room and one price. This repository is the whole house: the site, the workers, the computers they work on, the money, and the contract that keeps the receipts.
 
-[worvane.xyz](https://worvane.xyz)
+[worvane.xyz](https://worvane.xyz), and [@worvane](https://x.com/worvane) on X
 
 ![The Worvane house in cross section. Every room carries the name of the folder that lives in it.](docs/img/house.jpg)
 
@@ -85,5 +85,7 @@ npm run receipt -- 3            # checks receipt number 3 against Robinhood Chai
 ## Where things stand
 
 Worvane is finished enough to use and not yet open to everyone. The payment path has been run end to end on a local chain, and the contract has 83 lines so that one evening is enough to read it. No outside firm has audited any of this. [SECURITY.md](SECURITY.md) says how to tell us about a problem.
+
+The contract is under the MIT licence, and the fonts under [their own](public/fonts/OFL.txt). Everything else has no licence yet: read it, learn from it, and ask before you use it. Logos of networks, coins and apps belong to their owners.
 
 Built on Robinhood Chain.

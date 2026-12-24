@@ -1,3 +1,4 @@
+import { X } from '@/components/shared/us';
 import './globals.css';
 
 export const metadata = {
@@ -5,7 +6,7 @@ export const metadata = {
   title: { default: 'Worvane: AI workers, paid by the task', template: '%s | Worvane' },
   description: 'AI workers research, write, watch, chart, build websites and make videos for you, each at a price you see first. No subscription.',
   openGraph: { type: 'website', siteName: 'Worvane', title: 'Hire AI workers by the task', description: 'No subscription. From $0.02 a task, with a cloud computer included.' },
-  twitter: { card: 'summary_large_image' },
+  twitter: { card: 'summary_large_image', site: '@' + X, creator: '@' + X },
 };
 export const viewport = { themeColor: '#12151B', width: 'device-width', initialScale: 1 };
 
