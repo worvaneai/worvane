@@ -24,6 +24,8 @@ export const CREW_CSS = `
 `;
 const Range = ({ name, a, b }) => <div><span>{name}<b style={{ fontWeight: 500, whiteSpace: 'nowrap' }}>${a} to ${b}</b></span><u style={{ '--a': ((a - 12) / 16) * 100 + '%', '--b': (1 - (b - 12) / 16) * 100 + '%' }} /></div>;
 
+const Pic = ({ n, ...p }) => <picture><source type="image/avif" srcSet={`/a/crew/${n}.avif`} /><img src={`/a/crew/${n}.webp`} alt="" loading="lazy" fetchPriority="low" {...p} /></picture>;
+
 export function Crew({ start }) {
   const box = useRef(null), see = useRef(null), film = useRef(null), [go, setGo] = useState(false), [t, setT] = useState(ALL), [pick, setPick] = useState(null), [h, setH] = useState(0);
   // The clock runs once, when the section is on the screen. Without scripts, or with less motion, all is there from the start.
@@ -39,10 +41,10 @@ export function Crew({ start }) {
   const show = [
     <div className="crp" key="0"><h3>A 12 oz bag in Portland</h3><div className="rgx"><Range name="On subscription" a={16} b={22} /><Range name="One time" a={22} b={24} /></div><p>Only one of these prices stood on the roaster’s own page. The rest come from search results.</p></div>,
     <div className="crp" key="1"><div className="ww"><h3>Night Ferry</h3><p style={{ fontSize: 'clamp(18px,1.6vw,23px)', color: '#1A1F28' }}>Coffee for the people who work nights.</p><h4>Made for the late shift</h4><p>Your shift does not end when the sun comes up. Night Ferry is for the people who keep things going after dark, and for the ones who come home as the city goes quiet.</p></div></div>,
-    <div key="2"><img src="/a/crew/wide.webp" alt="" loading="lazy" style={{ objectPosition: '80% 50%' }} /></div>,
-    <div key="3"><img src="/a/crew/tall.webp" alt="" loading="lazy" style={{ objectPosition: '50% 24%' }} /></div>,
+    <div key="2"><Pic n="wide" style={{ objectPosition: '80% 50%' }} /></div>,
+    <div key="3"><Pic n="tall" style={{ objectPosition: '50% 24%' }} /></div>,
     <div key="4"><video ref={film} src={go ? '/a/crew/film.mp4' : undefined} poster="/a/crew/film.webp" muted loop playsInline preload="none" /></div>,
-    <div key="5"><img className="sit" data-go={go && at === 5 && h > 0} src="/a/crew/site.webp" width="1280" height="2573" alt="The Night Ferry site that the team made" loading="lazy" style={{ '--h': h + 'px' }} /></div>,
+    <div key="5"><Pic n="site" className="sit" data-go={go && at === 5 && h > 0} width="1280" height="2573" alt="The Night Ferry site that the team made" style={{ '--h': h + 'px' }} /></div>,
   ];
   return <section id="team" ref={box} aria-label="The team"><div className="rl1"><div className="ttl crt"><h2>One sentence,<br /><span className="it">the whole house</span></h2><p className="nw">“{ASK}”</p></div>
     <div className="crw"><div className="crs" ref={see}>{show.map((x, i) => <div key={i} className={x.props.className} data-on={i === at} aria-hidden={i !== at}>{x.props.children}</div>)}</div>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Ic, Mark, P, api } from './bits';
 import { AGENTS, CPU_HOUR, SIZES, isAgent, isSize } from '@/lib/machines';
 import { LiveScreen } from './Computer';
+import { Pic } from './House';
 
 const Terminal = dynamic(() => import('./Terminal').then((m) => m.Terminal), { ssr: false });
 const CSS = `
@@ -69,7 +70,7 @@ export function Desk({ load: reload }) {
   const problem = err && <p className="err" role="alert" style={{ marginTop: 14 }}>{err.message}{err.code === 'balance' && <> <Link href="/app/balance">Add money</Link></>}</p>;
 
   if (!on) return <div className="pg"><style dangerouslySetInnerHTML={{ __html: CSS }} /><h1>Your computer</h1><p className="ld">A cloud computer of your own. It keeps your files, programs and sign-ins, also when it is off.</p>
-    <div className={'scr' + (c.status === 'starting' ? ' up' : '')}><img src="/h/workshop.webp" alt="" style={{ mixBlendMode: 'screen', objectPosition: '50% 30%' }} /><div className="on"><div role="status"><div className="st">{{ none: 'Not made yet', off: 'Off', starting: 'Switching on', stopping: 'Switching off' }[c.status]}</div><p style={{ marginTop: 14, color: '#D5D9E0', fontSize: 18 }}>{c.status === 'starting' ? 'The first time takes about a minute.' : c.status === 'stopping' ? 'Saving everything first. This takes a few seconds.' : c.note ?? (c.status === 'none' ? 'Choose a size. It is ready in about a minute.' : 'Everything on it is saved.')}</p></div>
+    <div className={'scr' + (c.status === 'starting' ? ' up' : '')}><Pic f="workshop" style={{ mixBlendMode: 'screen', objectPosition: '50% 30%' }} /><div className="on"><div role="status"><div className="st">{{ none: 'Not made yet', off: 'Off', starting: 'Switching on', stopping: 'Switching off' }[c.status]}</div><p style={{ marginTop: 14, color: '#D5D9E0', fontSize: 18 }}>{c.status === 'starting' ? 'The first time takes about a minute.' : c.status === 'stopping' ? 'Saving everything first. This takes a few seconds.' : c.note ?? (c.status === 'none' ? 'Choose a size. It is ready in about a minute.' : 'Everything on it is saved.')}</p></div>
       <button className="b btn" disabled={moving} onClick={() => act('POST', { on: true, size: pick })} style={{ height: 54, padding: '0 28px', fontSize: 18 }}>{moving && <Mark size={19} turn color="currentColor" />}{moving ? 'One moment' : c.status === 'none' ? 'Make my computer' : 'Switch on'}</button></div></div>{problem}
     <div className="szs" role="radiogroup" aria-label="Size">{Object.entries(SIZES).map(([k, z]) => <label key={k}><input type="radio" name="size" checked={pick === k} disabled={moving} onChange={() => setSize(k)} /><b>{z.name}<span className="num">{usd(z.hour)} an hour</span></b><i>{z.cpus} processors, {z.gb} GB memory</i><i>{z.for}</i></label>)}</div>
     <p className="mu" style={{ marginTop: 22, maxWidth: 560 }}>{usd(box.hour)} for each hour it is on, plus {usd(CPU_HOUR)} for each hour a processor works. Nothing while it is off. It switches itself off 30 minutes after you leave, unless you keep it on.{c.status === 'off' ? ' You can change the size every time you switch it on, and everything on it stays.' : ''}</p>

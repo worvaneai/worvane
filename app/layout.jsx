@@ -14,6 +14,7 @@ export default function Layout({ children }) {
     <html lang="en">
       <head>
         <link rel="preload" href="/fonts/schib.woff2" as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href="/fonts/news-i.woff2" as="font" type="font/woff2" crossOrigin="" />
       </head>
       <body>{children}</body>
     </html>
