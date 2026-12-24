@@ -1,12 +1,10 @@
 import { createHmac } from 'node:crypto';
 import { q, type Q } from './db';
-import { addMoney } from './money';
+import { FREE, FREE_LABEL, addMoney } from './money';
 import { markKey } from './secret';
 
-/** Enough for one task by any worker except Builder and Studio. */
-export const FREE = 80_000;
-export const FREE_LABEL = 'First task, on us';
-const perDay = () => Math.max(0, Math.floor(Number(process.env.FREE_TASKS_DAY ?? 25)) || 0);
+export { FREE };
+const perDay = () => Math.max(0, Math.floor(Number(process.env.FREE_TASKS_DAY ?? 10)) || 0);
 const PER_NET = 2;
 
 /** A mark that says "had one already" and does not show who. It stays when the account is deleted. */
@@ -27,7 +25,7 @@ export async function freeLeft() {
   const [r] = await q(`select count(*)::int as n from freed where at > now() - interval '1 day'`);
   return Math.max(0, perDay() - r.n);
 }
-/** The first task for a new account: once per sign-in, twice a day per network, and so many a day in all. */
+/** $1 to try three tasks with, for a new account: once per sign-in, twice a day per network, and so many a day in all. */
 export async function giveFree(t: Q, userId: string, kind: string, value: string, ip: string) {
   if (!perDay()) return false;
   await t('select pg_advisory_xact_lock(727002)');
@@ -35,10 +33,13 @@ export async function giveFree(t: Q, userId: string, kind: string, value: string
   const [r] = await t(`select count(*)::int as n, count(*) filter (where net = $1)::int as mine from freed where at > now() - interval '1 day'`, [from]);
   if (r.n >= perDay() || r.mine >= PER_NET) return false;
   const [ok] = await t('insert into freed (who, net) values ($1, $2) on conflict (who) do nothing returning who', [mark(same(kind, value)), from]);
-  if (ok) await addMoney(t, userId, FREE, FREE_LABEL, 'free:' + userId);
+  if (ok) {
+    await t('insert into trials (user_id) values ($1) on conflict do nothing', [userId]);
+    await addMoney(t, userId, FREE, FREE_LABEL, 'free:' + userId);
+  }
   return !!ok;
 }
-/** A sign-in that was added to an account cannot start a new one for another free task. */
+/** A sign-in that was added to an account cannot start a new one for more free credit. */
 export const noFree = (t: Q, kind: string, value: string) => t(`insert into freed (who, at) values ($1, now() - interval '2 days') on conflict (who) do nothing`, [mark(same(kind, value))]);
-/** Whether any money of this account was more than the free task. */
+/** Whether any money of this account was more than the free credit. */
 export const paidOnce = async (userId: string) => !!(await q(`select 1 from ledger where user_id = $1 and micros > 0 and ref not like 'free:%' and ref not like 'back:%' and ref not like 'x402:%' limit 1`, [userId])).length;

@@ -22,7 +22,7 @@ Tests: `CHROME=<path to chromium> npm test`. They use a local browser, a local t
 | `DOOR` | until it is open | A random text of 16 letters or more. The link is `SITE_URL/in/DOOR` |
 | `SITES_URL` | for public sites | A second address, such as https://worvane-sites.vercel.app, where sites made by Builder live |
 | `STARTER_CREDIT_USD` | no | Credit for a new account, 0 when absent |
-| `FREE_TASKS_DAY` | no | New accounts per day that get one free task ($0.08 of balance), 25 when absent, 0 for none. Not given while `STARTER_CREDIT_USD` is set |
+| `FREE_TASKS_DAY` | no | New accounts per day that get $1 for three tasks, 10 when absent, 0 for none. Not given while `STARTER_CREDIT_USD` is set |
 | `CONTACT_EMAIL`, `CONTACT_X` | no | Shown on the Help page |
 | `DAILY_CAP_USD` | no | Most that all tasks may use in AI and computers per day, 20 when absent. A number saved on the owner page goes first |
 | `OWNER` | no | Your wallet address or email. Opens /app/owner: questions, problems, money. Problems and questions also go to the owner's Telegram, Discord or email |

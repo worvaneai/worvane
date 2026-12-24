@@ -38,7 +38,7 @@ export async function deskView(userId: string) {
 
 /** Marks the computer as starting. The start itself takes a while and runs after the answer. */
 export async function turnOn(userId: string) {
-  if (!(await paidOnce(userId))) throw new Say('The free task does not cover a computer. Add to your balance first.', 402, 'balance');
+  if (!(await paidOnce(userId))) throw new Say('The free credit does not cover a computer. Add to your balance first.', 402, 'balance');
   const [c] = await q(
     `insert into desks (user_id, status, changed_at) values ($1, 'starting', now())
      on conflict (user_id) do update set status = 'starting', changed_at = now(), note = null where desks.status = 'off' or (desks.status in ('starting', 'stopping') and desks.changed_at < now() - interval '10 minutes') returning user_id`,

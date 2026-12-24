@@ -15,7 +15,7 @@ import { Say, newId } from './http';
 import { ensureImage } from './image';
 import { flow } from './flow';
 import { QUICK_MIN, findCoin, findToken, linkOf, lookQuick, short, tokensOpen, type Quick, type QuickSeen } from './onchain';
-import { charge, refund } from './money';
+import { charge, refund, closeTrial, trialView } from './money';
 import { checkOrders } from './pay';
 import { tendDiscord } from './discord';
 import { notify, tendTelegram } from './notify';
@@ -128,7 +128,7 @@ export async function startTask(userId: string, worker: string, ask: string, x: 
     if (n.n >= 20) throw new Say('You already have 20 scheduled tasks. Switch one off first.');
   }
   await tx(async (t) => {
-    await charge(t, userId, price, title, run);
+    await charge(t, userId, price, title, run, x.via === 'agent' ? undefined : id);
     await t(`insert into tasks (id, user_id, worker, title, status, via) values ($1, $2, $3, $4, 'working', $5)`, [id, userId, worker, title, x.via ?? 'web']);
     await t(`insert into runs (id, task_id, ask, status, price, job, opts, busy_until) values ($1, $2, $3, 'working', $4, $5::jsonb, $6::jsonb, now() + interval '7 minutes')`, [run, id, ask, price, team ? JSON.stringify({ team: true, parts: team.parts }) : big ? '{"parts": []}' : null, shot ? JSON.stringify({ shot }) : null]);
     await attach(t, userId, id, run, worker === 'monitor' ? [] : (x.files ?? []), worker);
@@ -166,7 +166,7 @@ export async function replyTask(userId: string, id: string, ask: string, files: 
   await underDailyCap(price);
   const run = newId();
   await tx(async (t) => {
-    await charge(t, userId, price, titleOf(ask), run);
+    await charge(t, userId, price, titleOf(ask), run, id);
     const [free] = await t(`update tasks set status = 'working', updated_at = now() where id = $1 and status <> 'working' returning id`, [id]);
     if (!free) throw new Say('Wait until this answer is finished.');
     await t(`insert into runs (id, task_id, ask, status, price, opts) values ($1, $2, $3, 'working', $4, $5::jsonb)`, [run, id, ask, price, shot || task.worker === 'team' ? JSON.stringify({ ...(shot && { shot }), ...(task.worker === 'team' && { who }) }) : null]);
@@ -178,6 +178,8 @@ export async function replyTask(userId: string, id: string, ask: string, files: 
 /** Closes a run once. A run that failed is paid back in full. */
 export async function finish(userId: string, taskId: string, runId: string, r: { answer: string; error?: string; usd: number; /** Micro-dollars for parts of a team that did not work out. */ back?: number }, status?: string): Promise<boolean> {
   return tx(async (t) => {
+    // The same order of locks as when a task starts.
+    await t('select id from users where id = $1 for update', [userId]);
     const ok = !!r.answer && !r.error;
     const [run] = await t(`update runs set status = $2, answer = $3, error = $4, cost_usd = cost_usd + $5, live = null, done_at = now() where id = $1 and status = 'working' returning price::float8 as price, ask, cost_usd::float8 as cost, extract(epoch from now() - created_at)::int as s, (select worker from tasks where id = task_id) as worker`, [runId, ok ? 'done' : 'failed', r.answer, r.error ?? null, r.usd]);
     if (!run) return false;
@@ -189,6 +191,7 @@ export async function finish(userId: string, taskId: string, runId: string, r: {
       await t(`update approvals set status = 'rejected', result = 'The task did not finish.', done_at = now() where run_id = $1 and status = 'waiting'`, [runId]);
     } else if (r.back) await refund(t, userId, r.back, titleOf(run.ask), runId);
     await settle(t, taskId, ok ? status : 'failed');
+    await closeTrial(t, userId, taskId, ok);
     return true;
   });
 }
@@ -606,7 +609,7 @@ async function look(w: Row) {
     const until = iso(Date.now() + DAY);
     try {
       await tx(async (t) => {
-        await charge(t, w.user_id, WORKERS.monitor.micros, w.title, `watch:${w.task_id}:${until}`);
+        await charge(t, w.user_id, WORKERS.monitor.micros, w.title, `watch:${w.task_id}:${until}`, w.task_id);
         await t('update watches set paid_until = $2 where task_id = $1', [w.task_id, until]);
       });
     } catch (e) {
@@ -716,7 +719,8 @@ export const siteNotice = async (): Promise<string | null> => (await q(`select v
 /** A name to show for an account whose owner gave none: the start and end of its wallet, or its email. */
 const shortWay = (v?: string) => (!v ? '' : v.includes('@') || v.length < 20 ? v : v.slice(0, 6) + '...' + v.slice(-4));
 export async function overview(userId: string) {
-  const [[notice], [money], tasks, watches, plans, approvals, files, workers, ledger, memory, week, on, mail, [ways], bill] = await Promise.all([
+  const [trial, [notice], [money], tasks, watches, plans, approvals, files, workers, ledger, memory, week, on, mail, [ways], bill] = await Promise.all([
+    trialView(q, userId),
     q(`select value from settings where key = 'notice'`),
     q('select coalesce(sum(micros), 0)::float8 as n from ledger where user_id = $1', [userId]),
     q(`select t.id, t.worker, t.title, t.status, t.unread, t.updated_at, coalesce(-(select sum(l.micros) from ledger l where l.user_id = t.user_id and (l.ref in (select r.id from runs r where r.task_id = t.id) or l.ref in (select 'back:' || r.id from runs r where r.task_id = t.id) or l.ref like 'watch:' || t.id || ':%')), 0)::float8 as spent,
@@ -732,7 +736,7 @@ export async function overview(userId: string) {
     q('select id, name, about, uses from workers where user_id = $1 order by at', [userId]),
     q('select id::int as id, micros::float8 as micros, label, at from ledger where user_id = $1 order by id desc limit 30', [userId]),
     q('select id, line from memory where user_id = $1 order by at', [userId]),
-    q(`select at, micros::float8 as micros from ledger where user_id = $1 and at > now() - interval '7 days' and ((micros < 0 and ref not like 'out:%') or ref like 'back:%')`, [userId]),
+    q(`select at, micros::float8 as micros from ledger where user_id = $1 and at > now() - interval '7 days' and ((micros < 0 and ref !~ '^(out|freeend):') or ref like 'back:%')`, [userId]),
     q('select app from apps where user_id = $1 and is_on', [userId]),
     appOpen('gmail', userId),
     q('select count(*)::int as n, (array_agg(value order by at))[1] as who from identities where user_id = $1', [userId]),
@@ -740,10 +744,10 @@ export async function overview(userId: string) {
     q(`select case when l.ref like 'desk:%' then 'computer' else coalesce(t.worker, 'gone') end as worker, count(*) filter (where l.micros < 0)::int - count(*) filter (where l.micros > 0)::int as n, -sum(l.micros)::float8 as micros
        from ledger l left join runs r on r.id = case when l.ref like 'back:%' then substr(l.ref, 6) else l.ref end
        left join tasks t on t.id = coalesce(r.task_id, case when l.ref like 'watch:%' then split_part(l.ref, ':', 2) end)
-       where l.user_id = $1 and ((l.micros < 0 and l.ref not like 'out:%') or l.ref like 'back:%') and l.at >= (select date_trunc('month', now() at time zone tz) at time zone tz from users where id = $1)
+       where l.user_id = $1 and ((l.micros < 0 and l.ref !~ '^(out|freeend):') or l.ref like 'back:%') and l.at >= (select date_trunc('month', now() at time zone tz) at time zone tz from users where id = $1)
        group by 1 having sum(l.micros) < 0 order by 3 desc`, [userId]),
   ]);
-  return { ways: ways.n as number, who: shortWay(ways.who), apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, tz: p.tz, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week, bill };
+  return { trial, ways: ways.n as number, who: shortWay(ways.who), apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, tz: p.tz, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week, bill };
 }
 
 export async function taskView(userId: string, id: string) {

@@ -45,6 +45,7 @@ create index if not exists plans_due on plans (next_at) where is_on;
 create table if not exists chats (kind text not null, chat text not null, user_id text not null references users(id) on delete cascade, reach boolean not null default true, at timestamptz not null default now(), primary key (kind, chat));
 create table if not exists payouts (id text primary key, user_id text references users(id) on delete set null, micros bigint not null, chain text not null, address text not null, known boolean not null default false, status text not null default 'waiting', tx text, note text, at timestamptz not null default now(), done_at timestamptz);
 create unique index if not exists payouts_tx on payouts (tx) where tx is not null;
+create table if not exists trials (user_id text primary key references users(id) on delete cascade, tasks jsonb not null default '[]', ended_at timestamptz, at timestamptz not null default now());
 create table if not exists freed (who text primary key, net text, at timestamptz not null default now());
 create table if not exists letters (id text primary key, user_id text references users(id) on delete cascade, contact text not null default '', text text not null, answer text, at timestamptz not null default now(), done_at timestamptz);
 create table if not exists faults (id text primary key, tag text not null, text text not null, n int not null default 1, at timestamptz not null default now(), last_at timestamptz not null default now(), told_at timestamptz);
