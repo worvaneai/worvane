@@ -4,6 +4,7 @@ import { q } from '../core/db';
 import { Say, limit } from '../core/http';
 import { DEAD, flags, isEvm, isSol, named, place, pools, positions, real, secure, word, yes, type PlaceId } from './chains';
 import { sol } from '../money/chain';
+import { ponsOf, type Launch } from './pons';
 
 /** What anyone can read about a token, in numbers. The free check, its picture and the watch over a token all start from this. */
 export interface Holder { address: string; /** Solana keeps a wallet's tokens in an account of their own. */ account?: string; share: number; kind: 'wallet' | 'contract' | 'burned'; tag?: string; locked?: boolean }
@@ -18,7 +19,7 @@ export interface Facts {
   checked: boolean; risks: string[]; owner: string | null; maker: { address: string; share: number } | null;
   count: number; holders: Holder[]; /** The source does not say which holders are contracts. */ blind: boolean;
   /** The part of the liquidity that is locked or burned, when it is known. */
-  safe: number | null; twins: Twin[]; market: string; scan: string;
+  safe: number | null; /** What the launchpad takes from a trade. */ launch?: Launch; twins: Twin[]; market: string; scan: string;
   /** The site and the accounts that its makers gave. */
   links: string[];
 }
@@ -44,7 +45,7 @@ export async function tokenFacts(address: string, only?: PlaceId): Promise<Facts
   if (!p) return;
   const at = p.at, here = place(at), list = [...p.list].sort((a, b) => n(b.liquidity?.usd) - n(a.liquidity?.usd)), top = [...list].sort((a, b) => real([b]) - real([a]))[0];
   const symbol = word(top.baseToken.symbol);
-  const [g, same] = await Promise.all([secure(at, address), named(String(top.baseToken.symbol ?? '')).catch(() => [])]);
+  const [g, same, launch] = await Promise.all([secure(at, address), named(String(top.baseToken.symbol ?? '')).catch(() => []), at === 'robinhood' ? ponsOf(address, list.map((x) => String(x.pairAddress))).catch(() => undefined) : undefined]);
   const all = (f: (x: any) => unknown) => list.reduce((s, x) => s + n(f(x)), 0);
   const rows: any[] = g?.holders ?? [], own = (h: any) => String(h.address ?? h.account), born = Math.min(...list.map((x) => x.pairCreatedAt).filter(Boolean));
   const base = rows.slice(0, 10).map((h): Holder => ({ address: own(h), ...(h.token_account && { account: String(h.token_account) }), share: n(h.percent), kind: DEAD.test(own(h)) ? 'burned' : yes(h.is_contract) || h.tag ? 'contract' : 'wallet', ...(h.tag && { tag: word(h.tag) }), ...(yes(h.is_locked) && { locked: true }) }));
@@ -60,6 +61,7 @@ export async function tokenFacts(address: string, only?: PlaceId): Promise<Facts
     count: n(g?.holder_count), blind: !told,
     holders: base,
     safe: positions(g, all((x) => x.liquidity?.usd)).safe,
+    ...(launch && { launch }),
     twins: same.filter((x) => x.p.baseToken.address.toLowerCase() !== address.toLowerCase() && String(x.p.baseToken.symbol).toLowerCase() === String(top.baseToken.symbol).toLowerCase() && x.liq > 1000).slice(0, 6).map((x) => ({ address: x.p.baseToken.address, at: x.at, symbol: word(x.p.baseToken.symbol), pool: x.liq, worth: x.worth })),
     links: [...(top.info?.websites ?? []), ...(top.info?.socials ?? [])].map((x: any) => String(x?.url ?? '').slice(0, 160)).filter((u) => /^https?:\/\/[^\s<>"']+$/i.test(u)).slice(0, 4), market: String(top.url ?? ''), scan: `${here.scan}/token/${address}`,
   };

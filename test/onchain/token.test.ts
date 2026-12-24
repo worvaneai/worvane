@@ -6,6 +6,7 @@ import '../support/parts';
 import { q, tx } from '../../lib/core/db';
 import { addMoney } from '../../lib/money/money';
 import { checkToken, findTokens, keptCheck, tidy, tokenFacts } from '../../lib/onchain/facts';
+import { tokenReport } from '../../lib/onchain/chains';
 import { forgetPools, placeIn, wantsGuard } from '../../lib/onchain/guard';
 import { age, big, findings, headline, pct } from '../../lib/onchain/verdict';
 import { startTask, taskView, tick } from '../../lib/agents/tasks';
@@ -13,8 +14,9 @@ import { startTask, taskView, tick } from '../../lib/agents/tasks';
 const real = globalThis.fetch, log = console.error, T = '0x' + 'aB'.repeat(20), COPY = '0x' + 'cd'.repeat(20), W = (n: number) => ('0x' + String(n).repeat(40)) as `0x${string}`;
 const abi = parseAbi(['function balanceOf(address) view returns (uint256)', 'function totalSupply() view returns (uint256)', 'function owner() view returns (address)']);
 let pool = 400_000, price = 2, trades = 900, plus: any, asked = 0, calls = 0, down = false, me = '', n = 0, rpc: Server;
+const pons: { v2?: number; v3?: number; of?: string } = {}; let pid: string = W(9);
 const net = { supply: 1_000_000n, owner: W(7), held: {} as Record<string, bigint>, impl: '0x' + '0'.repeat(64), code: '0x6001' };
-const pair = (address: string, liq: number, t: number, x: any = {}) => ({ chainId: 'robinhood', pairAddress: W(9), url: 'https://dexscreener.com/robinhood/x', dexId: 'uniswap', baseToken: { address, name: 'Frog Coin', symbol: 'FROG' }, priceUsd: String(price), priceChange: { h24: 4.2 }, marketCap: 2_000_000, liquidity: { usd: liq }, volume: { h24: t * 100 }, txns: { h24: { buys: t / 2, sells: t / 2 } }, pairCreatedAt: Date.now() - 90 * 86_400_000, info: { websites: [{ url: 'https://frog.example' }, { url: 'javascript:alert(1)' }] }, ...x });
+const pair = (address: string, liq: number, t: number, x: any = {}) => ({ chainId: 'robinhood', pairAddress: pid, url: 'https://dexscreener.com/robinhood/x', dexId: 'uniswap', baseToken: { address, name: 'Frog Coin', symbol: 'FROG' }, priceUsd: String(price), priceChange: { h24: 4.2 }, marketCap: 2_000_000, liquidity: { usd: liq }, volume: { h24: t * 100 }, txns: { h24: { buys: t / 2, sells: t / 2 } }, pairCreatedAt: Date.now() - 90 * 86_400_000, info: { websites: [{ url: 'https://frog.example' }, { url: 'javascript:alert(1)' }] }, ...x });
 before(async () => {
   console.error = () => {};
   rpc = createServer((rq, rs) => {
@@ -26,7 +28,12 @@ before(async () => {
         let result: any = '0x0';
         if (x.method === 'eth_getCode') result = net.code;
         if (x.method === 'eth_getStorageAt') result = x.params[1].startsWith('0x3608') ? net.impl : '0x' + '0'.repeat(64);
-        if (x.method === 'eth_call') {
+        if (x.method === 'eth_call' && x.params[0].to.toLowerCase() !== '0xca11bde05977b3631167028862be2a173976ca11') {
+          // The two contracts of Pons: the older one goes by the token, the newer one by the pool.
+          const old = x.params[0].data.length < 100 && x.params[0].to.startsWith('0x7ed5');
+          const f = (v: bigint | number | string | boolean) => (typeof v === 'string' ? v.slice(2) : Number(v).toString(16)).toLowerCase().padStart(64, '0');
+          result = '0x' + (old ? [pons.v2 !== undefined ? T : W(0), W(1), W(6), W(6), W(0), 0, 0, 0, pons.v2 ?? 0, false, 0, 0, 0, 0, pons.v2 !== undefined] : [pons.v3 !== undefined, true, pons.of ?? T, W(0), W(6), W(6), pons.v3 ?? 0, 3000, 5000, 100, 300, false, 0]).map(f).join('');
+        } else if (x.method === 'eth_call') {
           const { args } = decodeFunctionData({ abi: multicall3Abi, data: x.params[0].data });
           result = encodeFunctionResult({ abi: multicall3Abi, functionName: 'aggregate3', result: (args![0] as any[]).map((c) => { const f = decodeFunctionData({ abi, data: c.callData }); return { success: true, returnData: encodeFunctionResult({ abi, functionName: f.functionName, result: (f.functionName === 'totalSupply' ? net.supply : f.functionName === 'owner' ? net.owner : net.held[String(f.args![0]).toLowerCase()] ?? 0n) as never }) }; }) });
         }
@@ -79,6 +86,16 @@ test('what can cost a holder money comes first, in plain words', async () => {
   assert.ok(l.every((x) => x.text), 'each says what it means'); assert.equal(l[0].tone, 'bad'); assert.match(headline(l), /^Four serious warnings, \w+ more to know$/);
   assert.ok(!/\b(buy it|sell it now|safe)\b/i.test(l.map((x) => x.title).join(' ')));
   plus = undefined; assert.ok((await titles()).some(([, x]) => /did not answer/.test(x)), 'a silent source is said, not hidden');
+});
+test('what the maker of a Pons token takes is read from Pons, and only for that token', async () => {
+  const tax = async () => { const f = (await tokenFacts(T))!; return [f.launch, findings(f).find((x) => /maker takes/.test(x.title))] as const; };
+  Object.assign(pons, { v2: undefined, v3: undefined, of: undefined }); assert.deepEqual(await tax(), [undefined, undefined]);
+  pons.v2 = 180; let [l, x] = await tax(); assert.deepEqual(l, { by: 'Pons', tax: 1.8, fee: 1 }); assert.match(x!.title, /takes 1\.8% of every trade/); assert.equal(x!.tone, 'mind'); assert.match(x!.text, /cannot go up/);
+  assert.ok(!findings((await tokenFacts(T))!).some((y) => /No tax/.test(y.text)), 'it does not say "no tax" next to a tax'); assert.match(await tokenReport(T), /Creator tax: 1\.8% of every buy and every sale/);
+  pons.v2 = undefined; pons.v3 = 1000; pid = '0x' + 'e7'.repeat(32); [l, x] = await tax(); assert.equal(l!.tax, 10); assert.equal(x!.tone, 'bad');
+  pons.v3 = 0; [l, x] = await tax(); assert.equal(x!.tone, 'good'); assert.match(x!.title, /takes nothing/);
+  pons.v3 = 1000; pons.of = COPY; assert.equal((await tax())[0], undefined, 'a pool that belongs to another token says nothing about this one');
+  Object.assign(pons, { v3: undefined, of: undefined }); pid = W(9);
 });
 test('a free check is kept for everyone, and one person cannot ask without end', async () => {
   asked = 0; await checkToken(T, '1.1.1.1'); await checkToken(T, '2.2.2.2'); assert.equal(asked, 1); assert.equal((await keptCheck(T))?.symbol, 'FROG');

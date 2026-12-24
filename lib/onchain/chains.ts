@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { erc20, evm, sol } from '../money/chain';
 import { CHAINS, COINS, type ChainId } from '../money/coins';
 import { money } from './onchain';
+import { ponsLine, ponsOf } from './pons';
 
 /** The networks Chain Analyst reads. Prices and pools come from DEX Screener, holders and contract checks from GoPlus, balances from the networks themselves. */
 interface Place { name: string; dex: string; plus: string; scan: string; coin: string; pay?: ChainId }
@@ -125,7 +126,7 @@ export async function tokenReport(what: string, only?: PlaceId): Promise<string>
   const at = p?.at ?? only ?? (isEvm(address) ? undefined : 'solana');
   if (!at) return `No market was found for ${address} on ${EVMS.map((x) => place(x).name).join(', ')}. It may be a wallet, a token without a pool, or on another network. Ask for it as a wallet, or name the network.`;
   const here = place(at);
-  const g = await secure(at, address);
+  const [g, launch] = await Promise.all([secure(at, address), at === 'robinhood' ? ponsOf(address, (p?.list ?? []).map((x) => String(x.pairAddress))).catch(() => undefined) : undefined]);
   const list = (p?.list ?? []).sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0)), top = list[0];
   const all = (f: (x: any) => number) => list.reduce((n, x) => n + (f(x) || 0), 0);
   const born = Math.min(...list.map((x) => x.pairCreatedAt).filter(Boolean));
@@ -135,7 +136,7 @@ export async function tokenReport(what: string, only?: PlaceId): Promise<string>
     `Token: ${word(top?.baseToken.name ?? g?.token_name ?? g?.metadata?.name)} (${word(top?.baseToken.symbol ?? g?.token_symbol ?? g?.metadata?.symbol)}) on ${here.name}`,
     `Address: ${address}`, `Read at: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
     ...(top ? ['', 'MARKET', `Price: ${usd(top.priceUsd)}`, `Change: ${['h1', 'h6', 'h24'].map((k) => `${k.slice(1)}h ${top.priceChange?.[k] ?? '?'}%`).join(', ')}`, `Market value: ${usd(top.marketCap ?? top.fdv)}${top.fdv && top.fdv !== top.marketCap ? `, with all tokens ${usd(top.fdv)}` : ''}`, `Liquidity: ${usd(all((x) => x.liquidity?.usd))} in ${list.length} ${list.length === 1 ? 'pool' : 'pools'}, the largest ${usd(top.liquidity?.usd)} on ${word(top.dexId)}`, `Traded in 24 hours: ${usd(all((x) => x.volume?.h24))}, ${many(all((x) => x.txns?.h24?.buys))} buys and ${many(all((x) => x.txns?.h24?.sells))} sells`, `First pool: ${Number.isFinite(born) ? `${ago(born)} ago` : 'unknown'}`, ...[...(top.info?.websites ?? []), ...(top.info?.socials ?? [])].slice(0, 4).map((x: any) => `Link given by its makers: ${String(x.url).slice(0, 160)}`)] : ['', 'No market was found.']),
-    '', 'CONTRACT', ...(g ? (f.length ? f : ['No warning signs in the contract check']) : ['The contract check did not answer']), ...(g?.owner_address !== undefined ? [`Owner: ${!g.owner_address || DEAD.test(g.owner_address) ? 'given up' : g.owner_address}`] : []), ...(maker ? [`Made by: ${maker}${g?.creator_percent !== undefined ? `, who holds ${share(g.creator_percent)} now` : ''}`] : []),
+    '', 'CONTRACT', ...(g ? (f.length ? f : ['No warning signs in the contract check']) : ['The contract check did not answer']), ...(launch ? [ponsLine(launch)] : []), ...(g?.owner_address !== undefined ? [`Owner: ${!g.owner_address || DEAD.test(g.owner_address) ? 'given up' : g.owner_address}`] : []), ...(maker ? [`Made by: ${maker}${g?.creator_percent !== undefined ? `, who holds ${share(g.creator_percent)} now` : ''}`] : []),
     ...(g ? ['', 'HOLDERS', ...holders(g), ...lp(g, all((x) => x.liquidity?.usd))] : []),
     '', 'SOURCES', ...(top ? [top.url] : []), `${here.scan}/token/${address}`, ...(g ? [`https://gopluslabs.io/token-security/${here.plus}/${address}`] : []),
   ].join('\n');

@@ -42,7 +42,9 @@ export function findings(f: Facts, now = Date.now()): Find[] {
   if (f.maker && f.maker.share >= 0.05) add('mind', `Its maker still holds ${pct(f.maker.share)}`, 'That much in one hand can weigh on the price.');
   if (f.safe !== null && f.safe < 0.5 && f.pool < 2_000_000) add('mind', f.safe > 0.005 ? `Only ${pct(f.safe)} of the liquidity is locked` : 'No lock on the liquidity was found', 'Whoever holds the rest may be able to take it out. A locker that the check does not know can be missed.');
   if (!f.checked) add('mind', 'The contract check did not answer', 'So nothing can be said about its code right now.');
-  else if (!f.risks.length) add('good', 'No warning signs in the contract check', 'No tax, no block list, no way to make more, as far as it can see.');
+  else if (!f.risks.length) add('good', 'No warning signs in the contract check', `No ${f.launch?.tax ? '' : 'tax, no '}block list, no way to make more, as far as it can see.`);
+  if (f.launch?.tax) add(f.launch.tax >= 5 ? 'bad' : 'mind', `Its maker takes ${f.launch.tax}% of every trade`, `When you buy and again when you sell, on top of the ${f.launch.fee}% fee of ${f.launch.by}. It was fixed at launch and cannot go up. A check of the contract does not show it, so we read it from ${f.launch.by}.`);
+  else if (f.launch) add('good', 'Its maker takes nothing from a trade', `Read from ${f.launch.by}, where it was launched. A trade pays the ${f.launch.fee}% fee there.`);
   if (f.twins.length && !deeper) add('good', `The most traded of all tokens called ${f.symbol}`, `${f.twins.length === 1 ? 'One other uses' : `${f.twins.length} others use`} the same letters. The address is what counts.`);
   if (f.pool >= 500_000 && f.worth >= 250_000) add('good', `${big(f.pool)} in ${f.pools === 1 ? 'one pool' : f.pools >= 30 ? '30 pools or more' : `${f.pools} pools`}`, 'Deep enough for ordinary sales.');
   const rank = { bad: 0, mind: 1, good: 2 };
