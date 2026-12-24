@@ -15,19 +15,23 @@ export async function telegramApp(fresh = false): Promise<Bot | undefined> {
 }
 /** Telegram sends this back with every message, so we know who is calling. Only the token can make it. */
 export const telegramSecret = () => createHash('sha256').update('worvane telegram ' + process.env.TELEGRAM_BOT_TOKEN).digest('hex');
-const ABOUT = 'Give a Worvane worker a task, get alerts, and approve what it wants to send.\n\nTo begin, open Worvane in your browser, go to Apps and press Connect next to Telegram.';
+const ABOUT = 'Give an AI worker a task in your own words. The answer comes back here, and so do alerts and questions that need your yes.\n\nPress Start, and connect your Worvane account. Your first three tasks are free.', SHORT = 'AI workers, hired by the task. worvane.xyz';
+/** What stands in the menu beside the text field. */
+export const MENU = [['examples', 'Start one of four tasks'], ['latest', 'Your last five tasks'], ['waiting', 'What needs your yes'], ['balance', 'How much is on your balance'], ['help', 'How it works'], ['disconnect', 'Take this chat off your account']].map(([command, description]) => ({ command, description }));
 /** Tells Telegram where to send messages. Again when the token, the address or the description changes. */
 export async function tendTelegram() {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const site = process.env.SITE_URL?.replace(/\/+$/, '');
   if (!token || !site?.startsWith('https://')) return;
-  const want = createHash('sha256').update(JSON.stringify([token, site, ABOUT])).digest('hex');
+  const want = createHash('sha256').update(JSON.stringify([token, site, ABOUT, SHORT, MENU])).digest('hex');
   if ((await telegramApp(true))?.done === want) return;
   const [mine] = await q(`insert into settings (key, value) values ('telegram-setup', now()::text) on conflict (key) do update set value = excluded.value where settings.value::timestamptz < now() - interval '5 minutes' returning key`);
   if (!mine) return;
   const me = await telegram('getMe', {});
   await telegram('setWebhook', { url: `${site}/api/telegram`, secret_token: telegramSecret(), allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
   await telegram('setMyDescription', { description: ABOUT });
+  await telegram('setMyShortDescription', { short_description: SHORT });
+  await telegram('setMyCommands', { commands: MENU, scope: { type: 'all_private_chats' } });
   const app = { name: String(me.result.username), done: want };
   await q(`insert into settings (key, value) values ('telegram', $1) on conflict (key) do update set value = excluded.value`, [JSON.stringify(app)]);
   bot = { app, at: Date.now() };
@@ -63,18 +67,22 @@ export function approvalCard(a: Row) {
   return safe.length <= 3800 ? card(safe, [{ label: 'Approve', id: 'y:' + a.id }, { label: 'Reject', id: 'n:' + a.id, no: true }]) : card(`${plain(start(text))}\n\n${TOO_LONG}`, links(['Open in Worvane', '/app/t/' + a.task_id]));
 }
 
+/** The same question for Telegram. */
+export function approvalMessage(a: Row) {
+  const full = approvalText(a), open = page('/app/t/' + a.task_id);
+  return full.length <= 3800 ? { text: full, keys: [[{ text: 'Approve', callback_data: 'y:' + a.id }, { text: 'Reject', callback_data: 'n:' + a.id }]] } : { text: `${start(full)}\n\n${TOO_LONG}`, keys: open ? [[{ text: 'Open in Worvane', url: open }]] : undefined };
+}
+
 /** Writes to every chat app of the user, or only to one, or to all but one. */
 export async function notify(userId: string, text: string, o: { task?: string; approval?: Row; only?: Kind; skip?: Kind } = {}) {
   const a = o.approval;
-  const full = a && approvalText(a);
   const open = o.task ? page(`/app/t/${o.task}`) : undefined;
   for (const c of await q('select kind, chat from chats where user_id = $1', [userId])) {
     if (c.kind === o.skip || (o.only && c.kind !== o.only)) continue;
     if (c.kind === 'discord' && process.env.DISCORD_BOT_TOKEN) await direct(c.chat, a ? approvalCard(a) : card(tidy(text), open ? [{ label: 'Open in Worvane', url: open }] : []));
     else if (c.kind === 'telegram' && process.env.TELEGRAM_BOT_TOKEN) {
-      const yes = full && full.length <= 3800;
-      const keys = yes ? [[{ text: 'Approve', callback_data: 'y:' + a!.id }, { text: 'Reject', callback_data: 'n:' + a!.id }]] : open ? [[{ text: 'Open in Worvane', url: open }]] : undefined;
-      await telegram('sendMessage', { chat_id: c.chat, text: full ? (yes ? full : `${start(full)}\n\n${TOO_LONG}`) : tidy(text), link_preview_options: { is_disabled: true }, ...(keys && { reply_markup: { inline_keyboard: keys } }) }).catch((e) => console.error('TELEGRAM', String(e).slice(0, 200)));
+      const { text: words, keys } = a ? approvalMessage(a) : { text: tidy(text), keys: open ? [[{ text: 'Open in Worvane', url: open }]] : undefined };
+      await telegram('sendMessage', { chat_id: c.chat, text: words, link_preview_options: { is_disabled: true }, ...(keys && { reply_markup: { inline_keyboard: keys } }) }).catch((e) => console.error('TELEGRAM', String(e).slice(0, 200)));
     }
   }
 }
