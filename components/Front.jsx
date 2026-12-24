@@ -1,17 +1,17 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { TEAM, WORKERS, isLater } from '@/lib/workers';
+import { WORKERS, isLater } from '@/lib/workers';
 import { CREW_CSS, Crew } from './Crew';
 import { AGENTS, SIZES } from '@/lib/machines';
 import { House, JOB, NIGHT, Obj, Room, useNight } from './House';
 import { Say, Session, useSay } from './Session';
-import { End, ORDER, PATH, PRICE, Page, crew, guess, usd, useNarrow, useStart } from './Site';
+import { End, ORDER, PATH, PRICE, Page, usd, useNarrow, useStart } from './Site';
 
 const CSS = `
 .hn{position:relative;overflow:hidden;background:#12151B}.hn .htx{position:relative;z-index:4;display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(56px,9svh,104px) 20px 0;pointer-events:none}.hn .htx>*{pointer-events:auto}
 .fr .hn h1{font-size:clamp(47px,7.5vw,120px)}.hn h1 .it{display:inline-block;animation:lamp 1.1s .5s linear backwards;text-shadow:0 0 60px rgba(240,180,140,.45)}
-.hn .lead{margin-top:20px!important;max-width:470px;color:#C3C8D1;text-wrap:balance}.hn .ask1{width:min(100%,500px);margin-top:28px}.hn .hw{margin-top:clamp(-172px,-9vw,-96px)}
+.hn .lead{margin-top:20px!important;max-width:470px;color:#C3C8D1;text-wrap:balance}.hn .hw{margin-top:clamp(-150px,-7.8vw,-64px)}
 .stt{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:stretch;min-height:72px;position:relative}.stt>*{display:flex;align-items:center;padding:0 28px}.stt>*+*{border-left:1px solid var(--ln)}.stt b{font-weight:600;gap:13px;min-width:212px;padding-left:32px}.stt b::before{content:'';width:9px;height:9px;border-radius:50%;background:#F0B48C;box-shadow:0 0 14px 3px rgba(240,180,140,.55)}.stt .nw{font-size:23px;white-space:nowrap;overflow:hidden}.stt i{position:absolute;left:0;top:-1px;height:2px;padding:0;border:0!important;background:#F0B48C;width:100%;transform-origin:0 0;animation:run 2.6s linear both}@keyframes run{from{transform:scaleX(0)}}.stt a{transition:background .25s}@media (hover:hover){.stt a:hover{background:rgba(255,255,255,.07)}}
 .pln{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));border-top:1px solid var(--ln)}.cel{display:flex;flex-direction:column;border-bottom:1px solid var(--ln);min-width:0}.cel+.cel{border-left:1px solid var(--ln)}.c12{grid-column:span 12}.c6{grid-column:span 6}.c3{grid-column:span 3}.cel.nl{border-left:0}.pln .cel:nth-last-child(-n+4){border-bottom:0}
 .cel .ct1{display:flex;flex-direction:column;flex:1;padding:26px 32px 30px}.c12 .ct1{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto;gap:12px 48px;align-items:start;padding-block:32px 40px}.c3 .ct1{padding:20px 22px 24px}
@@ -35,17 +35,16 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.hn h1 .it,.stt i{animation:none}}
 `;
 
-/** The house at night. One lamp after the other goes on. A typed task, or a tap on a room, lights the room that fits. */
-function Hero({ signedIn }) {
-  const start = useStart(), [text, setText] = useState(''), [pick, setPick] = useState(null), box = useRef(null), k = useNight(box);
-  const t = text.trim(), all = t.length > 2 && crew(t), mine = t.length > 2 ? guess(t) : pick, at = mine ?? NIGHT[k], lit = all ? TEAM : mine ? [mine] : NIGHT.slice(0, k + 1), w = WORKERS[at];
+/** The house at night. One lamp after the other goes on. A tap on a room lights only that one. */
+function Hero() {
+  const [pick, setPick] = useState(null), box = useRef(null), k = useNight(box);
+  const at = pick ?? NIGHT[k], lit = pick ? [pick] : NIGHT.slice(0, k + 1), w = WORKERS[at];
   return <section className="hn" ref={box} onPointerLeave={(e) => e.pointerType === 'mouse' && setPick(null)}>
-    <div className="htx"><h1>Hire AI workers<br /><span className="it">by the task</span></h1><p className="lead">Each has its own room and its own computer. You see the price first.</p>
-      <form className="ask1" onSubmit={(e) => { e.preventDefault(); start(text); }}><input aria-label="Describe a task" placeholder="Describe a task" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} /><button className="pl" type="submit" style={{ padding: '0 20px' }}>{all ? 'Ask the team' : mine && t ? `Ask ${w.name}` : 'Try it free'}</button></form></div>
+    <div className="htx"><h1>Hire AI workers<br /><span className="it">by the task</span></h1><p className="lead">Each has its own room and its own computer. You see the price first.</p></div>
     {/* The house is the first thing to see, so it comes before every other picture. */}
     <link rel="preload" as="image" type="image/avif" href="/h/tall.avif" media="(max-width:760px)" fetchPriority="high" /><link rel="preload" as="image" type="image/avif" href="/h/wide.avif" media="(min-width:761px)" fetchPriority="high" />
     <House lit={lit} onRoom={(id, over) => setPick(over || pick !== id ? id : null)} />
-    <div className="bd1" style={{ position: 'relative', background: '#12151B' }}><div className="rl1 stt">{!mine && <i key={at} aria-hidden="true" />}<b>{all ? 'The team' : w.name}</b><span className="nw">{all ? 'This is a job for four of them' : mine && t ? 'This is a job for ' + w.name : JOB[at]}</span><span>{all ? 'One price, first' : isLater(at) ? 'Opens later' : `${usd(w.micros)} ${PRICE[at]}`}</span>{all ? <a href="#team">See them work</a> : <Link href={'/workers/' + PATH[at]}>See the room</Link>}</div></div>
+    <div className="bd1" style={{ position: 'relative', background: '#12151B' }}><div className="rl1 stt">{!pick && <i key={at} aria-hidden="true" />}<b>{w.name}</b><span className="nw">{JOB[at]}</span><span>{isLater(at) ? 'Opens later' : `${usd(w.micros)} ${PRICE[at]}`}</span><Link href={'/workers/' + PATH[at]}>See the room</Link></div></div>
   </section>;
 }
 
@@ -89,7 +88,7 @@ function Ninth() {
 
 export function Front({ signedIn, free }) {
   const start = useStart();
-  return <Page signedIn={signedIn} css={CSS + CREW_CSS}><Hero signedIn={signedIn} /><Crew start={start} />
+  return <Page signedIn={signedIn} css={CSS + CREW_CSS}><Hero /><Crew start={start} />
     <div className="bt"><div className="rl1"><div className="ttl"><h2>Eight rooms,<br /><span className="it">and the lights are on</span></h2><p className="lead" style={{ marginTop: 20 }}>What you see on the screens are real tasks from December 2026. Only the invite is an example. <Link className="u1" href="/examples" style={{ color: 'var(--tx)' }}>See more of them</Link></p></div><Plan /></div></div>
     <Ninth />
     <div className="bt"><div className="rl1"><div className="ttl"><h2>Nothing happens<br /><span className="it">behind your back</span></h2></div></div></div><div className="bt"><div className="rl1 hnd">{HAND.map(([f, h, p]) => <div key={h}><Obj f={f} /><h3>{h}</h3><p>{p}</p></div>)}</div></div>
