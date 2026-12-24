@@ -33,7 +33,7 @@ export function Stats({ signedIn, free, first }) {
       <div className="bd1" style={{ position: 'relative', zIndex: 3, background: '#12151B' }}><div className="rl1 lmp"><span><i />{s.lit.length ? 'A lamp is on where somebody worked in the last 24 hours' : 'All lamps are off. Nobody worked in the last 24 hours'}</span><span className="mu">{s.working ? `${num(s.working)} at work right now` : 'Nobody is at work this minute'}{s.watching > 0 && `, ${num(s.watching)} on watch`}</span></div></div></section>
     <div className="day">
       <section><div className="rl1 tri">
-        <div><b>{total ? `${num(s.done)} of ${num(total)}` : 'None yet'}</b><p>came to an end with an answer. The others could not be finished.</p></div>
+        <div><b>{total ? `${num(s.done)} of ${num(total)}` : 'None yet'}</b><p>{s.failed ? 'came to an end with an answer. The others could not be finished.' : total ? 'came to an end with an answer. None has failed so far.' : 'The first task starts the count.'}</p></div>
         <div><b>{usd(s.returned.usd * 1e6)}</b><p>{s.returned.tasks ? `went back to ${s.returned.tasks === 1 ? 'the person' : 'the people'} who paid, for ${tasks(s.returned.tasks)} that did not work out.` : 'had to go back. When a task fails, its price returns by itself.'}</p></div>
         <div><b>{s.done ? took(s.median) : 'Soon'}</b><p>is what a task takes, from start to answer. Half are faster, half are slower.</p></div></div></section>
       <section className="bt"><div className="rl1"><div className="ttl"><h2>Thirty days,<br /><span className="it">day by day</span></h2></div>
