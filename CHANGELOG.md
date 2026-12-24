@@ -5,6 +5,11 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 ## 24 December 2026
 
 **New**
+- Check a token for free, without a wallet: copies, traps, large holders and thin pools in plain words, with a link and a picture to share
+- Web Monitor keeps watch over a token: its pools, its large wallets, its supply, its code and its owner
+- A full report on a token by Chain Analyst and Researcher, for $0.16
+- Four more ready-made packages: open a business, apply for a job, invite people, sell a house or a car
+- Tell me when: watches as sentences to fill in
 - Chain Analyst, the eighth worker, reads tokens, wallets and transactions on six networks
 - Every paid job gets a receipt, sealed on Robinhood Chain once an hour, with a check in the browser
 - Programs can hire four of the workers with a signature in USDG, without an account
@@ -16,6 +21,9 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 - Assistant works with GitHub
 
 **Better**
+- The front page has two ways in, one for everybody and one for people who trade
+- Chain Analyst sees all pools of a token, and is no longer impressed by a large pool that nobody trades in
+- A team can work with photos you add
 - Researcher begins with the answer, and Data Analyst says each thing once
 - The page before opening shows the house
 - The Files page opens again when there are files on it

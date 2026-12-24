@@ -64,5 +64,5 @@ The pages are built with the apps that are there: deploy again after adding one.
 | `CONTACT_X`, `CONTACT_EMAIL` | Shown on the Help page. The X account is `worvane` when absent |
 | `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_LAW` | Who runs this, for Terms and Privacy |
 | `BLOCKSCOUT_API_KEY` | More detail for Chain Analyst |
-| `TOKEN_PRICES` | `dexscreener` lets Web Monitor watch tokens by address. Read their terms first |
+| `TOKEN_PRICES` | `off` stops Web Monitor from watching tokens by address |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Sign-in with a code by email. Not in use: people sign in with a wallet |

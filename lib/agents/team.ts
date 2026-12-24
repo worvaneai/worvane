@@ -2,6 +2,7 @@ import { Output, generateText } from 'ai';
 import { z } from 'zod';
 import { alarm } from '../core/alarm';
 import { asAssets, VIDEO } from './assets';
+import { guardFrom } from './packages';
 import { build, type Site } from './builder';
 import { q } from '../core/db';
 import { fileName, parts as engine, work } from './engine';
@@ -13,6 +14,9 @@ import { brief, finish, remember, tell, type Note } from './tasks';
 import { TEAM, WORKERS, canRepeat, partMicros, readShot, readTeam, type Member, type TeamPart } from './workers';
 
 const cost = (r: any) => Number(r.providerMetadata?.openrouter?.usage?.cost ?? 0);
+
+/** Those whom the planner may choose. Chain Analyst joins only in a report on a token, whose plan is ready made. */
+const CHOICE = ['researcher', 'writer', 'studio', 'builder'] as const;
 
 /* The plan: which workers, in which order, with what to do. The user sees it with its price before anything starts. */
 
@@ -45,7 +49,7 @@ export async function planTeam(ask: string, about: string, pictures: number) {
     output: Output.object({ schema: z.object({
       title: z.string().describe('What this is, in two to six plain words, such as "Launch of Rye and Co".'),
       parts: z.array(z.object({
-        who: z.enum(TEAM),
+        who: z.enum(CHOICE),
         title: z.string().describe('What this part does for the user, in at most eight plain words, such as "Who else sells coffee in Austin".'),
         job: z.string(),
         kind: z.enum(['none', 'picture', 'video']).describe('For studio. Else none.'),
@@ -71,7 +75,7 @@ const NEEDS = (p: Part) => (p.who === 'builder' ? 540_000 : p.who === 'studio' ?
 const BACK = 'Your money for this part is back on your balance.';
 
 const LAST = `A small team has finished its work on a request. You get the request and what each worker reports. Tell the user what they have now.
-- answer: two to five short, plain sentences, to the user, about their things: "Your site is ready", "Bags like yours cost $16 to $20 in Portland, so $18 fits." The most useful first, with the one or two findings that matter most. Then what they still have to fill in or decide, if the reports name anything. A site goes online with one button on this page, so never speak of files, uploading or a host. No greeting, no praise, do not say who did what, and nothing that the reports do not say.
+- answer: two to five short, plain sentences, to the user, about their things: "Your site is ready", "Bags like yours cost $16 to $20 in Portland, so $18 fits." The most useful first, with the one or two findings that matter most. Then what they still have to fill in or decide, if the reports name anything. A site goes online with one button on this page, so never speak of files, uploading or a host. No greeting, no praise, do not say who did what, and nothing that the reports do not say. When they looked into a token: what stands out, the risks first, what could not be found out, and never whether to buy or to sell or that it is safe.
 - next: at most two tasks that would be the natural next step, each for one worker: monitor (watches one public web page, needs its full address from the reports), researcher, writer or studio. "ask" is the message the user would send, complete in itself. Leave it empty when nothing is obvious.`;
 
 /**
@@ -114,6 +118,8 @@ export async function performTeam(userId: string, taskId: string, runId: string)
     const onStep = (s: { n: number; do: string; text: string; state: string }) => { notes[i][s.n] = { ...s, text: s.text.slice(0, 300), part: i } as Note; void flush(); };
     if (p.who === 'studio') {
       const own = p.photo ? await q('select data from files where run_id = $1 and not made and name ~* $2 order by at limit 4', [runId, '\\.(png|jpe?g|webp)$']) : [];
+      // Without the photo it would show something that does not exist.
+      if (p.photo && !own.length) return { ok: false, note: 'It needs a photo of yours to start from.' };
       const r = await shoot({
         ask: `${p.job}\n\nWhat it is for: ${ask.slice(0, 800)}`, shot: readShot(p.shot), own: !!own.length, past: [], from: own.map((f) => Buffer.from(f.data)), onStep,
         onFile: (name, data) => keepFile(p, name, data, 40_000_000),
@@ -122,7 +128,7 @@ export async function performTeam(userId: string, taskId: string, runId: string)
       if (r.error) alarm('TEAM', runId, r.error);
       return r.declined ? { ok: false, note: r.declined } : { ok: !r.error && !!p.files?.length, note: r.order ?? '' };
     }
-    const { role, facts, files, said, sealed } = await brief(userId, taskId, runId, p.who);
+    const { role, facts, files, said, sealed, tools } = await brief(userId, taskId, runId, p.who);
     const had = before(i);
     const context = `${facts}\n\nThe whole request, for context:\n${ask}${had ? `\n\nWhat the team has so far:\n${had}` : ''}`;
     if (p.who === 'builder') {
@@ -143,8 +149,8 @@ export async function performTeam(userId: string, taskId: string, runId: string)
     }
     const more = parts.some((x) => TEAM.indexOf(x.who) > TEAM.indexOf(p.who));
     const r = await work({
-      role: { about: `${role.about}\nYou are one of a team. Do only your own part.${more ? ' The ones after you work from your answer, so put everything they need into the answer itself: names, numbers, dates, addresses, and finished words.' : ''}`, web: role.web, check: role.check, tools: {} },
-      desk: role.desk, documents: role.documents && !parts.some((x) => x.who === 'builder'), alone: true, files, said: [ask, ...said], sealed: sealed && !!files.length,
+      role: { about: `${role.about}\nYou are one of a team. Do only your own part.${more ? ' The ones after you work from your answer, so put everything they need into the answer itself: names, numbers, dates, addresses, and finished words.' : ''}`, web: role.web, check: role.check, tools: p.who === 'chain' ? tools : {} },
+      desk: role.desk, documents: role.documents && (p.doc || !parts.some((x) => x.who === 'builder')), alone: true, files, said: [ask, ...said], sealed: sealed && !!files.length,
       ask: `${context}\n\nThe request now:\n${p.job}`,
       maxUsd: (partMicros(p) / 1e6) * 0.85, onStep,
       onFrame: async (n, url, jpg) => void (await q('insert into frames (run_id, n, url, jpg) values ($1, $2, $3, $4) on conflict do nothing', [runId, n + i * 100, url, jpg])),
@@ -196,7 +202,9 @@ export async function performTeam(userId: string, taskId: string, runId: string)
       prompt: `The request:\n${ask}\n\nThe reports:\n${said.slice(0, 40_000)}`,
     }).catch((e) => { alarm('TEAM', runId, e); return undefined; });
     const next = (end?.output.next ?? []).filter((x) => x.ask.trim().length > 5 && (canRepeat(x.worker) || x.worker === 'studio' || /https?:\/\/|\b[a-z0-9-]+\.[a-z]{2,}/i.test(x.ask))).slice(0, 2).map((x) => ({ worker: x.worker as Member | 'monitor', title: x.title.trim().slice(0, 70), ask: x.ask.trim().slice(0, 500) }));
-    await q(`update runs set job = job || jsonb_build_object('next', $2::jsonb) where id = $1`, [runId, JSON.stringify(next)]);
+    const guard = parts.some((p) => p.who === 'chain') && guardFrom(ask);
+    if (guard) next.unshift({ worker: 'monitor', title: `Watch ${guard.symbol} day and night`, ask: guard.ask });
+    await q(`update runs set job = job || jsonb_build_object('next', $2::jsonb) where id = $1`, [runId, JSON.stringify(next.slice(0, 2))]);
     const lost = bad.length ? `\n\n${bad.map((p) => `${WORKERS[p.who].name} could not do "${p.title}".`).join(' ')} ${bad.length === 1 ? BACK : BACK.replace('this part', 'these parts')}` : '';
     const answer = (end?.output.answer.trim() || done.map((p) => p.title + ' is done.').join(' ')) + lost;
     if (!(await finish(userId, taskId, runId, { answer, usd: end ? cost(end) : 0, back: bad.reduce((n, p) => n + partMicros(p), 0) }))) return;

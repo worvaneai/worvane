@@ -48,10 +48,10 @@ Anything a failed run had prepared for approval is rejected at the same moment. 
 
 A request for the whole team is planned first. The person sees the parts and one price, and nothing runs before they say yes.
 
-Researchers go first, then Writer, Studio and Builder. Each kind gets what the ones before it made. A part only starts on a server that still has the time to finish it, and every finished part is saved. If the server ends in the middle, the clock goes on with the rest on another one.
+Researchers go first, then Writer, Studio and Builder. In a report on a token, Chain Analyst goes before all of them. Each kind gets what the ones before it made. A part only starts on a server that still has the time to finish it, and every finished part is saved. If the server ends in the middle, the clock goes on with the rest on another one.
 
 ## Watches and schedules
 
-Web Monitor does not run for a month. It writes down what to look at and how, and the clock looks. A coin or a wallet is read without a model, which is why it can be looked at every five minutes. A page is read every two hours at most.
+Web Monitor does not run for a month. It writes down what to look at and how, and the clock looks. A coin, a wallet or a token is read without a model, which is why it can be looked at every five minutes. A page is read every two hours at most.
 
 A schedule keeps the time zone of the person. `nextRun` in [`lib/agents/workers.ts`](../lib/agents/workers.ts) gets a clock change right.

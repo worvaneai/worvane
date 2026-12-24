@@ -28,9 +28,9 @@ export const route = <A extends any[]>(fn: (req: Request, ...a: A) => Promise<Re
   }
 };
 
-export async function body(req: Request): Promise<Record<string, unknown>> {
+export async function body(req: Request, most = 20_000): Promise<Record<string, unknown>> {
   const text = await req.text();
-  if (text.length > 20_000) throw new Say('That is too long.', 413);
+  if (text.length > most) throw new Say('That is too long.', 413);
   try {
     const v = JSON.parse(text || '{}');
     if (v && typeof v === 'object' && !Array.isArray(v)) return v;

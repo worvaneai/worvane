@@ -19,7 +19,10 @@ An app appears only when its keys are set. While Assistant has no app at all, it
 
 - **Big task**, $0.50: the request is split into parts that one worker can each finish in a few minutes. Researcher, Data Analyst and Writer take these.
 - **Best model**, $0.50: the same worker with the strongest model.
-- **The team**: several workers on one request, for the sum of their prices.
+- **The team**: several workers on one request, for the sum of their prices. A model plans it, or a form does: [`packages.ts`](../lib/agents/packages.ts) and [`launch.ts`](../lib/agents/launch.ts) turn what was typed into a plan without a model, so the price is there at once.
+- **Watches as sentences**: [`watches.ts`](../lib/agents/watches.ts) holds the ones with blanks to fill in. Each ends as an ordinary request to Web Monitor.
+
+What happens with tokens has a page of its own: [tokens.md](tokens.md).
 
 ## Workers people make
 

@@ -14,14 +14,14 @@ export interface Kind {
 export const isLater = (id: string) => (process.env.NEXT_PUBLIC_LATER ?? '').split(',').includes(id);
 const G = isLater('google'), N = isLater('notion');
 export const WORKERS = {
-  researcher: { name: 'Researcher', micros: 80_000, does: 'Finds and compares sources', hint: 'What should I find out?', examples: ['Compare three e-readers under $150', 'Which US airports have the longest security lines?'], apps: [], files: true },
-  assistant: { name: 'Assistant', micros: 50_000, does: G ? (N ? 'Issues and code on GitHub' : 'Notes in Notion, code on GitHub') : 'Calendar, sheets, notes and code', hint: 'What can I take off your list?', examples: G ? ['Turn this bug into a clear GitHub issue: ', 'Which open issues have no answer yet, in ', ...(N ? [] : ['Put these notes on a new page in Notion: '])] : ['Find a free hour on Thursday and draft an invite', 'What is on my calendar this week?'], apps: ['gmail', 'calendar', 'sheets', 'notion', 'github'] },
   chain: { name: 'Chain Analyst', micros: 80_000, does: 'Reads tokens, wallets and transactions', hint: 'Paste a token, a wallet or a transaction', examples: ['Who holds this token, and what are the risks? ', 'What does this wallet do? ', 'What happened in this transaction? '], apps: [] },
-  monitor: { name: 'Web Monitor', micros: 20_000, does: 'Watches a page, a coin or a wallet', hint: 'Tell me when ... on shop.com/item, or when ETH ...', examples: ['Tell me when the price drops below $150 on ', 'Tell me when ETH drops below $2,500', 'Tell me when this wallet moves: '], apps: [] },
-  analyst: { name: 'Data Analyst', micros: 60_000, does: 'Turns a sheet into a chart', hint: 'Add a sheet and say what you want to see', examples: ['Clean this sheet and chart sales by week', 'Which three products grew the most?'], apps: ['sheets'], files: true },
-  writer: { name: 'Writer', micros: 60_000, does: 'Turns notes into a page', hint: 'Paste your notes, or add them as a file', examples: ['Turn my notes into a one-page update', 'Rewrite this page in plain English'], apps: ['notion'], files: true },
+  monitor: { name: 'Web Monitor', micros: 20_000, does: 'Watches a page, a token or a wallet', hint: 'Tell me when ... on shop.com/item, or when ETH ...', examples: ['Tell me when the price drops below $150 on ', 'Tell me when ETH drops below $2,500', 'Tell me when this wallet moves: ', 'Watch the liquidity, the large holders and the contract of this token: '], apps: [] },
   builder: { name: 'Builder', micros: 1_000_000, does: 'Makes websites and small web apps', hint: 'Describe the site or the app you want', examples: ['A one-page site for my bakery, with a menu and opening hours', 'A tip calculator that splits the bill', 'A quiz about space for ten-year-olds'], apps: [], files: true },
   studio: { name: 'Studio', micros: 120_000, does: 'Makes pictures, short videos and voices', hint: 'Describe the picture or the scene', examples: ['A ceramic mug on wet stone, soft morning light', 'Paper boats drifting down a rainy street, seen from above'], apps: [], files: true },
+  researcher: { name: 'Researcher', micros: 80_000, does: 'Finds and compares sources', hint: 'What should I find out?', examples: ['Compare three e-readers under $150', 'Which US airports have the longest security lines?'], apps: [], files: true },
+  writer: { name: 'Writer', micros: 60_000, does: 'Turns notes into a page', hint: 'Paste your notes, or add them as a file', examples: ['Turn my notes into a one-page update', 'Rewrite this page in plain English'], apps: ['notion'], files: true },
+  analyst: { name: 'Data Analyst', micros: 60_000, does: 'Turns a sheet into a chart', hint: 'Add a sheet and say what you want to see', examples: ['Clean this sheet and chart sales by week', 'Which three products grew the most?'], apps: ['sheets'], files: true },
+  assistant: { name: 'Assistant', micros: 50_000, does: G ? (N ? 'Issues and code on GitHub' : 'Notes in Notion, code on GitHub') : 'Calendar, sheets, notes and code', hint: 'What can I take off your list?', examples: G ? ['Turn this bug into a clear GitHub issue: ', 'Which open issues have no answer yet, in ', ...(N ? [] : ['Put these notes on a new page in Notion: '])] : ['Find a free hour on Thursday and draft an invite', 'What is on my calendar this week?'], apps: ['gmail', 'calendar', 'sheets', 'notion', 'github'] },
 } satisfies Record<string, Kind>;
 /** How a message from a chat app finds its worker. */
 export const pickFrom = (file = false) => ({
@@ -30,7 +30,7 @@ export const pickFrom = (file = false) => ({
   builder: 'makes a website, a landing page, a calculator, a game or another small web app',
   studio: 'makes a picture, a photo, a poster, a video or a voice recording',
   chain: 'looks into a crypto token, a wallet or a transaction now: holders, risks, price, what it holds or did',
-  ...(file ? { analyst: 'works with a sheet or with numbers' } : { ...(!isLater('assistant') && { assistant: isLater('google') ? `reads or changes something ${isLater('notion') ? '' : 'in Notion or '}on GitHub` : 'mail, calendar, sheets, Notion, GitHub' }), monitor: 'has to tell the user later, when a named web page, the price of a coin or a wallet changes' }),
+  ...(file ? { analyst: 'works with a sheet or with numbers' } : { ...(!isLater('assistant') && { assistant: isLater('google') ? `reads or changes something ${isLater('notion') ? '' : 'in Notion or '}on GitHub` : 'mail, calendar, sheets, Notion, GitHub' }), monitor: 'has to tell the user later, when a named web page, the price of a coin or a wallet changes, or the liquidity, the holders or the contract of a token' }),
 });
 /** These two cost more than the others, so a chat app never picks them by itself. */
 export const pickedByHand = (id: string) => id === 'builder' || id === 'studio';
@@ -62,10 +62,10 @@ export function readShot(v: unknown): Shot {
 export const spokenMost = (minutes: 1 | 3) => minutes * 900;
 export const shotMicros = (s: Shot) => (s.kind === 'voice' ? (s.minutes === 3 ? 400_000 : 150_000) : s.kind === 'picture' ? WORKERS.studio.micros : s.fine ? 1_900_000 : s.seconds * 100_000);
 /** A team: several workers on one request, one after the other, each with what the ones before made. In this order. */
-export const TEAM = ['researcher', 'writer', 'studio', 'builder'] as const;
+export const TEAM = ['chain', 'researcher', 'writer', 'studio', 'builder'] as const;
 export type Member = (typeof TEAM)[number];
-export interface TeamPart { who: Member; title: string; job: string; /** What Studio makes. */ shot?: Shot; /** Studio starts from the user's own pictures. */ photo?: boolean }
-const MOST_OF: Record<Member, number> = { researcher: 2, writer: 2, studio: 4, builder: 1 };
+export interface TeamPart { who: Member; title: string; job: string; /** What Studio makes. */ shot?: Shot; /** Studio starts from the user's own pictures. */ photo?: boolean; /** Writer saves a file, also when there is a site. */ doc?: boolean }
+const MOST_OF: Record<Member, number> = { chain: 1, researcher: 2, writer: 2, studio: 4, builder: 1 };
 export const partMicros = (p: Pick<TeamPart, 'who' | 'shot'>) => (p.who === 'studio' ? shotMicros(readShot(p.shot)) : WORKERS[p.who].micros);
 export const teamMicros = (l: Pick<TeamPart, 'who' | 'shot'>[]) => l.reduce((n, p) => n + partMicros(p), 0);
 /** A plan as the browser sends it back, or as a model wrote it. What does not fit is left out. */
@@ -74,9 +74,9 @@ export function readTeam(v: unknown): TeamPart[] {
   const text = (x: unknown, most: number) => (typeof x === 'string' ? x.replace(/\0/g, '').trim().slice(0, most) : '');
   let videos = 0;
   return (Array.isArray(v) ? v : []).slice(0, 20).flatMap((x: any): TeamPart[] => {
-    const who = x?.who as Member, title = text(x?.title, 90).replace(/\s+/g, ' '), job = text(x?.job, 2500);
+    const who = x?.who as Member, title = text(x?.title, 90).replace(/\s+/g, ' '), job = text(x?.job, 6000);
     if (!TEAM.includes(who) || !title || !job || (n[who] = (n[who] ?? 0) + 1) > MOST_OF[who]) return [];
-    if (who !== 'studio') return [{ who, title, job }];
+    if (who !== 'studio') return [{ who, title, job, ...(who === 'writer' && x.doc === true && { doc: true }) }];
     // In a team, Studio makes what can be seen.
     const shot = readShot(x.shot?.kind === 'voice' ? { shape: x.shot.shape } : x.shot);
     if (shot.kind === 'video' && ++videos > 1) return [];

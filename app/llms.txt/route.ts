@@ -17,6 +17,9 @@ ${HIRED.map((id) => `- ${o}/api/hire/${id}: ${WORKERS[id].does}, ${usd(WORKERS[i
 
 ## Pages
 ${Object.entries(BY_PATH).map(([p, x]) => `- [${x.title}](${o}/workers/${p}): ${x.text}`).join('\n')}
+- [Check a token](${o}/check): what could cost a buyer money, free and without a wallet. The result for one token is at ${o}/check/ADDRESS
+- [Tell me when](${o}/tell-me-when): one sentence starts a watch over a price, a page, a coin, a wallet or a token, $0.02 a day
+- [Ready-made packages](${o}/start): open a business, apply for a job, invite people, sell a house or a car
 - [Launch a project](${o}/launch): words, pictures, a film, posts and a site from one form
 - [Cloud computers](${o}/computers): a computer of your own with Claude Code, Codex, OpenCode, OpenClaw, Hermes Agent or Gemini CLI, from $0.12 an hour
 - [Examples](${o}/examples): real requests and what came back

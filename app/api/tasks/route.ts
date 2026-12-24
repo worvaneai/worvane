@@ -10,7 +10,8 @@ const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typ
 
 export const POST = route(async (req) => {
   const u = await mustUser();
-  const b = await body(req);
+  // A plan repeats what was typed in every part.
+  const b = await body(req, 80_000);
   const worker = str(b.worker, 40);
   const ask = str(b.ask, 6000);
   if (ask.length < 4) throw new Say('Say what you need in a few words.');

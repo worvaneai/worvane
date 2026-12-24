@@ -21,6 +21,8 @@ create table if not exists runs (id text primary key, task_id text not null refe
 create index if not exists runs_task on runs (task_id, created_at);
 create index if not exists runs_open on runs (created_at) where status = 'working';
 create table if not exists frames (run_id text not null references runs(id) on delete cascade, n int not null, url text not null, jpg bytea not null, at timestamptz not null default now(), primary key (run_id, n));
+-- What a free token check found, kept for a few minutes for everyone who asks for the same one.
+create table if not exists looks (address text primary key, data jsonb not null, at timestamptz not null default now());
 create table if not exists watches (task_id text primary key references tasks(id) on delete cascade, watch jsonb not null, seen jsonb, every_min int not null default 120, is_on boolean not null default true, next_at timestamptz not null, paid_until timestamptz not null, locked_until timestamptz, fails int not null default 0);
 create index if not exists watches_due on watches (next_at) where is_on;
 create table if not exists checks (id bigint generated always as identity primary key, task_id text not null references tasks(id) on delete cascade, at timestamptz not null default now(), status text not null, message text not null, alert boolean not null default false, cost_usd float8 not null default 0);

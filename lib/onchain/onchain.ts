@@ -3,10 +3,15 @@ import { formatUnits, getAddress } from 'viem';
 import type { Seen, Watch } from '../../worker/monitor';
 import { erc20, evm, sol } from '../money/chain';
 import { CHAINS, COINS, type ChainId } from '../money/coins';
+import type { PlaceId } from './chains';
+import type { Guard } from './guard';
+import { money, short } from './verdict';
 
-/** A coin or a wallet to watch. Both are read from exchanges and networks, without a model, so they can be looked at often. */
+export { money, short };
+
+/** A coin's price, a wallet, or the safety of a token to watch. All are read from exchanges and networks, without a model, so they can be looked at often. */
 export interface Quick extends Watch {
-  kind: 'coin' | 'wallet';
+  kind: 'coin' | 'wallet' | 'token';
   /** ETH, a token's address or a wallet's address. */
   id: string;
   /** For a token by its address: the network that DEX Screener found it on. */
@@ -17,9 +22,10 @@ export interface QuickSeen extends Seen {
   /** The price at the last alert. A move is counted from here. */
   base?: number;
   snap?: Snap;
+  guard?: Guard;
 }
 type Snap = Partial<Record<ChainId, { n: string; at: Record<string, string> }>>;
-export const QUICK_MIN = { coin: 5, wallet: 10 } as const;
+export const QUICK_MIN = { coin: 5, wallet: 10, token: 5 } as const;
 
 const NAMES: Record<string, string> = { bitcoin: 'BTC', ethereum: 'ETH', ether: 'ETH', solana: 'SOL', dogecoin: 'DOGE', ripple: 'XRP', cardano: 'ADA', avalanche: 'AVAX', chainlink: 'LINK', litecoin: 'LTC', polkadot: 'DOT', uniswap: 'UNI', aave: 'AAVE', hyperliquid: 'HYPE' };
 const KNOWN = [...new Set([...Object.values(NAMES), 'BCH', 'NEAR', 'ATOM', 'ARB', 'OP', 'SUI', 'APT', 'PEPE', 'SHIB', 'BONK', 'WIF', 'TAO', 'ONDO', 'ENA', 'JUP', 'TIA', 'INJ', 'FIL', 'XLM', 'HBAR', 'ETC'])];
@@ -75,20 +81,12 @@ export async function findToken(address: string) {
   }
 }
 
-/** $64,123, $2.50, $0.0000456. */
-export const money = (n: number) => {
-  if (n >= 1) return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n >= 1000 ? 0 : 2, maximumFractionDigits: n >= 1000 ? 0 : 2 });
-  const s = n > 0 ? n.toFixed(Math.min(18, 2 - Math.floor(Math.log10(n)))) : '0.00';
-  return '$' + s.replace(/(\.\d\d\d*?)0+$/, '$1');
-};
-export const short = (a: string) => a.slice(0, 6) + '...' + a.slice(-4);
-
 type Look = { status: 'first' | 'same' | 'changed' | 'failed'; alert: boolean; message: string; seen?: QuickSeen };
 const seenAt = (value: string, met: boolean, x: Partial<QuickSeen>): QuickSeen => ({ value, page: '', met, at: new Date().toISOString(), ...x });
 
 export async function lookQuick(w: Quick, last?: QuickSeen): Promise<Look> {
   try {
-    return await (w.kind === 'coin' ? coin(w, last) : wallet(w, last));
+    return await (w.kind === 'token' ? token(w, last) : w.kind === 'coin' ? coin(w, last) : wallet(w, last));
   } catch (e) {
     return { status: 'failed', alert: false, message: String((e as Error).message ?? e).slice(0, 200), seen: last };
   }
@@ -155,6 +153,14 @@ async function wallet(w: Quick, last?: QuickSeen): Promise<Look> {
     if (used || moved.length) news.push(`${CHAINS[c].name}: ${[used && (c === 'solana' ? 'a new transaction' : `${Number(v.n) - Number(was.n)} sent`), ...moved].filter(Boolean).join(', ')}`);
   }
   return { status: news.length ? 'changed' : 'same', alert: !!news.length, message: news.length ? `${w.name} moved. ${news.join('. ')}.` : `No change: ${value}`, seen: seenAt(value, !!news.length, { snap: { ...last.snap, ...now } }) };
+}
+
+/** Its pools, large wallets, supply and code. */
+async function token(w: Quick, last?: QuickSeen): Promise<Look> {
+  // guard.ts builds on this file, so it is loaded when it is needed.
+  const r = await (await import('./guard')).lookGuard(w.id, w.net as PlaceId, w.name, last?.guard);
+  const seen = seenAt(r.value, r.news.length > 0, { guard: r.guard });
+  return r.first ? { status: 'first', alert: false, message: r.hello, seen } : { status: r.news.length ? 'changed' : 'same', alert: r.news.length > 0, message: r.news.length ? `${w.name}: ${r.news.join('\n')}` : `No change: ${r.value}`, seen };
 }
 
 /** Where people look a watched thing up. */

@@ -122,6 +122,8 @@ export async function siteView(taskId: string) {
 
 /** Scripts here have no storage of the browser, because sites share one address. This keeps them from breaking. */
 const SHIM = `<script>try{localStorage.length}catch(e){for(const k of["localStorage","sessionStorage"]){const m=new Map();Object.defineProperty(window,k,{configurable:true,value:{getItem:k=>m.has(k+"")?m.get(k+""):null,setItem:(k,v)=>void m.set(k+"",v+""),removeItem:k=>void m.delete(k+""),clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}})}}</script>`;
+/** Our own address, without a slash at the end. */
+export const siteUrl = () => (process.env.SITE_URL ?? 'https://worvane.xyz').trim().replace(/\/+$/, '');
 const badge = (slug: string) => { const home = (process.env.SITE_URL ?? 'https://worvane.xyz').replace(/["<>]/g, '').replace(/\/+$/, ''), a = 'target="_blank" rel="noopener" style="all:unset;outline:revert;cursor:pointer;padding:10px 12px;'; return `<div style="all:initial;position:fixed;right:12px;bottom:12px;z-index:2147483647;display:flex;background:#12151b;color:#f1f1ef;font:500 13px/1 system-ui,sans-serif;border-radius:99px"><a href="${home}" ${a}">Made with Worvane</a><a href="${home}/report?site=${slug}" ${a}color:#a9afba;padding-left:0">Report</a></div>`; };
 const lost = (text: string) => new Response(`<!doctype html><meta name=viewport content="width=device-width"><title>Not here</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#12151b;color:#f1f1ef;font:20px system-ui,sans-serif">${text}`, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'", 'cache-control': 'public, max-age=30' } });
 

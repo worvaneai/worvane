@@ -7,7 +7,8 @@ import { WORKERS, partMicros, readShot, teamMicros } from '@/lib/agents/workers'
 import { Seal } from '../shared/Seal';
 import { End, Page, PATH, usd } from './Site';
 
-const CSS = `
+/** The form on the left, what comes out of it on the right. Used by all ready-made packages. */
+export const FORM_CSS = `
 .lh{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:end}.fr .lh>*{padding:clamp(72px,8vw,120px) 32px clamp(36px,4vw,60px)}.fr .lh>*+*{padding-top:0}
 .lf{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.lf>form{display:grid;gap:22px;padding:clamp(36px,4vw,60px) 32px clamp(44px,5vw,72px);align-content:start}
 .lf label,.lf fieldset{display:block;border:0;margin:0;padding:0;min-width:0}.lf label>span,.lf legend{display:block;padding:0;font-weight:500;margin-bottom:9px}.lf small{font-weight:400;color:var(--mu);font-size:16px;margin-left:8px}
@@ -18,13 +19,23 @@ const CSS = `
 .ltt{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--ln);padding-top:20px}.ltt b{font-weight:500;font-size:clamp(46px,4.6vw,68px);letter-spacing:-.06em;line-height:1}
 .exs{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);border-top:1px solid var(--ln)}.exs figure{margin:0;position:relative;overflow:hidden;min-width:0}.exs img,.exs video{display:block;width:100%;height:100%;object-fit:cover}.exs figcaption{position:absolute;left:0;bottom:0;padding:10px 18px;background:#12151B;color:#F1F1EF}.exs .a1{aspect-ratio:16/9}.exs .a2{grid-row:1/3;grid-column:2;border-left:1px solid var(--ln);max-height:none}.exs .a2 img{position:absolute;inset:0;height:auto;object-fit:initial}.exs .a3{aspect-ratio:16/9;border-top:1px solid var(--ln)}
 @media (max-width:900px){.lh{grid-template-columns:minmax(0,1fr)}.fr .lh>*{padding:72px 20px 16px}.fr .lh>*+*{padding:0 20px 34px}.lf{grid-template-columns:minmax(0,1fr)}.lf>form{padding:34px 20px 40px}.lp2{border-left:0;border-top:1px solid var(--ln)}.lp2>div{position:static;padding:34px 20px 40px}.exs{grid-template-columns:minmax(0,1fr)}.exs .a2{grid-column:1;grid-row:auto;border-left:0;border-top:1px solid var(--ln);aspect-ratio:1/1.1}}`;
-const List = ({ t, x }) => <div><h3>{t}</h3><ul className="ls">{x.map((y) => <li key={y}>{y}</li>)}</ul></div>;
+export const List = ({ t, x }) => <div><h3>{t}</h3><ul className="ls">{x.map((y) => <li key={y}>{y}</li>)}</ul></div>;
 const what = (p) => (p.who === 'studio' ? `Studio, ${readShot(p.shot).kind === 'video' ? 'four seconds with sound' : p.shot.shape}` : WORKERS[p.who].name);
 const AFTER = [['chain', 'See it the way a buyer does', 'Who holds the most, how deep the pool is, and what your contract allows.', 'Who holds this token, and what are the risks? '], ['monitor', 'Hear when something moves', 'The price of the token, or a wallet. It writes to you in Telegram or Discord.', 'Tell me when this wallet moves: '], ['writer', 'Write the weekly update', 'Your notes in, a post out. What you did not say stays out.', 'Turn these notes into an update for my community: ']];
 
+/** Who does what and what it costs. Every part can be left out. */
+export function Side({ plan, off, setOff, send, miss, head, note = 'Nothing starts before you press Start in your dashboard. It takes about two minutes.' }) {
+  const on = plan.parts.filter((_, i) => !off.includes(i));
+  return <aside className="lp2" aria-label="What you get"><div><h2 style={{ fontSize: 'clamp(28px,2.6vw,40px)', letterSpacing: '-.044em', overflowWrap: 'anywhere' }}>{head}</h2>
+    <ul style={{ marginTop: 24 }}>{plan.parts.map((p, i) => <li key={i} data-off={off.includes(i)}><Seal id={p.who} size={24} color="#1A1F28" /><span><b>{p.title}</b><span>{what(p)}</span></span><span>{usd(partMicros(p))}</span><button type="button" className="swt" role="switch" aria-checked={!off.includes(i)} aria-label={p.title} onClick={() => setOff(off.includes(i) ? off.filter((x) => x !== i) : [...off, i])} /></li>)}</ul>
+    <div className="ltt"><span>All of it</span><b>{usd(teamMicros(on))}</b></div>
+    <button className="pl dk" style={{ width: '100%', height: 58, marginTop: 24 }} onClick={send} disabled={!on.length}>Open the plan</button>
+    <p role={miss ? 'alert' : undefined} className="mu" style={{ marginTop: 14, fontSize: 16, color: miss ? '#A3431B' : undefined }}>{miss || note}</p></div></aside>;
+}
+
 export function Launch({ signedIn, free }) {
   const [f, setF] = useState(EMPTY), [off, setOff] = useState([]), [miss, setMiss] = useState(false), go = useRouter(), film = useRef(null), first = useRef(null);
-  const put = (k) => (e) => setF({ ...f, [k]: e.target.value }), plan = launchPlan(f), on = plan.parts.filter((_, i) => !off.includes(i)), coin = f.kind === 'token' || f.kind === 'nft';
+  const put = (k) => (e) => setF({ ...f, [k]: e.target.value }), plan = launchPlan(f), coin = f.kind === 'token' || f.kind === 'nft';
   // What was typed is still there after a reload.
   useEffect(() => { try { const x = JSON.parse(sessionStorage.getItem('launch') ?? 'null'); if (x) setF({ ...EMPTY, ...x }); } catch {} }, []);
   useEffect(() => { try { if (f !== EMPTY) sessionStorage.setItem('launch', JSON.stringify(f)); } catch {} }, [f]);
@@ -36,7 +47,7 @@ export function Launch({ signedIn, free }) {
     go.push('/app');
   };
   const task = (w, text) => { try { sessionStorage.setItem('ask', JSON.stringify({ w, text })); } catch {} go.push('/app'); };
-  return <Page signedIn={signedIn} at="/launch" css={CSS}>
+  return <Page signedIn={signedIn} at="/launch" css={FORM_CSS}>
     <section className="rl1 lh"><h1>Launch it<br /><span className="it">tonight</span></h1><p className="lead">Tell us about your project once. Four workers make the words, the pictures, the film, the posts and the site. You see the price first.</p></section>
     <div className="day"><section className="bt"><div className="rl1 lf">
       <form onSubmit={send} noValidate>
@@ -48,11 +59,7 @@ export function Launch({ signedIn, free }) {
         <label><span>Links<small>optional</small></span><input value={f.links} onChange={put('links')} maxLength={300} autoComplete="off" placeholder="x.com/yourname, t.me/yourgroup" /></label>
         <label><span>The look<small>optional</small></span><input value={f.look} onChange={put('look')} maxLength={200} autoComplete="off" placeholder="Foggy harbor at night, deep blue and one warm lamp" /></label>
       </form>
-      <aside className="lp2" aria-label="What you get"><div><h2 style={{ fontSize: 'clamp(28px,2.6vw,40px)', letterSpacing: '-.044em' }}>{f.name.trim() ? <>The launch of <span className="it">{f.name.trim()}</span></> : <>What you <span className="it">get</span></>}</h2>
-        <ul style={{ marginTop: 24 }}>{plan.parts.map((p, i) => <li key={i} data-off={off.includes(i)}><Seal id={p.who} size={24} color="#1A1F28" /><span><b>{p.title}</b><span>{what(p)}</span></span><span>{usd(partMicros(p))}</span><button type="button" className="swt" role="switch" aria-checked={!off.includes(i)} aria-label={p.title} onClick={() => setOff(off.includes(i) ? off.filter((x) => x !== i) : [...off, i])} /></li>)}</ul>
-        <div className="ltt"><span>All of it</span><b>{usd(teamMicros(on))}</b></div>
-        <button className="pl dk" style={{ width: '100%', height: 58, marginTop: 24 }} onClick={send} disabled={!on.length}>Open the plan</button>
-        <p role={miss ? 'alert' : undefined} className="mu" style={{ marginTop: 14, fontSize: 16, color: miss && (f.name.trim().length < 2 || f.what.trim().length < 12) ? '#A3431B' : undefined }}>{miss && (f.name.trim().length < 2 || f.what.trim().length < 12) ? 'Add a name and a sentence or two about it first.' : 'Nothing starts before you press Start in your dashboard. It takes about two minutes.'}</p></div></aside></div></section></div>
+      <Side plan={plan} off={off} setOff={setOff} send={send} miss={miss && (f.name.trim().length < 2 || f.what.trim().length < 12) && 'Add a name and a sentence or two about it first.'} head={f.name.trim() ? <>The launch of <span className="it">{f.name.trim()}</span></> : <>What you <span className="it">get</span></>} /></div></section></div>
     <section className="bt"><div className="rl1"><div className="ttl g2" style={{ gap: 0, alignItems: 'end' }}><h2 style={{ padding: 0 }}>What it made<br /><span className="it">for a coffee brand</span></h2><p className="lead" style={{ border: 0, padding: 0 }}>Night Ferry, for people who work nights. A real run from December 23, 2026: 82 seconds, $1.78.</p></div>
       <div className="exs"><figure className="a1"><img src="/a/crew/wide.webp" alt="A bag of coffee and a steaming mug on a wooden table at night" loading="lazy" /><figcaption>The picture</figcaption></figure><figure className="a2"><img src="/a/crew/site.webp" alt="The site for Night Ferry" loading="lazy" /><figcaption>The site</figcaption></figure><figure className="a3"><video ref={film} src="/a/crew/film.mp4" poster="/a/crew/film.webp" muted loop playsInline preload="none" /><figcaption>The film</figcaption></figure></div>
       <div className="bt pd" style={{ paddingBlock: 24 }}><Link className="u1" href="/r/launch-of-night-ferry-coffee-fca811">See everything they made</Link></div></div></section>

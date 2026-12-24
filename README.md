@@ -32,6 +32,8 @@ The long version, with what happens when a server dies halfway, is in [docs/life
 | the computers people rent | [`lib/computers/`](lib/computers) |
 | prices, payments, refunds, the treasury | [`lib/money/`](lib/money), after reading [docs/money.md](docs/money.md) |
 | GitHub, Notion, Telegram, Discord | [`lib/channels/`](lib/channels) |
+| the token check, the watch over a token | [`lib/onchain/`](lib/onchain), after reading [docs/tokens.md](docs/tokens.md) |
+| the ready-made packages and their prices | [`lib/agents/packages.ts`](lib/agents/packages.ts) |
 | sites that Builder puts online, shared pages | [`lib/publish/`](lib/publish) |
 | the public pages | [`components/site/`](components/site) |
 | the dashboard | [`components/dashboard/`](components/dashboard) |

@@ -4,6 +4,8 @@ import type { Seen, Watch } from '../../worker/monitor';
 import { appOpen, appTools, doAction } from '../channels/apps';
 import { asAssets } from './assets';
 import { chainTools } from '../onchain/chains';
+import { tokenFacts } from '../onchain/facts';
+import { placeIn, wantsGuard } from '../onchain/guard';
 import { q, tx, type Q, type Row } from '../core/db';
 import { lendBrowser, tendDesks } from '../computers/desk';
 import { build } from './builder';
@@ -565,7 +567,7 @@ async function quickWatch(ask: string, found: { address: string } | { coin: stri
   const move = ask.match(/(\d+(?:\.\d+)?)\s*%/);
   const rule = move || w.number === null || w.number <= 0 || (w.rule !== 'below' && w.rule !== 'above') ? 'changes' : w.rule;
   const number = move ? Math.max(0.5, Number(move[1])) : rule === 'changes' ? null : w.number;
-  const make = (kind: Quick['kind'], id: string, name: string, x: Partial<Quick> = {}): Quick => ({ kind, id, name, url: linkOf(id, kind), what: kind === 'coin' ? `${name} price` : name, rule, number, text: null, ...x });
+  const make = (kind: 'coin' | 'wallet', id: string, name: string, x: Partial<Quick> = {}): Quick => ({ kind, id, name, url: linkOf(id, kind), what: kind === 'coin' ? `${name} price` : name, rule, number, text: null, ...x });
   if ('coin' in found) return make('coin', found.coin, found.coin);
   const says = /\b(token|coin|price|market cap)\b/i.test(ask) || rule !== 'changes' || !!move;
   if (!/\bwallet\b/i.test(ask)) {
@@ -576,15 +578,22 @@ async function quickWatch(ask: string, found: { address: string } | { coin: stri
   return make('wallet', found.address, 'Wallet ' + short(found.address), { rule: 'changes', number: null });
 }
 
+/** A watch over the safety of a token, not its price. It needs no plan from a model. */
+async function guardWatch(address: string, ask: string): Promise<Quick | string> {
+  if (!tokensOpen()) return 'Tokens by their address are not open yet.';
+  const f = await tokenFacts(address, placeIn(ask)).catch(() => undefined);
+  return f ? { kind: 'token', id: address, net: f.at, name: f.symbol, url: f.market || f.scan, what: `${f.symbol} on ${f.net}: pools, large wallets and contract`, rule: 'changes', number: null, text: null } : 'I could not find a market for that token.';
+}
+
 async function setUpWatch(userId: string, taskId: string, runId: string, ask: string) {
   let usd = 0;
   const fail = (error: string) => finish(userId, taskId, runId, { answer: '', error, usd });
   try {
-    const p = await planWatch(ask);
-    usd += p.aiUsd;
-    const coin = findCoin(ask);
+    const coin = findCoin(ask), guard = !!coin && 'address' in coin && wantsGuard(ask);
+    const p = guard ? undefined : await planWatch(ask);
+    usd += p?.aiUsd ?? 0;
     if (coin) {
-      const quick = await quickWatch(ask, coin, p.watch);
+      const quick = guard ? await guardWatch((coin as { address: string }).address, ask) : await quickWatch(ask, coin, p!.watch);
       if (typeof quick === 'string') return await fail(`${quick} Your money is back on your balance.`);
       const r = await lookQuick(quick);
       if (!r.seen) return await fail(`${r.message} Your money is back on your balance.`);
@@ -596,7 +605,7 @@ async function setUpWatch(userId: string, taskId: string, runId: string, ask: st
       await finish(userId, taskId, runId, { answer: r.message, usd }, 'watching');
       return;
     }
-    const w = p.watch;
+    const w = p!.watch;
     if (w.url && !/^https?:\/\//i.test(w.url)) w.url = 'https://' + w.url;
     if (!w.url) return await fail('I need the full address of the page to watch. Your money is back on your balance.');
     if ((w.rule === 'below' || w.rule === 'above') && w.number === null) w.rule = 'changes';
@@ -703,6 +712,7 @@ export async function tick(most = 12) {
   await q(`delete from proofs where expires_at < now()`);
   await q(`delete from sessions where expires_at < now()`);
   await q(`delete from limits where until < now()`);
+  await q(`delete from looks where at < now() - interval '7 days'`);
   await q(`delete from files where task_id is null and at < now() - interval '1 day'`);
   await q(`update freed set net = null where net is not null and at < now() - interval '1 day'`);
   await q(`delete from faults where last_at < now() - interval '30 days'`);
