@@ -85,12 +85,14 @@ export function otherWallets(found, uri, phone) {
 
 const NOTE = 'worvane.wallet';
 const memo = { get: () => { try { return JSON.parse(localStorage.getItem(NOTE) ?? 'null'); } catch { return null; } }, set: (v) => { try { if (v) localStorage.setItem(NOTE, JSON.stringify(v)); else localStorage.removeItem(NOTE); } catch {} } };
-let live;
-async function client(modal) {
+let live, plain1, modal1;
+/** One connection for the whole page. With two of them the answer of a wallet can reach the one that did not ask, and is lost. */
+const client = (modal) => (modal ? (modal1 ??= client(false).then((p) => begin(true, p.signer.client)).catch((e) => { modal1 = undefined; throw e; })) : (plain1 ??= begin(false).catch((e) => { plain1 = undefined; throw e; })));
+async function begin(modal, shared) {
   const { EthereumProvider } = await import('@walletconnect/ethereum-provider');
   const nets = Object.values(CHAINS).filter((c) => c.native === 'ETH').sort((a, b) => Number(b.id === 4663) - Number(a.id === 4663));
   return EthereumProvider.init({
-    projectId: REOWN, optionalChains: nets.map((c) => c.id), rpcMap: Object.fromEntries(nets.map((c) => [c.id, c.rpc])), showQrModal: modal,
+    projectId: REOWN, optionalChains: nets.map((c) => c.id), rpcMap: Object.fromEntries(nets.map((c) => [c.id, c.rpc])), showQrModal: modal, ...(shared && { client: shared }),
     metadata: { name: 'Worvane', description: 'AI workers, hired by the task', url: location.origin, icons: [location.origin + '/apple-icon.png'] },
     ...(modal && { qrModalOptions: { themeMode: 'dark', themeVariables: { '--w3m-accent': '#F0B48C', '--w3m-color-mix': '#12151B', '--w3m-color-mix-strength': 38, '--w3m-font-family': 'Schib, system-ui, sans-serif', '--w3m-border-radius-master': '1px', '--w3m-z-index': 999 } } }),
   });
@@ -99,14 +101,21 @@ const asWallet = (p) => { const m = p.session.peer.metadata, name = (m.name || '
 /** Offers a connection. `uri` is what an app or a QR code takes, `done` comes once the wallet has said yes. */
 export async function offer(modal = false) {
   const p = await client(modal);
-  let say; const uri = new Promise((f) => { say = f; });
-  p.on('display_uri', say);
+  const uri = new Promise((f) => { p.once('display_uri', f); });
   const done = p.connect().then(() => asWallet(p));
   done.catch(() => {});
   return { uri, done, stop: () => { if (!p.session) p.signer?.abortPairingAttempt?.(); } };
 }
+const CHOICE = 'WALLETCONNECT_DEEPLINK_CHOICE';
 /** The app that was chosen is the one that later requests open. */
-export const remember = (a) => { try { localStorage.setItem('WALLETCONNECT_DEEPLINK_CHOICE', JSON.stringify({ href: a.base, name: a.name })); } catch {} };
+export const remember = (a) => { try { if (a) localStorage.setItem(CHOICE, JSON.stringify({ href: a.base, name: a.name })); else localStorage.removeItem(CHOICE); } catch {} };
+/** Leads back into the app of the connected wallet, where a request waits. */
+export function appLink() {
+  const s = live?.session, to = s?.peer.metadata.redirect;
+  let href; try { href = JSON.parse(localStorage.getItem(CHOICE) ?? 'null')?.href; } catch {}
+  href ||= to?.native || to?.universal;
+  return s && /^(https:\/\/|(?!javascript|data|vbscript|blob|file)[a-z][a-z0-9+.-]*:\/\/)/i.test(href ?? '') ? href.replace(/\/$/, '') + '/wc?sessionTopic=' + s.topic : '';
+}
 /** A wallet that was connected on an earlier visit. It is only asked when it is used. */
 function earlier() {
   const m = REOWN && memo.get();

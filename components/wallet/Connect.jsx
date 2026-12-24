@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Ic, Mark, P } from '../shared/bits';
-import { REOWN, isPhone, offer, otherWallets, remember, watchWallets } from './wallets';
+import { REOWN, appLink, isPhone, offer, otherWallets, remember, watchWallets } from './wallets';
 
 const CSS = `
 .cw{border:0;padding:0;margin:auto;width:min(460px,calc(100vw - 32px));max-width:none;max-height:min(760px,calc(100dvh - 48px));background:#1B1F27;color:#F1F1EF;border-radius:4px;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 40px 120px rgba(0,0,0,.7);overflow:hidden;font-size:16px;line-height:1.45;animation:cwi .28s cubic-bezier(.2,.7,.2,1)}@keyframes cwi{from{opacity:0;transform:translateY(14px)}}
@@ -13,7 +13,7 @@ const CSS = `
 .cwr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:0 16px;align-items:center;width:100%;min-height:68px;padding:0;border:0;border-top:1px solid rgba(255,255,255,.13);background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;position:relative;transition:padding .25s cubic-bezier(.2,.7,.2,1)}.cwr:last-child{border-bottom:1px solid rgba(255,255,255,.13)}.cwr img{display:block;width:44px;height:44px;border-radius:4px;object-fit:cover;background:#12151B}.cwr b{display:block;font-weight:500;font-size:18px;letter-spacing:-.02em;line-height:1.25}.cwr small{display:block;font-size:15px;color:#A9AFBA}.cwr em{font-style:normal;color:#A9AFBA;font-size:15px;display:flex;align-items:center;gap:7px}.cwr.on em{color:#F0B48C}
 .cwr.wc{border:0;background:#F0B48C;color:#1D130C;border-radius:4px;padding:0 16px 0 12px;min-height:76px}.cwr.wc img{background:#3B99FC}.cwr.wc small,.cwr.wc em{color:#4B3526}
 .cwo{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 24px calc(34px + env(safe-area-inset-bottom))}.cwo>img{width:84px;height:84px;border-radius:4px;background:#12151B}.cwo .ln3{display:flex;align-items:center;gap:16px;margin-bottom:26px}.cwo .ln3 img{width:76px;height:76px;border-radius:4px;background:#12151B}.cwo .ln3 span{width:76px;height:76px;border-radius:4px;background:#12151B;display:grid;place-items:center}.cwo .ln3 i{display:flex;gap:7px}.cwo .ln3 i::before,.cwo .ln3 i::after,.cwo .ln3 i b{content:'';width:6px;height:6px;border-radius:50%;background:#F0B48C;animation:cwd 1.2s infinite}.cwo .ln3 i b{animation-delay:.2s}.cwo .ln3 i::after{animation-delay:.4s}@keyframes cwd{0%,60%,100%{opacity:.25}30%{opacity:1}}
-.cwo h2{font-size:27px;font-weight:500;letter-spacing:-.042em;line-height:1.12;text-wrap:balance}.cwo p{color:#A9AFBA;margin-top:10px;max-width:310px;text-wrap:pretty}
+.cwo svg{overflow:visible}.cwo h2{font-size:27px;font-weight:500;letter-spacing:-.042em;line-height:1.12;text-wrap:balance}.cwo p{color:#A9AFBA;margin-top:10px;max-width:310px;text-wrap:pretty}
 .cwm{display:flex;align-items:center;justify-content:center;width:100%;height:56px;margin-top:26px;border:0;border-radius:4px;background:#F0B48C;color:#1D130C;font:inherit;font-size:17px;font-weight:600;cursor:pointer;text-decoration:none;transition:background .25s}.cwb{border:0;background:none;color:#F1F1EF;font:inherit;padding:14px 10px 0;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#6B7585}
 .cwe{color:#F0B48C;padding:0 24px 14px;text-wrap:pretty}.cw :focus-visible{outline:2px solid #F0B48C;outline-offset:2px}.cwr.wc:focus-visible{outline-color:#fff}
 @media (hover:hover){.cwx:hover{background:rgba(255,255,255,.08);color:#fff}.cwr:not(.wc):hover{padding-left:8px}.cwm:hover,.cwr.wc:hover{background:#FFD9BC}}
@@ -48,18 +48,18 @@ export function Connect({ open, close, use, lead, other, terms, text = 'Then you
     try { await use(w); if (alive.current) close(); } catch (e) { if (e.gone) setFound((l) => l.filter((x) => !x.far)); if (alive.current) { setErr(e.message); setAt(w.far && phone && !e.gone ? { on: 'sign', w } : { on: 'list' }); } }
   };
   const reown = () => {
-    drop(); setErr('');
+    drop(); setErr(''); remember(null);
     const d = offer(true); deal.current = d; setAt({ on: 'load' });
     // Reown's own window lies below an open dialog, so ours steps aside for it.
     d.then((x) => x.uri).then(() => box.current?.close(), () => {});
     d.then((x) => x.done).then(got, (e) => { if (!alive.current) return; deal.current = null; box.current.open || box.current.showModal(); setAt({ on: 'list' }); if (!/reset|reject|closed/i.test(e?.message ?? '')) setErr('WalletConnect did not answer. Try again, or use another wallet.'); });
   };
-  const shut = () => close(), list = found.filter((w) => !evm || w.kind === 'eth'), more = open ? otherWallets(list, uri, phone).filter((a) => !evm || a.how !== 'web') : [], w = at.w ?? at.app;
+  const shut = () => close(), list = found.filter((w) => !evm || w.kind === 'eth'), more = open ? otherWallets(list, uri, phone).filter((a) => !evm || a.how !== 'web') : [], w = at.w ?? at.app, link = at.on === 'busy' && phone ? appLink() : '';
   return <dialog ref={box} className="cw" aria-label="Connect a wallet" onCancel={(e) => { e.preventDefault(); shut(); }} onClick={(e) => e.target === box.current && shut()}><style dangerouslySetInnerHTML={{ __html: CSS }} />
     {at.on === 'list' ? <><div className="cwh"><div><h2>Connect a wallet</h2><p>{lead && lead + ' '}{text}</p></div><button className="cwx" aria-label="Close" onClick={shut}><Ic d={P.x} size={22} /></button></div>
       {err && <p className="cwe" role="alert">{err}</p>}
       <div className="cwl">
-        {list.length > 0 && <><h3 style={{ paddingTop: 4 }}>Ready to use</h3><div>{list.map((x) => <button key={x.key} className="cwr on" onClick={() => run(x)}><img src={x.icon} alt="" /><b>{x.name}</b><em>{x.far ? 'Connected' : 'Found'}</em></button>)}</div></>}
+        {list.length > 0 && <><h3 style={{ paddingTop: 4 }}>Ready to use</h3><div>{list.map((x) => <button key={x.key} className="cwr on" onClick={() => run(x)}><img src={x.icon} alt="" /><b>{x.name}</b><em>{x.far ? next : 'Found'}</em></button>)}</div></>}
         {REOWN && <div style={{ paddingTop: list.length ? 22 : 4 }}><button className="cwr wc" onClick={reown}><img src="/a/w/walletconnect.svg" alt="" /><span><b>WalletConnect</b><small>{phone ? 'Any other wallet on this phone' : 'Scan a code with your phone'}</small></span><em><Ic d="M9 5.500l6.500 6.500L9 18.500" size={20} /></em></button></div>}
         {more.length > 0 && <><h3>{phone ? 'Open an app' : list.length ? 'Other wallets' : 'Get a wallet'}</h3><div>{more.map((a) => <a key={a.id} className="cwr" href={a.link} {...(a.how === 'Install' && { target: '_blank', rel: 'noopener noreferrer' })} onClick={() => { if (a.how === 'wc') { remember(a); setAt({ on: 'open', app: a }); } }}><img src={a.icon} alt="" /><b>{a.name}</b><em>{a.how === 'Install' ? 'Install' : 'Open'}<Ic d="M8 16.500L16.500 8M9 7.500h8V15.500" size={17} /></em></a>)}</div></>}
         {!list.length && !more.length && !REOWN && <p style={{ paddingBottom: 8 }}>There is no wallet in this browser. Open Worvane in the browser of your wallet app, or send the amount by hand.</p>}
@@ -71,7 +71,7 @@ export function Connect({ open, close, use, lead, other, terms, text = 'Then you
         {at.on === 'load' && <h2>Opening WalletConnect</h2>}
         {at.on === 'open' && <><h2>Say yes in {w.name}</h2><p>Approve the connection there, then come back to this page.</p><a className="cwm" href={w.link}>Open {w.name}</a><button className="cwb" onClick={() => setAt({ on: 'list' })}>Use another wallet</button></>}
         {at.on === 'sign' && <><h2>{w.name} is connected</h2><p>{text.replace(/^Then you sign/, 'One step left: sign')}</p>{err && <p role="alert" style={{ color: '#F0B48C' }}>{err}</p>}<button className="cwm" onClick={() => run(w)}>{next}</button><button className="cwb" onClick={() => { setErr(''); setAt({ on: 'list' }); }}>Use another wallet</button></>}
-        {at.on === 'busy' && <><h2>Check {w.name}</h2><p>{w.far ? 'A request is waiting in your wallet. If it did not open by itself, open the app.' : 'A request is waiting in your wallet.'}</p><button className="cwb" onClick={() => setAt({ on: 'list' })}>Use another wallet</button></>}
+        {at.on === 'busy' && <><h2>Check {w.name}</h2><p>{w.far && phone ? 'Say yes to the request there, then come back to this page.' : 'A request is waiting in your wallet.'}</p>{w.far && phone && link && <a className="cwm" href={link}>Open {w.name}</a>}{w.far && <button className="cwb" onClick={() => run(w)}>Nothing there? Ask again</button>}<button className="cwb" onClick={() => setAt({ on: 'list' })}>Use another wallet</button></>}
       </div></>}
   </dialog>;
 }
