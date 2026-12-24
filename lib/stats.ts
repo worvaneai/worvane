@@ -28,6 +28,6 @@ export async function stats() {
     days: Array.from({ length: DAYS }, (_, i) => { const day = new Date(at.getTime() - (DAYS - 1 - i) * 864e5).toISOString().slice(0, 10); return { day, n: had[day] ?? 0 }; }),
     workers: ORDER.flatMap((id) => { const r = byWorker.find((x) => x.worker === id); return r ? [{ id, name: id === 'team' ? 'The team' : id === 'own' ? 'Own workers' : WORKERS[id as keyof typeof WORKERS].name, done: r.done as number, failed: r.failed as number, median: Math.round(r.median) }] : []; }).sort((x, y) => y.done - x.done),
     lit: [...active].filter((id) => Object.hasOwn(WORKERS, id)),
-    chain: { receipts: rec.receipts as number, pages: rec.pages as number, contract: b?.address ?? null },
+    chain: { receipts: rec.receipts as number, pages: rec.pages as number, contract: b?.address ?? null, since: b?.since ?? null },
   };
 }
