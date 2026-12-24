@@ -26,6 +26,8 @@ ${Object.entries(BY_PATH).map(([p, x]) => `- [${x.title}](${o}/workers/${p}): ${
 - [For agents](${o}/agents): how programs hire workers, with code
 - [Receipts](${o}/receipts): every paid job, sealed on Robinhood Chain once an hour
 - [Pricing](${o}/pricing)
+- [Changelog](${o}/changelog): what changed, by day, with a feed at ${o}/changelog/feed.xml
+- [Source code](https://github.com/worvaneai/worvane)
 - [Help](${o}/help)
 - [Terms](${o}/terms)
 - [Privacy](${o}/privacy)
