@@ -46,9 +46,9 @@ test('Studio puts the note into what it makes', async () => {
 });
 test('a page that a user shared can be reported too', async () => {
   const s = await online(), id = 'rp' + n; await setShare(id, s.task, true); const { slug } = (await shareOf(s.task))!;
-  await assert.rejects(report(slug, { reason: 'other', text: '' }), /site is not online/); await assert.rejects(report('no', { reason: 'other', text: '' }, true), /page is not online/);
-  await (await report(slug, { reason: 'mine', text: '' }, true)).later(); assert.match(script.asks.at(-1)!, /A page for my bakery/); assert.ok(await shared(slug), 'a good one stays');
-  made.review = { ok: false, why: 'It threatens someone.' }; await (await report(slug, { reason: 'illegal', text: '' }, true)).later(); assert.equal(await shared(slug), undefined);
+  await assert.rejects(report(slug, { reason: 'other', text: '' }), /site is not online/); await assert.rejects(report('no', { reason: 'other', text: '' }, 'page'), /page is not online/);
+  await (await report(slug, { reason: 'mine', text: '' }, 'page')).later(); assert.match(script.asks.at(-1)!, /A page for my bakery/); assert.ok(await shared(slug), 'a good one stays');
+  made.review = { ok: false, why: 'It threatens someone.' }; await (await report(slug, { reason: 'illegal', text: '' }, 'page')).later(); assert.equal(await shared(slug), undefined);
   const [r] = await q('select count(*)::int as n from reports where page_id = $1 and site_id is null', [s.task]); assert.equal(r.n, 2); assert.equal((await siteOf(s.task)).blocked, null, 'the site is another matter');
 });
 test('whoever sent a report or a question reads the answer behind a link, and nobody else finds it', async () => {

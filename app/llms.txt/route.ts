@@ -1,6 +1,7 @@
 import { HIRED } from '@/lib/money/hire';
 import { originOf } from '@/lib/core/http';
 import { BY_PATH } from '@/lib/agents/pages';
+import { OPEN } from '@/components/shared/us';
 import { WORKERS } from '@/lib/agents/workers';
 
 /** What Worvane is, for programs that read. */
@@ -28,8 +29,11 @@ ${Object.entries(BY_PATH).map(([p, x]) => `- [${x.title}](${o}/workers/${p}): ${
 - [Receipts](${o}/receipts): every paid job, sealed on Robinhood Chain once an hour
 - [Pricing](${o}/pricing)
 - [Changelog](${o}/changelog): what changed, by day, with a feed at ${o}/changelog/feed.xml
-- [Roadmap](${o}/roadmap): what is planned and does not work yet, among it the uses of the token
-- [Source code](https://github.com/worvaneai/worvane)
+${OPEN ? `- [Workers made by others](${o}/workers/made): put up by users, for $0.08 a task, each with every word it is told
+- [The open desk](${o}/desk): requests of people who cannot pay, which anybody can pay for with $WORVANE
+- [Roadmap](${o}/roadmap): what the token is for
+` : `- [Roadmap](${o}/roadmap): what is planned and does not work yet, among it the uses of the token
+`}- [Source code](https://github.com/worvaneai/worvane)
 - [Open data](https://huggingface.co/worvane): every sealed receipt and sixteen real results, on Hugging Face
 - [Help](${o}/help)
 - [Terms](${o}/terms)

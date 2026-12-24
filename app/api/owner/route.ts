@@ -4,6 +4,10 @@ import { dailyCap } from '@/lib/agents/tasks';
 import { closedIn } from '@/lib/money/where';
 import { balance } from '@/lib/money/credit';
 import { REASONS } from '@/lib/publish/reports';
+import { blockAsk } from '@/lib/agents/asks';
+import { tokenBooks } from '@/lib/money/token';
+import { blockOffer } from '@/lib/agents/offers';
+import { price, token } from '@/lib/onchain/burn';
 import { blockShare } from '@/lib/publish/share';
 import { blockSite, publicUrl } from '@/lib/publish/sites';
 import { isOwner, mustUser } from '@/lib/accounts/auth';
@@ -41,9 +45,11 @@ export const GET = route(async () => {
   if (empty) items.splice(items.findIndex((x) => x.name === 'Buying AI credit'), 0, { name: 'Network fees', state: empty.length ? 'todo' : 'ok', note: empty.length ? `USDC, USDT and USDG can only move on where the server wallet also has a little of the network's own coin. Missing: ${empty.map((c) => `${c === 'ethereum' ? '$5' : '$1'} of ${CHAINS[c].native} on ${CHAINS[c].name}`).join(', ')}. Send it to ${[...new Set(empty.map(address))].join(' and ')}.` : 'There is enough on every network.' });
   const sites = await q(`select s.id, s.title, s.slug, s.blocked, s.updated_at as at, coalesce(nullif(u.name, ''), 'Without a name') as name from sites s join users u on u.id = s.user_id where s.live is not null or s.blocked is not null order by exists (select 1 from reports r where r.site_id = s.id and r.done_at is null) desc, s.updated_at desc limit 50`);
   const pages = await q(`select 'page:' || s.task_id as id, t.title, s.slug, s.blocked, s.at, coalesce(nullif(u.name, ''), 'Without a name') as name from shares s join tasks t on t.id = s.task_id join users u on u.id = s.user_id order by exists (select 1 from reports r where r.page_id = s.task_id and r.done_at is null) desc, s.at desc limit 50`);
-  const reports = await q(`select id, coalesce(site_id, 'page:' || page_id) as site, reason, text, key is not null as reach, at from reports where done_at is null order by at desc limit 200`);
+  const hires = await q(`select 'worker:' || o.id as id, o.name as title, o.slug, o.blocked, o.opened_at as at, o.hired, o.burned::float8 as burned, coalesce(nullif(u.name, ''), 'Without a name') as name from offers o join users u on u.id = o.user_id where o.tx is not null order by exists (select 1 from reports r where r.offer_id = o.id and r.done_at is null) desc, o.opened_at desc limit 50`);
+  const asks = await q(`select 'request:' || a.id as id, a.ask as title, a.blocked, a.at, coalesce(nullif(u.name, ''), 'Without a name') as name from asks a join users u on u.id = a.user_id where a.status <> 'closed' order by exists (select 1 from reports r where r.ask_id = a.id and r.done_at is null) desc, a.at desc limit 50`);
+  const reports = await q(`select id, coalesce(site_id, 'page:' || page_id, 'worker:' || offer_id, 'request:' || ask_id) as site, reason, text, key is not null as reach, at from reports where done_at is null order by at desc limit 200`);
   const told = (id: string) => reports.filter((r) => r.site === id).slice(0, 5).map((r) => ({ ...r, reason: REASONS[r.reason as keyof typeof REASONS] }));
-  return { ...s, receipts: await bookState().catch(() => ({ missing: 'Robinhood Chain did not answer.' })), sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: told(x.id) })), pages: pages.map((x) => ({ ...x, url: '/r/' + x.slug, reports: told(x.id) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet: wallet && wallet.map((x) => ({ coin: x.coin, chain: x.chain, usd: x.usd })), credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
+  return { ...s, receipts: await bookState().catch(() => ({ missing: 'Robinhood Chain did not answer.' })), sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: told(x.id) })), pages: pages.map((x) => ({ ...x, url: '/r/' + x.slug, reports: told(x.id) })), made: hires.map((x) => ({ ...x, url: '/workers/made/' + x.slug, reports: told(x.id) })), asks: asks.map((x) => ({ ...x, url: '/desk', reports: told(x.id) })), coins: await tokenBooks(), burn: token() ? await price() : null, notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet: wallet && wallet.map((x) => ({ coin: x.coin, chain: x.chain, usd: x.usd })), credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
 });
 /** Answers a question, or takes a solved problem off the list. */
 export const POST = route(async (req) => {
@@ -60,15 +66,28 @@ export const POST = route(async (req) => {
     return { ok: true };
   }
   if (b.site) {
-    const page = str(b.site, 60).startsWith('page:'), id = str(b.site, 60).replace(/^page:/, '');
-    await q(`update reports set done_at = now(), outcome = $2, answer = $3 where ${page ? 'page_id' : 'site_id'} = $1 and done_at is null`, [id, b.fine === true || b.why === null ? 'fine' : 'down', str(b.say, 1000) || null]);
+    const [, kind, id] = str(b.site, 80).match(/^(?:(page|worker|request):)?(.*)$/)!, page = kind === 'page', hire = kind === 'worker', asked = kind === 'request';
+    await q(`update reports set done_at = now(), outcome = $2, answer = $3 where ${asked ? 'ask_id' : hire ? 'offer_id' : page ? 'page_id' : 'site_id'} = $1 and done_at is null`, [id, b.fine === true || b.why === null ? 'fine' : 'down', str(b.say, 1000) || null]);
     if (b.fine === true) return { ok: true };
-    await (page ? blockShare : blockSite)(id, b.why === null ? null : str(b.why, 200) || 'It was taken down because it is against our terms.');
+    await (asked ? blockAsk : hire ? blockOffer : page ? blockShare : blockSite)(id, b.why === null ? null : str(b.why, 200) || 'It was taken down because it is against our terms.');
     return { ok: true };
   }
   if (b.receipts === true) return { address: await publish() };
   if (b.notice !== undefined) {
     await q(`insert into settings (key, value) values ('notice', $1) on conflict (key) do update set value = excluded.value`, [str(b.notice, 500)]);
+    return { ok: true };
+  }
+  if (b.burn !== undefined) {
+    const n = Number(b.burn);
+    if (!Number.isInteger(n) || n < 1 || n > 100_000_000) throw new Say('Choose a whole number of tokens between 1 and 100,000,000.');
+    await q(`insert into settings (key, value) values ('burn', $1) on conflict (key) do update set value = excluded.value`, [String(n)]);
+    return { ok: true };
+  }
+  if (b.coin !== undefined) {
+    const { share, cap } = b.coin as { share?: unknown; cap?: unknown }, s = Number(share), c = Number(cap);
+    if (!Number.isInteger(s) || s < 1 || s > 90) throw new Say('Choose a whole percentage from 1 to 90.');
+    if (!(c >= 0 && c <= 1000)) throw new Say('Choose between $0 and $1,000.');
+    for (const [k, v] of [['coinshare', s], ['coincap', c]]) await q(`insert into settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value`, [k, String(v)]);
     return { ok: true };
   }
   if (b.cap !== undefined) {

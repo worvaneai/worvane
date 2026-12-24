@@ -7,6 +7,7 @@ import { CHAINS } from '../money/coins';
 import { q, type Row } from '../core/db';
 import { alone } from '../money/flow';
 import { Say } from '../core/http';
+import { whole } from '../money/token';
 import { ABI, leafOf, markOf, proofOf, rowsOf, type Slip } from './leaf';
 import { WORKERS } from '../agents/workers';
 
@@ -88,6 +89,8 @@ async function write(since: string) {
     const salt = ('0x' + randomBytes(32).toString('hex')) as Hex;
     await q(`with n as (insert into receipts (run_id, worker, paid, back, a, b, mark) values ($1, $2, $3, $4, $5, $6, $7) on conflict (run_id) do nothing returning run_id) insert into salts (run_id, salt) select run_id, $8 from n`, [r.id, nameOf(r.worker), r.paid, Math.min(r.paid, r.back), r.a, r.b, markOf(salt, w), salt]).catch((e) => console.error('RECEIPT', String(e).slice(0, 200)));
   }
+  // The number stays when the task is deleted, so the receipt can still say what was burned.
+  await q('update token_runs x set receipt = r.no from receipts r where r.run_id = x.run_id and x.receipt is null');
 }
 /** For work that was just paid for, so that its receipt can go out with the answer. */
 export const writeNow = async () => { const b = await book(); if (b) await write(b.since); };
@@ -154,10 +157,13 @@ export async function receipt(no: number, userId?: string) {
   const [r] = await q(`select r.*, s.status, s.tx, s.root, s.at from receipts r left join seals s on s.id = r.seal where r.no = $1`, [no]);
   if (!r) return;
   const b = await book(), all = r.seal === null ? [] : await onPage(r.seal);
+  const [c] = await q(`select x.units::text as units, x.back::text as back, x.burn::text as burn, o.tx, o.status = 'done' as burned from token_runs x left join token_outs o on o.id = x.burn_out where x.receipt = $1`, [no]);
   const [open] = r.run_id ? await q(`select t.id as task, s.salt, t.user_id = $2 as mine, h.slug from runs x join tasks t on t.id = x.task_id join salts s on s.run_id = x.id left join shares h on h.task_id = t.id and h.blocked is null and x.created_at <= h.upto and x.status = 'done' where x.id = $1 and (t.user_id = $2 or h.slug is not null)`, [r.run_id, userId ?? '']) : [];
   return {
     ...view(r), root: (r.root ?? null) as Hex | null, sealedAt: r.status === 'done' ? new Date(r.at).toISOString() : null, contract: b?.address ?? null, chainId: CHAINS.robinhood.id,
     proof: r.seal === null ? null : proofOf(rowsOf(all.map((x) => leafOf(slip(x)))), all.findIndex((x) => Number(x.no) === no)),
+    /** Paid with $WORVANE: how many, and what was burned of them. */
+    token: c ? { paid: whole(BigInt(c.units) - BigInt(c.back)), back: whole(c.back), burn: whole(c.burn), tx: c.burned ? (c.tx as string) : null } : null,
     work: open ? { salt: open.salt as Hex, ...(await workOf(r.run_id))!, task: open.mine ? (open.task as string) : null, slug: (open.slug ?? null) as string | null } : null,
   };
 }

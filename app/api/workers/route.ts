@@ -27,6 +27,7 @@ export const DELETE = route(async (req) => {
   const u = await mustUser();
   const id = str((await body(req)).id, 40);
   await q(`update plans set is_on = false, note = 'Off, because its worker was deleted.' where task_id in (select id from tasks where user_id = $1 and worker = $2)`, [u.id, 'my:' + id]);
+  await q(`update offers set status = 'closed' where worker_id = $1 and user_id = $2 and status = 'open'`, [id, u.id]);
   await q('delete from workers where id = $1 and user_id = $2', [id, u.id]);
   return { ok: true };
 });

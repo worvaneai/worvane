@@ -74,3 +74,24 @@ if (process.env.RECEIPTS) {
     }
   }
 }
+if (process.env.TOKENS) {
+  // Next expects it before any of its parts is loaded.
+  (globalThis as any).AsyncLocalStorage ??= (await import('node:async_hooks')).AsyncLocalStorage;
+  // The token on a small network of its own, an hour of prices, a few requests on the open desk and two public workers.
+  const { chainWithToken } = await import('./chain'), net = await chainWithToken(8947);
+  if (net.token.toLowerCase() !== process.env.WORVANE_TOKEN?.toLowerCase()) throw new Error('Build and start with WORVANE_TOKEN=' + net.token);
+  Object.assign(net.market, { price: 0.0000042, pool: 90_000 });
+  for (const m of [65, 55, 40, 20, 10, 2]) await sql(`insert into token_rates (at, usd, pool) values (now() - $1 * interval '1 minute', 0.0000042, 90000)`, [m]);
+  // One turn of the clock, asked for by the browser run. `aged` makes work look as if it ended a while ago.
+  createServer(async (r, a) => { const { tick } = await import('../../lib/agents/tasks'); if (r.url === '/aged') await sql(`update token_runs set done_at = done_at - interval '11 minutes'`); a.end(JSON.stringify(await tick().catch((e) => String(e)))); }).on('error', () => {}).listen(8973);
+  if (process.env.TOKENS !== 'empty') {
+    await sql(`insert into users (id, name) values ('kind', 'Kind'), ('need', 'Need')`); await sql(`insert into identities (kind, value, user_id) values ('eth', $1, 'kind')`, [(await import('./chain')).people[1].address]);
+    await net.call(0, 'transfer', [net.us, 900_000n * 10n ** 18n]);
+    await sql(`insert into token_book (user_id, units, label, ref) values ('kind', 900000000000000000000000, 'test', 'k1')`);
+    const old = async (id: string, worker: string, ask: string, open: boolean, h: number) => sql(`insert into asks (id, user_id, worker, ask, public, at) values ($1, 'need', $2, $3, $4, now() - $5 * interval '1 hour')`, [id, worker, ask, open, h]);
+    await old('a1', 'researcher', 'Which grants can a village library in Portugal apply for before March, and what do they ask for?', true, 2); await old('a2', 'writer', 'A letter that asks my landlord to repair the heating. It has been broken for three weeks. Friendly, but firm.', false, 5); await old('a3', 'builder', 'A page for our school concert on March 14, with the programme and how to get there by bus.', true, 9);
+    await old('a4', 'researcher', 'Which e-readers under $150 let my grandmother make the letters very large?', true, 30);
+    const { payAsk, tendAsks } = await import('../../lib/agents/asks'); await (await payAsk('kind', 'a4')).work(); await sql(`update asks set taken_at = now() - interval '1 minute' where id = 'a4'`); await tendAsks();
+    for (const [i, [name, about, n]] of ([['Recipe Scout', 'Finds three quick dinners for four people, with what each costs and one shopping list sorted by aisle. No pork, nothing that takes longer than thirty minutes. When something is out of season, it says so and names what to use instead.', 14], ['Plain Contract Reader', 'Reads a contract you add and says in simple words what you agree to, what it costs you to leave, and which three sentences to ask about. It never says whether you should sign.', 3]] as [string, string, number][]).entries()) await sql(`insert into offers (id, user_id, slug, name, about, uses, status, asked, tx, burned, opened_at, hired) values ($1, 'need', $2, $3, $4, $5::jsonb, 'open', 100000, $6, 100000, now(), $7)`, ['of' + i, name.toLowerCase().replace(/ /g, '-') + '-4f2a1c', name, about, i ? '["files"]' : '["web"]', '0x' + String(i + 1).repeat(64), n]);
+  }
+}

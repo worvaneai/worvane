@@ -126,28 +126,32 @@ function earlier() {
   } } };
 }
 
+/** Puts the wallet on a network. */
+async function toNet(w, id) {
+  const chainId = '0x' + id.toString(16);
+  if ((await w.provider.request({ method: 'eth_chainId' })) !== chainId) {
+    try {
+      await w.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
+    } catch (e) {
+      if (refused(e)) throw e;
+      // A wallet that does not know the network yet is asked to add it.
+      const n = Object.values(CHAINS).find((x) => x.id === id);
+      try {
+        await w.provider.request({ method: 'wallet_addEthereumChain', params: [{ chainId, chainName: n.name, nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [n.rpc], blockExplorerUrls: [n.scan.replace(/\/tx\/$/, '')] }] });
+        await w.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
+      } catch (x) {
+        if (refused(x)) throw x;
+        throw new Error(`Switch your wallet to ${n.name}, then try again.`);
+      }
+    }
+  }
+}
 /** Pays an order from a wallet. The user sees and confirms the amount there. */
 export async function payWith(w, o, api) {
   try {
     if (w.kind === 'eth') {
       const [from] = await w.provider.request({ method: 'eth_requestAccounts' });
-      const chainId = '0x' + o.chainId.toString(16);
-      if ((await w.provider.request({ method: 'eth_chainId' })) !== chainId) {
-        try {
-          await w.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
-        } catch (e) {
-          if (refused(e)) throw e;
-          // A wallet that does not know the network yet is asked to add it.
-          const n = Object.values(CHAINS).find((x) => x.id === o.chainId);
-          try {
-            await w.provider.request({ method: 'wallet_addEthereumChain', params: [{ chainId, chainName: n.name, nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [n.rpc], blockExplorerUrls: [n.scan.replace(/\/tx\/$/, '')] }] });
-            await w.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
-          } catch (x) {
-            if (refused(x)) throw x;
-            throw new Error(`Switch your wallet to ${n.name}, then try again.`);
-          }
-        }
-      }
+      await toNet(w, o.chainId);
       const pad = (h) => h.replace(/^0x/, '').toLowerCase().padStart(64, '0');
       const units = '0x' + BigInt(o.units).toString(16);
       const tx = await w.provider.request({ method: 'eth_sendTransaction', params: [o.token ? { from, to: o.token, value: '0x0', data: '0xa9059cbb' + pad(o.address) + pad(units) } : { from, to: o.address, value: units }] });
@@ -165,3 +169,22 @@ export async function payWith(w, o, api) {
     throw e;
   }
 }
+
+/** Moves tokens of the user's own, from their wallet: burns them, or sends them to `o.address`. `o` says which token, how many, and which wallets belong to the account. */
+async function moveWith(w, o, burn) {
+  try {
+    const [from] = await w.provider.request({ method: 'eth_requestAccounts' });
+    if (!o.wallets.includes(from.toLowerCase())) throw new Error(`This wallet does not belong to your account yet. Connect it under Account first${o.wallets[0] ? `, or use ${o.wallets[0].slice(0, 6)}...${o.wallets[0].slice(-4)}` : ''}.`);
+    await toNet(w, o.chainId);
+    const pad = (h) => h.replace(/^0x/, '').toLowerCase().padStart(64, '0'), units = BigInt(o.units);
+    const has = await w.provider.request({ method: 'eth_call', params: [{ to: o.token, data: '0x70a08231' + pad(from) }, 'latest'] }).then(BigInt, () => units);
+    if (has < units) throw new Error(`This wallet holds ${(has / 10n ** 18n).toLocaleString('en-US')} WORVANE on Robinhood Chain, and it takes ${(units / 10n ** 18n).toLocaleString('en-US')}.`);
+    return await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: o.token, value: '0x0', data: burn ? '0x42966c68' + pad(units.toString(16)) : '0xa9059cbb' + pad(o.address) + pad(units.toString(16)) }] });
+  } catch (e) {
+    if (refused(e)) throw new Error(`You closed the request in your wallet. Nothing was ${burn ? 'burned' : 'sent'}.`);
+    if (/insufficient/i.test(e?.message ?? '')) throw new Error('Your wallet needs a little ETH on Robinhood Chain for the network fee.');
+    throw e;
+  }
+}
+export const burnWith = (w, o) => moveWith(w, o, true);
+export const sendWith = (w, o) => moveWith(w, o, false);

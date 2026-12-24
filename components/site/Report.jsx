@@ -11,7 +11,8 @@ const CSS = `
 .rp1 .fi{display:block;width:100%;box-sizing:border-box;border:1px solid var(--bd,#C6CCD4);border-radius:4px;background:var(--pan);color:var(--tx);font:inherit;padding:13px 16px}.rp1 :focus-visible{outline:2px solid #B4622F;outline-offset:3px}
 `;
 /** For visitors of a site that Builder made, who have no account here. */
-export function Report({ slug, title, reasons, page }) {
+export function Report({ slug, title, reasons, page, hire, asked }) {
+  const what = asked ? 'request' : hire ? 'worker' : page ? 'page' : 'site';
   const [site, setSite] = useState(slug);
   const [reason, setReason] = useState('');
   const [text, setText] = useState('');
@@ -22,17 +23,17 @@ export function Report({ slug, title, reasons, page }) {
     e.preventDefault();
     setErr(''); setState('sending');
     // A whole address works too: its last part, or its first when every site has one of its own.
-    const r = site.trim().match(/\/r\/([\w-]+)/), m = r ?? site.trim().match(/\/s\/([\w-]+)/) ?? site.trim().match(/^(?:https?:\/\/)?([\w-]+)/);
-    try { const a = await api('report', 'POST', { site: m?.[1] ?? '', page: page || !!r, reason, text }); setKey(a.key); keepSent(a.key, 'Report: ' + (title || site.trim())); setState('sent'); } catch (x) { setErr(x.message); setState(''); }
+    const h = site.trim().match(/\/workers\/made\/([\w-]+)/), r = site.trim().match(/\/r\/([\w-]+)/), m = h ?? r ?? site.trim().match(/\/s\/([\w-]+)/) ?? site.trim().match(/^(?:https?:\/\/)?([\w-]+)/);
+    try { const a = await api('report', 'POST', { site: asked ? slug : m?.[1] ?? '', request: asked, page: page || !!r, worker: hire || !!h, reason, text }); setKey(a.key); keepSent(a.key, 'Report: ' + (title || site.trim())); setState('sent'); } catch (x) { setErr(x.message); setState(''); }
   };
   return <div className="day"><style dangerouslySetInnerHTML={{ __html: CSS }} /><Bar to="/" label="What is Worvane?" /><main className="rp1">
-    {state === 'sent' ? <div role="status"><h1>Thank you</h1><p style={{ marginTop: 22, color: 'var(--sf)' }}>The {page ? 'page' : 'site'} is being checked again now, and a person will look at your report.</p><KeepLink path={'/answer/' + key} /><p style={{ marginTop: 26, color: 'var(--sf)' }}>If you typed a password or card number into it, change the password or call your bank now.</p></div>
-      : <form onSubmit={send}><h1>Report a {page ? 'page' : 'site'}</h1><p style={{ marginTop: 20, color: 'var(--mu)' }}>{title ? <>“{title}” was made by a user of Worvane, not by us.</> : 'Sites made with Worvane belong to our users. Tell us when one breaks the rules.'}</p>
-        {!slug && <div style={{ marginTop: 36 }}><label className="lb" htmlFor="rs">Address of the site or page</label><input id="rs" className="fi" required maxLength={200} autoCapitalize="none" spellCheck="false" value={site} onChange={(e) => setSite(e.target.value)} /></div>}
+    {state === 'sent' ? <div role="status"><h1>Thank you</h1><p style={{ marginTop: 22, color: 'var(--sf)' }}>The {what} is being checked again now, and a person will look at your report.</p><KeepLink path={'/answer/' + key} /><p style={{ marginTop: 26, color: 'var(--sf)' }}>If you typed a password or card number into it, change the password or call your bank now.</p></div>
+      : <form onSubmit={send}><h1>Report a {what}</h1><p style={{ marginTop: 20, color: 'var(--mu)' }}>{title ? <>“{title.length > 120 ? title.slice(0, 120) + '...' : title}” {asked ? 'was written' : 'was made'} by a user of Worvane, not by us.</> : 'Sites made with Worvane belong to our users. Tell us when one breaks the rules.'}</p>
+        {!slug && <div style={{ marginTop: 36 }}><label className="lb" htmlFor="rs">Address of the site, page or worker</label><input id="rs" className="fi" required maxLength={200} autoCapitalize="none" spellCheck="false" value={site} onChange={(e) => setSite(e.target.value)} /></div>}
         <fieldset><legend>What is wrong?</legend>{reasons.map(([k, n]) => <label key={k} className="ch"><input type="radio" name="reason" required checked={reason === k} onChange={() => setReason(k)} />{n}</label>)}</fieldset>
         <div style={{ marginTop: 34 }}><label className="lb" htmlFor="rt">What should we know? <span style={{ fontWeight: 400, color: 'var(--mu)' }}>If you like</span></label><textarea id="rt" className="fi" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} style={{ resize: 'vertical' }} /></div>
         {err && <p role="alert" style={{ color: '#A3431B', marginTop: 18 }}>{err}</p>}
         <button className="pill" type="submit" disabled={state === 'sending' || !reason} style={{ marginTop: 28 }}>{state === 'sending' ? 'Sending' : 'Send report'}</button>
-        <p style={{ marginTop: 26, fontSize: 16, color: 'var(--mu)' }}>The maker of the {page ? 'page' : 'site'} does not learn that it was you, and you get a link where our answer comes. For anything else, use the <Link href="/help" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Help page</Link>.</p></form>}
+        <p style={{ marginTop: 26, fontSize: 16, color: 'var(--mu)' }}>{asked ? 'Whoever wrote it' : `The maker of the ${what}`} does not learn that it was you, and you get a link where our answer comes. For anything else, use the <Link href="/help" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Help page</Link>.</p></form>}
   </main></div>;
 }

@@ -2,6 +2,7 @@ import { mustUser, signOut } from '@/lib/accounts/auth';
 import { q } from '@/lib/core/db';
 import { dropDesk } from '@/lib/computers/desk';
 import { dashboard } from '@/lib/accounts/door';
+import { tokensOf } from '@/lib/money/token';
 import { Say, body, route, str, zone } from '@/lib/core/http';
 import { WORKERS } from '@/lib/agents/workers';
 
@@ -29,6 +30,7 @@ export const DELETE = route(async (req) => {
   if (busy) throw new Say('Wait until your running task is finished.');
   const [out] = await q(`select 1 from payouts where user_id = $1 and status = 'waiting'`, [u.id]);
   if (out) throw new Say('A withdrawal is still on its way. Wait for it, or cancel it on the Balance page.');
+  if (((await tokensOf(u.id))?.balance ?? 0) >= 1) throw new Say('You still have WORVANE here. Send them back to your wallet on the Balance page first.');
   await dropDesk(u.id);
   await signOut();
   await q('delete from users where id = $1', [u.id]);

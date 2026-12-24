@@ -40,6 +40,18 @@ create table if not exists files (id text primary key, user_id text not null ref
 create index if not exists files_user on files (user_id, at desc);
 create index if not exists files_task on files (task_id);
 create table if not exists workers (id text primary key, user_id text not null references users(id) on delete cascade, name text not null, about text not null, uses jsonb not null default '[]', at timestamptz not null default now());
+create table if not exists offers (id text primary key, user_id text not null references users(id) on delete cascade, worker_id text unique references workers(id) on delete set null, slug text not null unique, name text not null, about text not null, uses jsonb not null default '[]', status text not null default 'checked', asked numeric not null, checked_at timestamptz not null default now(), sent text, tx text unique, wallet text, burned numeric, opened_at timestamptz, hired int not null default 0, blocked text);
+-- Tokens that people sent in, what they spent them on, and what left our wallet again. Units have 18 decimals.
+create table if not exists token_ins (ref text primary key, wallet text not null, units numeric not null, user_id text references users(id) on delete set null, at timestamptz not null default now());
+create table if not exists token_book (id bigint generated always as identity primary key, user_id text not null references users(id) on delete cascade, units numeric not null, label text not null, ref text not null unique, at timestamptz not null default now());
+create index if not exists token_book_user on token_book (user_id, id desc);
+-- A run that was paid with the token. The row outlives the task, because its burn may still be ahead.
+create table if not exists token_runs (run_id text primary key, payer text references users(id) on delete set null, units numeric not null, back numeric not null default 0, burn numeric not null default 0, share float8 not null, micros bigint not null, status text not null default 'held', at timestamptz not null default now(), done_at timestamptz, receipt bigint unique, burn_out text, keep_out text);
+create table if not exists token_outs (id text primary key, kind text not null, user_id text references users(id) on delete set null, wallet text not null, units numeric not null, status text not null default 'waiting', nonce int, tx text, at timestamptz not null default now(), sent_at timestamptz, done_at timestamptz);
+create table if not exists token_rates (at timestamptz primary key default now(), usd float8 not null, pool float8 not null);
+-- The open desk: what people need and cannot pay for, and who paid for it.
+create table if not exists asks (id text primary key, user_id text not null references users(id) on delete cascade, worker text not null, ask text not null, public boolean not null default false, status text not null default 'open', payer text references users(id) on delete set null, task_id text, run_id text, tries int not null default 0, blocked text, at timestamptz not null default now(), taken_at timestamptz, done_at timestamptz);
+create index if not exists asks_open on asks (at) where status = 'open';
 create table if not exists apps (user_id text not null references users(id) on delete cascade, app text not null, label text not null default '', secret text not null, is_on boolean not null default true, at timestamptz not null default now(), primary key (user_id, app));
 create table if not exists approvals (id text primary key, user_id text not null references users(id) on delete cascade, task_id text not null references tasks(id) on delete cascade, run_id text not null references runs(id) on delete cascade, app text not null, action text not null, args jsonb not null, summary text not null, status text not null default 'waiting', result text, at timestamptz not null default now(), done_at timestamptz);
 create index if not exists approvals_user on approvals (user_id, status);
@@ -58,6 +70,8 @@ create table if not exists shares (task_id text primary key references tasks(id)
 create table if not exists reports (id text primary key, site_id text not null references sites(id) on delete cascade, reason text not null, text text not null default '', contact text not null default '', at timestamptz not null default now(), done_at timestamptz);
 alter table reports alter column site_id drop not null;
 alter table reports add column if not exists page_id text references shares(task_id) on delete cascade;
+alter table reports add column if not exists offer_id text references offers(id) on delete cascade;
+alter table reports add column if not exists ask_id text references asks(id) on delete cascade;
 alter table reports add column if not exists key text;
 alter table reports add column if not exists answer text;
 alter table reports add column if not exists outcome text;

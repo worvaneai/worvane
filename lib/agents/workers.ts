@@ -41,7 +41,7 @@ export const OWN_MICROS = 80_000;
 export const BIG_MICROS = 500_000;
 /** Any task by a worker that reads and writes, done by the strongest model instead of the quick one. */
 export const BEST_MICROS = 500_000;
-export const canBeBest = (id: string) => ['researcher', 'assistant', 'chain', 'analyst', 'writer'].includes(id) || id.startsWith('my:');
+export const canBeBest = (id: string) => ['researcher', 'assistant', 'chain', 'analyst', 'writer'].includes(id) || /^(my|pub):/.test(id);
 /** A change to a site that Builder made. */
 export const CHANGE_MICROS = 400_000;
 /** The voices Studio reads with. The first is used when none was chosen. */
@@ -84,8 +84,8 @@ export function readTeam(v: unknown): TeamPart[] {
   }).sort((a, b) => TEAM.indexOf(a.who) - TEAM.indexOf(b.who));
 }
 /** These two are asked for one at a time, never on a schedule. */
-export const canRepeat = (id: string) => id !== 'monitor' && id !== 'builder' && id !== 'studio';
-export const canBeBig = (id: string) => ['researcher', 'analyst', 'writer'].includes(id) || id.startsWith('my:');
+export const canRepeat = (id: string) => id !== 'monitor' && id !== 'builder' && id !== 'studio' && !id.startsWith('pub:');
+export const canBeBig = (id: string) => ['researcher', 'analyst', 'writer'].includes(id) || /^(my|pub):/.test(id);
 
 export const REPEAT = { once: 'Once', day: 'Every day', weekday: 'Every weekday', week: 'Every week', month: 'Every month' } as const;
 export type Repeat = keyof typeof REPEAT;

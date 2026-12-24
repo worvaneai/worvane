@@ -27,7 +27,7 @@ test('GitHub and Notion connect, and two tasks at once renew the access only onc
     const at = new URL(authUrl('github', 'repo', 'st', 'https://w.test')); assert.equal(at.searchParams.get('redirect_uri'), 'https://w.test/api/connect/back'); assert.equal(at.searchParams.get('scope'), 'repo');
     assert.equal(new URL(authUrl('notion', '', 'st', 'https://w.test')).searchParams.get('owner'), 'user');
     await saveApp('rn', 'github', await exchange('github', 'c', 'https://w.test')); await saveApp('rn', 'notion', await exchange('notion', 'c', 'https://w.test'));
-    const rows = await q(`select app, label, secret from apps where user_id = 'rn' order by app`); assert.deepEqual(rows.map((r) => r.label), ['june', 'Acme']); assert.ok(!JSON.stringify(rows).includes('a1'));
+    const rows = await q(`select app, label, secret from apps where user_id = 'rn' order by app`); assert.deepEqual(rows.map((r) => r.label), ['june', 'Acme']); assert.ok(!/\W(a1|r1)\W/.test(JSON.stringify(rows)));
     const issue = () => doAction('rn', 'github', 'issue', { repo: 'acme/shop', title: 'Export stops', text: 'x' });
     const all = await Promise.all([issue(), issue(), issue()]);
     assert.ok(all.every((x) => x.includes('/issues/1'))); assert.equal(renewed, 1); assert.deepEqual(new Set(opened), new Set(['Bearer a2']));

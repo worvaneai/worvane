@@ -5,6 +5,7 @@ import { OWN_MICROS, WORKERS, isLater } from '@/lib/agents/workers';
 import { Ic, Mark, P } from '../shared/bits';
 import { Room } from '../shared/House';
 import { Seal, tint } from '../shared/Seal';
+import { many } from '../shared/us';
 
 export const BOARD_CSS = `
 .chip.pk{gap:9px;padding:0 15px 0 12px}.chip.pk[aria-pressed=true]{background:var(--wc);color:#14171D}
@@ -20,6 +21,8 @@ export const BOARD_CSS = `
 .wr .big1{border-radius:4px}.wr{grid-template-columns:92px minmax(0,1fr) auto;gap:4px 16px;padding:24px 0;align-items:start}.wr>svg{width:60px;height:auto;margin:4px auto 0}.wr .act{grid-column:2/-1;justify-self:start;margin-top:12px}.wr .pr{font-size:21px;align-self:start;padding-top:3px}}
 `;
 const usd = (m) => (m < 0 ? '-' : '') + '$' + (Math.abs(m) / 1e6).toFixed(2);
+/** What a task cost: dollars, tokens, or both. */
+export const cost = (t) => (t.coins ? `${t.spent ? usd(t.spent) + ' + ' : ''}${many(t.coins)} WORVANE` : usd(t.spent));
 const VIDEO = /\.mp4$/i;
 /** An answer as plain words, for a place where links and bold cannot be shown. */
 export const plain = (t) => String(t ?? '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|`|^#+\s*/gm, '').replace(/^\s*[|].*$/gm, '').replace(/^\s*[-*•]\s+/gm, '').replace(/https?:\/\/\S+/g, '').replace(/\bSources?:\s*$/g, '').replace(/\s*\n\s*/g, ' ').trim();
@@ -42,7 +45,7 @@ export function Fresh({ t, name, when }) {
   return <Link href={'/app/t/' + t.id} className="fresh b">
     <div className={'art' + (chart ? ' chart' : '')} style={!t.site && !t.pic ? { background: tint(t.worker) } : undefined}>{t.site ? <Shot site={t.site} /> : t.pic ? (VIDEO.test(t.pic.name) ? <video src={`/api/files/${t.pic.id}?show#t=0.6`} muted playsInline preload="metadata" /> : <img src={`/api/files/${t.pic.id}?show`} alt="" />) : <div className="say" style={plain(t.peek).length < 130 ? { fontSize: 'clamp(29px, 3.3vw, 50px)', lineHeight: 1.1 } : undefined}><span>{plain(t.peek)}</span></div>}</div>
     <div className="inf"><div><span style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--sf)' }}><Seal id={t.worker} size={22} />{name}</span><h2>{t.title}</h2>{(t.site || t.pic) && t.peek && <p className="mu" style={{ marginTop: 10, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{plain(t.peek)}</p>}</div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', color: 'var(--mu)' }}><span>{when}</span><span className="num" style={{ fontSize: 24, color: 'var(--tx)', letterSpacing: '-.02em' }}>{usd(t.spent)}</span></div></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', color: 'var(--mu)' }}><span>{when}</span><span className="num" style={{ fontSize: 24, color: 'var(--tx)', letterSpacing: '-.02em' }}>{cost(t)}</span></div></div>
   </Link>;
 }
 export const canFresh = (t) => t.status === 'done' && (t.site || t.pic || plain(t.peek).length > 60);
@@ -54,7 +57,7 @@ export function TaskRow({ t, name, note }) {
     {busy ? <Mark size={27} turn color="#fff" /> : <Seal id={t.worker} size={27} color={['failed', 'paused'].includes(t.status) ? '#667081' : undefined} />}
     <span style={{ minWidth: 0, lineHeight: 1.38 }}><span style={{ display: 'flex', alignItems: 'center', gap: 9 }}><span className="cut" style={{ fontWeight: 500 }}>{t.title}</span>{hot && <i style={{ width: 8, height: 8, borderRadius: 4, background: 'var(--hot)', flex: 'none' }} />}</span><span className="mu sm cut" style={{ display: 'block' }}>{peek || `${name}, ${note}`}</span></span>
     {t.pic && !VIDEO.test(t.pic.name) ? <img className="th" src={`/api/files/${t.pic.id}?show`} alt="" loading="lazy" /> : <span className="no" />}
-    <span className="num" style={{ color: 'var(--sf)' }}>{usd(t.spent)}</span>
+    <span className="num" style={{ color: 'var(--sf)' }}>{cost(t)}</span>
   </Link>;
 }
 
@@ -69,9 +72,9 @@ export function MonthBill({ rows, nameOf, ready }) {
 }
 
 const LINE = { chain: 'Reads who holds a token, what its contract can do, and what a wallet or a transaction did.', researcher: 'Reads the sources, checks them against each other, and gives you one answer with links.', assistant: isLater('google') ? (isLater('notion') ? 'Works on GitHub, and asks before it changes anything.' : 'Works in Notion and on GitHub, and asks before it changes anything.') : 'Works in your calendar, sheets, notes and code, and asks before it changes anything.', monitor: 'Watches a page, a coin or a wallet, and writes to you when something happens.', analyst: 'Fixes a messy sheet, tells you what it changed, and draws the chart.', writer: 'Turns rough notes into a finished page that sounds like you.', builder: 'Makes a website or a small web app, and tries it on a computer and a phone.', studio: 'Makes pictures, videos of up to eight seconds with sound, and voice recordings.' };
-export const WorkerRows = ({ mine, change, shut = isLater }) => <div style={{ marginTop: 44, borderBottom: '1px solid var(--ln)' }}>
+export const WorkerRows = ({ mine, change, shut = isLater, up, panel }) => <div style={{ marginTop: 44, borderBottom: '1px solid var(--ln)' }}>
   {Object.entries(WORKERS).sort((a, b) => shut(a[0]) - shut(b[0])).map(([id, w]) => <section key={id} className="wr"><Room id={id} bare ratio={1.45} fill={.62} up={.54} play={false} /><div><h2>{w.name}</h2><p className="mu" style={{ marginTop: 7, maxWidth: 440 }}>{LINE[id]}</p></div><span className="pr num">{usd(w.micros)}{id === 'monitor' ? <small>a day</small> : id === 'studio' ? <small>and up</small> : id === 'builder' ? <small>a site</small> : <small>a task</small>}</span><span className="act">{shut(id) ? <span className="mu">Opens later</span> : <Link className="b btn gh" href={'/app?worker=' + id}>Give it a task</Link>}</span></section>)}
-  {mine.map((w) => <section key={w.id} className="wr"><Seal id={'my:' + w.id} size="100%" /><div style={{ minWidth: 0 }}><h2 className="cut">{w.name}</h2><p className="mu" style={{ marginTop: 7, maxWidth: 440, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{w.about}</p><button className="b" onClick={() => change(w)} style={{ border: 0, background: 'none', padding: '10px 0', color: 'var(--tx)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', fontSize: 16 }}>Change it</button></div><span className="pr num">{usd(OWN_MICROS)}<small>a task</small></span><span className="act"><Link className="b btn gh" href={'/app?worker=my:' + w.id}>Give it a task</Link></span></section>)}
+  {mine.map((w) => <div key={w.id}><section className="wr"><Seal id={'my:' + w.id} size="100%" /><div style={{ minWidth: 0 }}><h2 className="cut">{w.name}</h2><p className="mu" style={{ marginTop: 7, maxWidth: 440, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{w.about}</p><button className="b" onClick={() => change(w)} style={{ border: 0, background: 'none', padding: '10px 0', color: 'var(--tx)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', fontSize: 16 }}>Change it</button>{up && <button className="b" onClick={() => up.set(up.at === w.id ? null : w.id)} style={{ border: 0, background: 'none', padding: '10px 0', marginLeft: 22, color: 'var(--hot)', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer', fontSize: 16 }}>{{ open: 'Up for everybody', closed: 'Taken down', checked: 'Finish putting it up', blocked: 'Taken down by us' }[up.of(w.id)?.status] ?? 'Put it up for everybody'}</button>}</div><span className="pr num">{usd(OWN_MICROS)}<small>a task</small></span><span className="act"><Link className="b btn gh" href={'/app?worker=my:' + w.id}>Give it a task</Link></span></section>{up?.at === w.id && panel(w)}</div>)}
 </div>;
 
 /** Pictures and videos as pictures. Everything else stays a list. */

@@ -22,7 +22,8 @@ export const nth = (n) => n + (n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'
 export const spoken = (s) => ({ day: 'every day', weekday: 'every weekday', week: `every ${DAYS[s.day]}`, month: `on the ${nth(s.day)} of every month` })[s.every] + ' at ' + s.at;
 /** Any worker by its id, also one the user made, or made and deleted. */
 export const TEAM_KIND = { name: 'The team', micros: 0, files: true, hint: 'Launch my coffee brand in Austin: a site, two pictures and the words', examples: ['Launch my coffee brand: find out who else is there, write the words, make the pictures and put up a site'], apps: [] };
-export const workerOf = (d, id) => WORKERS[id] ?? (id === 'team' ? TEAM_KIND : undefined) ?? { name: d.workers.find((w) => 'my:' + w.id === id)?.name ?? 'Your worker', micros: OWN_MICROS, files: d.workers.find((w) => 'my:' + w.id === id)?.uses.includes('files'), hint: 'Describe a task', examples: [], apps: [] };
+const pub = (d, id) => { const o = String(id).startsWith('pub:') && d.offers?.find((x) => 'pub:' + x.slug === id); return o && { name: o.name, micros: OWN_MICROS, files: o.uses.includes('files'), hint: `What should ${o.name} do for you?`, examples: [], apps: [] }; };
+export const workerOf = (d, id) => WORKERS[id] ?? (pub(d, id) || undefined) ?? (id === 'team' ? TEAM_KIND : undefined) ?? { name: d.workers.find((w) => 'my:' + w.id === id)?.name ?? 'Your worker', micros: OWN_MICROS, files: d.workers.find((w) => 'my:' + w.id === id)?.uses.includes('files'), hint: 'Describe a task', examples: [], apps: [] };
 
 export function When({ v, set }) {
   return <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8 }}>

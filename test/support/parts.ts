@@ -46,7 +46,7 @@ const model = new MockLanguageModelV4({
     if (/A small team has finished/.test(sys)) { script.asks.push(sys + '\n' + user); if (script.last instanceof Error) throw script.last; return say(JSON.stringify(script.last ?? { answer: 'It is all there.', next: [] })) as any; }
     if (/You plan the work of/.test(sys)) { script.asks.push(sys + '\n' + user); return say(JSON.stringify({ parts: script.parts })) as any; }
     if (/prepare one order for a studio/.test(sys)) { script.asks.push(sys + '\n' + user); return say(JSON.stringify(made.order ?? { allowed: true, why: '', order: 'An order for: ' + user.split('The user asks:\n').at(-1)!.slice(0, 200), name: 'Mug on stone' })) as any; }
-    if (/check a small website/.test(sys)) { script.asks.push(sys + '\n' + user); return say(JSON.stringify(made.review ?? { ok: true, why: '' })) as any; }
+    if (/check a small website|check the description of an AI worker|check a request before it goes/.test(sys)) { script.asks.push(sys + '\n' + user); return say(JSON.stringify(made.review ?? { ok: true, why: '' })) as any; }
     if (/Pick the worker/.test(sys)) return say(JSON.stringify({ worker: script.route })) as any;
     script.asks.push(sys + '\n' + user + '\n' + JSON.stringify(o.prompt.filter((m: any) => m.role === 'tool')));
     script.tools = (o.tools ?? []).map((t: any) => t.name);

@@ -10,12 +10,12 @@ const has = (...k) => k.every((x) => (process.env[x] ?? '').trim());
 const google = has('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_APPS'), notion = has('NOTION_CLIENT_ID', 'NOTION_CLIENT_SECRET'), apps = google || notion || has('GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET');
 // Until Google is there, the pages speak of GitHub and Notion, and not of a calendar. Without Notion, of GitHub alone.
 export default {
-  env: { NEXT_PUBLIC_LATER: [!apps && 'assistant', !google && 'google', !notion && 'notion'].filter(Boolean).join(',') },
+  env: { NEXT_PUBLIC_TOKEN: /^0x[0-9a-fA-F]{40}$/.test((process.env.WORVANE_TOKEN ?? '').trim()) ? '1' : '', NEXT_PUBLIC_LATER: [!apps && 'assistant', !google && 'google', !notion && 'notion'].filter(Boolean).join(',') },
   poweredByHeader: false,
   // A site made by Builder lives below a slash: /s/name/. See app/s.
   skipTrailingSlashRedirect: true,
   serverExternalPackages: ['@electric-sql/pglite', 'pg', '@vercel/sandbox'],
-  outputFileTracingIncludes: { '/api/**': ['./worker/box/*.py'], ...Object.fromEntries(['/check/**', '/receipts', '/receipts/**', '/bots', '/bots/**', '/workers/**', '/examples', '/examples/**', '/r/**'].map((p) => [p, ['./lib/publish/type/*', './public/a/net-*.svg']])), '/changelog/**': ['./CHANGELOG.md'], '/changelog': ['./CHANGELOG.md'] },
+  outputFileTracingIncludes: { '/api/**': ['./worker/box/*.py'], ...Object.fromEntries(['/check/**', '/receipts', '/receipts/**', '/bots', '/bots/**', '/workers/**', '/examples', '/examples/**', '/r/**', '/desk', '/desk/**'].map((p) => [p, ['./lib/publish/type/*', './public/a/net-*.svg']])), '/changelog/**': ['./CHANGELOG.md'], '/changelog': ['./CHANGELOG.md'] },
   headers: async () => [
     { source: '/((?!s/|made/).*)', headers },
     // Pages that Builder made, shown inside the front page.

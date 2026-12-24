@@ -5,7 +5,7 @@ import { WORKERS } from './workers';
 /** One line for every run that ended: which worker, whether it worked, how long, and the money. Nothing that leads to a person,
     so it stays when a task or an account is deleted, and the totals never go down. */
 export const pulse = (t: Q, r: { worker: string; ok: boolean; secs: number; paid: number; back: number }) =>
-  t('insert into pulse (worker, ok, secs, paid, back) values ($1, $2, $3, $4, $5)', [r.worker.startsWith('my:') ? 'own' : r.worker, r.ok, r.secs, Math.round(r.paid), Math.round(r.back)]);
+  t('insert into pulse (worker, ok, secs, paid, back) values ($1, $2, $3, $4, $5)', [/^(my|pub):/.test(r.worker) ? 'own' : r.worker, r.ok, r.secs, Math.round(r.paid), Math.round(r.back)]);
 
 const DAYS = 30;
 const ORDER = ['team', ...Object.keys(WORKERS), 'own'];
