@@ -47,9 +47,9 @@ test('a wallet tells what moved, and a silent network changes nothing', async ()
   assert.equal((await look(id)).checks.length, 1); chain.nonce = 5; chain.eth = 4n * 10n ** 17n; let v = await look(id); assert.match(v.checks[0].message, /moved\. Base: 2 sent, 1 ETH before, 0\.4 now\./); chain.usdc = 0n; v = await look(id); assert.match(v.checks[0].message, /Base: 250 USDC before, 0 now/);
   chain.down = true; v = await look(id); assert.equal(v.watch.on, true); assert.match(v.checks[0].message, /did not answer/); chain.down = false; const len = v.checks.length; assert.equal((await look(id)).checks.length, len);
 });
-test('tokens by address wait for the owner', async () => {
-  const T = '0x' + 'ab'.repeat(20); script.plan = { ...script.plan, rule: 'above', number: 0.0001 }; let r = await watch(`Tell me when token ${T} is above $0.0001`); assert.match(r.say, /not open yet/);
-  process.env.TOKEN_PRICES = 'dexscreener'; r = await watch(`Tell me when token ${T} is above $0.0001`); assert.match(r.say, /Watching FROG\. It is \$0\.0000456 now/);
+test('tokens by address can be switched off by the owner', async () => {
+  const T = '0x' + 'ab'.repeat(20); script.plan = { ...script.plan, rule: 'above', number: 0.0001 }; process.env.TOKEN_PRICES = 'off'; let r = await watch(`Tell me when token ${T} is above $0.0001`); assert.match(r.say, /not open yet/);
+  delete process.env.TOKEN_PRICES; r = await watch(`Tell me when token ${T} is above $0.0001`); assert.match(r.say, /Watching FROG\. It is \$0\.0000456 now/);
 });
 
 const P = [{ title: 'Prices', job: 'Find the prices.' }, { title: 'Complaints', job: 'Find what buyers complain about.' }, { title: 'Shipping', job: 'Compare shipping.' }];

@@ -4,6 +4,7 @@ const SIGN = {
   builder: ['br', 'bl', 's', 's'], // a door
   studio: ['bl', 'tl', 'br', 'tr'], // a shutter
   analyst: ['o', 's', 's', 's'], // steps
+  chain: ['s', 'o', 'o', 's'], // links
   monitor: ['bl', 'bl', 'bl', 'bl'], // waves
   assistant: ['o', 'o', 'tr', 'tl'], // a face
   writer: ['s', 'bl', 's', 's'], // a page

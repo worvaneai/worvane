@@ -3,6 +3,7 @@ import type { StepNote } from '../worker/worker';
 import type { Seen, Watch } from '../worker/monitor';
 import { appOpen, appTools, doAction } from './apps';
 import { asAssets } from './assets';
+import { chainTools } from './chains';
 import { q, tx, type Q, type Row } from './db';
 import { lendBrowser, tendDesks } from './desk';
 import { build } from './builder';
@@ -62,7 +63,7 @@ async function notTooMany(userId: string) {
   if (r.bad >= FAILS_DAY || r.lost >= LOST_DAY) throw new Say('Many of your tasks did not work today, so new ones wait until tomorrow. Write to us on the Help page and we will look into it.', 429);
 }
 
-type RoleSet = { about: string; web?: boolean; check?: boolean; desk?: boolean; documents?: boolean; apps: string[] };
+type RoleSet = { about: string; web?: boolean; check?: boolean; desk?: boolean; documents?: boolean; chain?: boolean; apps: string[] };
 /** A worker by its id: one of ours, or "my:" and the id of one the user made. */
 export async function workerOf(userId: string, id: string): Promise<{ name: string; micros: number; role?: RoleSet }> {
   if (id === 'team') return { name: 'The team', micros: 0, role: { about: '', apps: [] } };
@@ -245,7 +246,7 @@ export async function brief(userId: string, taskId: string, runId: string, worke
   ].filter(Boolean).join('\n\n');
   // Anything that others may have written to, or that is nobody else's business.
   const sealed = !!apps.names.length || !!files.length || (!!role.apps.length && !!past.length);
-  return { w, role, mem, facts, sealed, said: [...mem.map((m) => m.line as string), ...past.map((p) => p.ask as string)], tools: apps.tools, files: files.map((f) => ({ id: f.id as string, made: f.made as boolean, run: f.run as string, name: f.name as string, data: Buffer.from(f.data) })) };
+  return { w, role, mem, facts, sealed, said: [...mem.map((m) => m.line as string), ...past.map((p) => p.ask as string)], tools: role.chain ? { ...apps.tools, ...chainTools() } : apps.tools, files: files.map((f) => ({ id: f.id as string, made: f.made as boolean, run: f.run as string, name: f.name as string, data: Buffer.from(f.data) })) };
 }
 /** Files and pictures of a run on their way to the database. */
 const keep = (userId: string, taskId: string, runId: string, names = new Set<string>(), shift = 0, most = 4_000_000) => ({

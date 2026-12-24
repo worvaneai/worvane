@@ -109,7 +109,7 @@ export function SignIn({ email: mail, google, setup }) {
             </>}
 
             {!wait && step === 'setup' && <form onSubmit={run('Setting things up', async () => { await api('me', 'PATCH', { name, first, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }); go.push('/app'); go.refresh(); await new Promise((r) => setTimeout(r, 4000)); })}>
-              <h1>Pick your first worker</h1><p className="sub">There are seven, and you can use any of them later.</p>
+              <h1>Pick your first worker</h1><p className="sub">There are eight, and you can use any of them later.</p>
               <label className="lbl" htmlFor="nm" style={{ marginTop: 24 }}>Your name</label>
               <input id="nm" className="fld" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
               <div style={{ marginTop: 22, borderBottom: '1px solid var(--ln)' }}>

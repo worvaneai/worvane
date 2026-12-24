@@ -3,6 +3,7 @@ export const BY_PATH: Record<string, { id: string; title: string; text: string }
   researcher: { id: 'researcher', title: 'Researcher: one answer with its sources', text: 'An AI worker that reads the sources, checks them against each other and tells you what it could not confirm. $0.08 a task.' },
   builder: { id: 'builder', title: 'Builder: websites from a sentence', text: 'An AI worker that makes websites and small web apps, tries them on a computer and a phone, and gives you a link. $1.00 a site.' },
   studio: { id: 'studio', title: 'Studio: pictures and short films', text: 'An AI worker that makes pictures for $0.12 and films with sound for $0.10 a second. You see the price first.' },
+  'chain-analyst': { id: 'chain', title: 'Chain Analyst: tokens, wallets and transactions', text: 'An AI worker that reads who holds a token, what its contract can do and what a wallet did, on Robinhood Chain and five other networks. $0.08 a task.' },
   'data-analyst': { id: 'analyst', title: 'Data Analyst: clean sheets and charts', text: 'An AI worker that fixes a messy sheet, tells you what it changed and draws the chart. $0.06 a task.' },
   'web-monitor': { id: 'monitor', title: 'Web Monitor: alerts for pages, coins and wallets', text: 'An AI worker that watches a page, a coin or a wallet and writes to you when something happens. $0.02 a day.' },
   assistant: { id: 'assistant', title: 'Assistant: calendar, sheets, notes and code', text: 'An AI worker that does errands in your apps and asks before it sends anything. $0.05 a task.' },

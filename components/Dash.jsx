@@ -409,7 +409,7 @@ function Workers({ d, load, go }) {
     try { await api('workers', 'POST', edit); await load(); setEdit(null); } catch (x) { setErr(x.message); }
   };
   const flip = (u) => setEdit({ ...edit, uses: edit.uses.includes(u) ? edit.uses.filter((x) => x !== u) : [...edit.uses, u] });
-  return <div className="pg"><h1>Workers</h1><p className="mu" style={{ marginTop: 10, maxWidth: 620, fontSize: 18 }}>Seven are ready. Describe a job of your own and you get an eighth.</p>
+  return <div className="pg"><h1>Workers</h1><p className="mu" style={{ marginTop: 10, maxWidth: 620, fontSize: 18 }}>Eight are ready. Describe a job of your own and you get a ninth.</p>
     <WorkerRows mine={d.workers} change={(w) => { setErr(''); setEdit(w); }} />
     <div>
       {!edit && <button className="b" onClick={() => { setErr(''); setEdit({ name: '', about: '', uses: ['web'] }); }} style={{ width: '100%', minHeight: 76, padding: 0, border: 0, background: 'transparent', color: 'var(--hot)', fontSize: 18, fontWeight: 520, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 11 }}><Ic d={P.plus} />Make a worker</button>}

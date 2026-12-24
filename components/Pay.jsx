@@ -10,8 +10,8 @@ export function AddMoney({ load }) {
   const [chains, setChains] = useState(null);
   const [closed, setClosed] = useState(false);
   const [usd, setUsd] = useState(5);
-  const [coin, setCoin] = useState('ETH');
-  const [chain, setChain] = useState('base');
+  const [coin, setCoin] = useState('USDG');
+  const [chain, setChain] = useState('robinhood');
   const [o, setO] = useState(null);
   const [state, setState] = useState('');
   const [err, setErr] = useState('');

@@ -65,11 +65,11 @@ async function best(address: string, net: string) {
   const p = (Array.isArray(pairs) ? pairs : []).filter((x) => x.baseToken?.address?.toLowerCase() === address.toLowerCase() && Number(x.priceUsd) > 0).sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0];
   return p && { usd: Number(p.priceUsd), name: String(p.baseToken.symbol ?? 'Token').slice(0, 20), url: `https://dexscreener.com/${net}/${address}` };
 }
-/** Tokens by address come from DEX Screener. The owner switches that on after reading its terms. */
-export const tokensOpen = () => process.env.TOKEN_PRICES === 'dexscreener';
+/** Tokens by address come from DEX Screener, whose terms allow this use. The owner can switch it off. */
+export const tokensOpen = () => process.env.TOKEN_PRICES !== 'off';
 export async function findToken(address: string) {
   if (!tokensOpen()) return;
-  for (const net of address.startsWith('0x') ? ['base', 'ethereum', 'arbitrum', 'bsc', 'robinhood'] : ['solana']) {
+  for (const net of address.startsWith('0x') ? ['robinhood', 'base', 'ethereum', 'arbitrum', 'bsc'] : ['solana']) {
     const p = await best(address, net).catch(() => undefined);
     if (p) return { ...p, net };
   }
