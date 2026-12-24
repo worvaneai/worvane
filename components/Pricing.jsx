@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { BIG_MICROS, CHANGE_MICROS, OWN_MICROS, WORKERS, BEST_MICROS } from '@/lib/workers';
+import { BIG_MICROS, CHANGE_MICROS, OWN_MICROS, WORKERS, BEST_MICROS, isLater } from '@/lib/workers';
 import { PAGE, Room } from './House';
 import { End, Page, usd, useNarrow, useStart } from './Site';
 
@@ -12,7 +12,7 @@ const ITEMS = [
   ['chain', 'Chain Analyst', 'a token, a wallet or a transaction', W('chain'), 0],
   ['monitor', 'Web Monitor', 'one watch for 30 days, $0.02 a day', W('monitor') * 30, 0], ['assistant', 'Assistant', 'an errand in your apps', W('assistant'), 0], ['writer', 'Writer', 'a letter, an update, a page', W('writer'), 1],
   ['team', 'A team launch', 'research, words, two pictures, a film and a site', W('researcher') + W('writer') + 2 * W('studio') + 400_000 + W('builder'), 0], ['big', 'Big task', 'split into parts, up to half an hour', BIG_MICROS, 0], ['best', 'Best model', 'any text task, done by Claude Opus 5.6', BEST_MICROS, 0], ['own', 'A worker of your own', 'you describe the job', OWN_MICROS, 0], ['pc', 'A computer of your own', 'one hour of Small, plus $0.17 per processor hour', 120_000, 0],
-];
+].filter(([id]) => !isLater(id));
 const MONEY = [['Start with $5', 'Pay in USDG on Robinhood Chain, or in ETH, SOL, USDC or USDT. There is no card and no plan to cancel.'], ['It does not expire', 'What you do not use this month is there next year.'], ['Failed means free', 'If a worker cannot finish, the price is back on your balance at once.'], ['Take it out again', 'Money you added and did not use can be withdrawn at any time, from $5. We pay the network fee.']];
 const CSS = `.cnt{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);border-top:1px solid var(--ln)}.cnt>ul>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;min-height:84px;padding-left:32px;transition:background .3s}.cnt>ul>li+li{border-top:1px solid var(--ln)}.cnt>ul>li[data-n=true]{background:#fff}.cnt b{display:block;font-weight:500;font-size:clamp(20px,1.7vw,25px);letter-spacing:-.036em;line-height:1.16}.cnt small{font-size:16px;color:var(--mu);line-height:1.3;display:block;margin-top:3px}.cnt .p{font-size:clamp(19px,1.5vw,23px);letter-spacing:-.03em;padding:0 24px}
 .cnt .q{display:grid;grid-template-columns:48px 34px 48px;align-self:stretch;align-items:stretch;border-left:1px solid var(--ln);text-align:center}.cnt .q button{border:0;background:none;cursor:pointer;font-size:24px;padding:0;transition:background .2s}.cnt .q button:active{background:#F0B48C}.cnt .q button:disabled{color:#A6AEB8;cursor:default;background:none}.cnt .q span{align-self:center;font-weight:600}@media (hover:hover){.cnt .q button:not(:disabled):hover{background:rgba(240,180,140,.45)}}

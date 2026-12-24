@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { isLater } from '@/lib/workers';
 import { Own } from './Demo';
 import { Fit, PAGE } from './House';
 import { Accordion, End, MORE, Page, Screen, useNarrow } from './Site';
@@ -12,7 +13,7 @@ const Work = () => <svg {...PAGE}><path fill="#0E1116" d="M0-20h320v220H0z" />{S
 const WALK = [
   { id: 'writer', on: <Write />, a: 'You ask,', b: 'and see the price', p: 'Write what you need, the way you would tell a colleague. The price stands next to the button before anything starts. It covers the AI and the computer.' },
   { id: 'monitor', on: <Work />, a: 'It works,', b: 'and you can watch', p: 'A new computer switches on for this one task. You see each step and the worker’s own screen. You can also close the page and sleep.' },
-  { id: 'assistant', a: 'It asks', b: 'before it sends', p: 'It may read on its own. Sending, adding and changing are up to you: here, in Telegram or in Discord.' },
+  { id: 'assistant', a: 'It asks', b: 'before it sends', p: (isLater('assistant') ? 'Once you can connect your apps, which opens later: it' : 'It') + ' may read on its own. Sending, adding and changing are up to you: here, in Telegram or in Discord.' },
   { id: 'researcher', a: 'It hands over the work,', b: 'gaps included', p: 'An answer comes with its sources and with what could not be confirmed. If a worker cannot finish, the price goes back to your balance by itself.' },
 ];
 const CSS = `.wlk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);border-top:1px solid var(--ln)}.wlk .see{position:sticky;top:64px;height:calc(100svh - 64px);border-left:1px solid var(--ln);overflow:hidden}.wlk .see>div{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}.wlk .see>div[data-on=true]{opacity:1;visibility:visible;transition:opacity .5s}

@@ -24,7 +24,7 @@ import { receiptsOf, tend } from './receipts';
 import { ROLES, ownRole } from './roles';
 import { shareOf } from './share';
 import { performTeam } from './team';
-import { BIG_MICROS, CHANGE_MICROS, OWN_MICROS, SHOT, WORKERS, TEAM, canBeBig, canRepeat, nextRun, readShot, shotMicros, teamMicros, type Member, type Shot, type Spec, type TeamPart, BEST_MICROS, canBeBest } from './workers';
+import { BIG_MICROS, CHANGE_MICROS, OWN_MICROS, SHOT, WORKERS, TEAM, canBeBig, canRepeat, nextRun, readShot, shotMicros, teamMicros, type Member, type Shot, type Spec, type TeamPart, BEST_MICROS, canBeBest, isLater } from './workers';
 
 const DAY = 86_400_000;
 const FAILS_DAY = 15;
@@ -102,9 +102,14 @@ export interface Extra {
   onHelp?: (reason: string, task: string) => Promise<void>;
 }
 
+/** Nobody pays for a worker that cannot do its work yet. Who has connected an app already can go on. */
+async function notLater(userId: string, worker: string, name: string) {
+  if (isLater(worker) && !(await q('select 1 from apps where user_id = $1 and is_on limit 1', [userId])).length) throw new Say(`${name} opens later, once it can be connected to your apps. You paid nothing.`);
+}
 /** Books the task and takes the money. "work" is what still has to happen after the answer went out. */
 export async function startTask(userId: string, worker: string, ask: string, x: Extra = {}): Promise<{ id: string; work: () => Promise<void> }> {
   const w = await workerOf(userId, worker);
+  await notLater(userId, worker, w.name);
   if (worker === 'monitor') {
     if (!findCoin(ask) && !/\b(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}/i.test(ask)) throw new Say('Say what to watch: the address of a page such as shop.com/item, a coin such as ETH, or a wallet address.');
     const [n] = await q('select count(*)::int as n from watches w join tasks t on t.id = w.task_id where t.user_id = $1 and w.is_on', [userId]);
@@ -159,6 +164,7 @@ export async function replyTask(userId: string, id: string, ask: string, files: 
   const who = task.worker === 'team' ? (to as Member) : (task.worker as string);
   if (task.worker === 'team' && !TEAM.includes(who as Member)) throw new Say('Choose who should do it.');
   const w = await workerOf(userId, who);
+  await notLater(userId, who, w.name);
   if (best && !canBeBest(who)) best = false;
   let price = best ? BEST_MICROS : w.micros;
   let shot: Shot | undefined;

@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { BEST_MICROS, nextRun } from '@/lib/workers';
+import { BEST_MICROS, nextRun, isLater } from '@/lib/workers';
 import { Ic, P, api, enterFirst } from './bits';
 import { Seal } from './Seal';
 import { Ways } from './Ways';
@@ -34,7 +34,8 @@ const small = { height: 40, padding: '0 16px', fontSize: 15 };
 const START = [
   ['researcher', 'week', 'What happened in electric cars this week? Give me the five things that matter, with sources.', 'Every Monday, the week in your field'],
   ['monitor', '', 'Tell me when ETH moves more than 5%.', 'A message the moment a price moves'],
-  ['assistant', 'weekday', 'Look at my calendar for today and tell me what to prepare for each meeting.', 'Every weekday at 8, ready for your meetings'],
+  isLater('assistant') ? ['chain', 'week', 'What changed for USDG on Robinhood Chain: who holds the most, and how deep is its market?', 'Every Monday, a token you follow']
+    : ['assistant', 'weekday', 'Look at my calendar for today and tell me what to prepare for each meeting.', 'Every weekday at 8, ready for your meetings'],
 ];
 export function Schedule({ d, load, ready }) {
   const [err, setErr] = useState('');

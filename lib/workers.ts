@@ -20,6 +20,8 @@ export const WORKERS = {
   builder: { name: 'Builder', micros: 1_000_000, does: 'Makes websites and small web apps', hint: 'Describe the site or the app you want', examples: ['A one-page site for my bakery, with a menu and opening hours', 'A tip calculator that splits the bill', 'A quiz about space for ten-year-olds'], apps: [], files: true },
   studio: { name: 'Studio', micros: 120_000, does: 'Makes pictures, short videos and voices', hint: 'Describe the picture or the scene', examples: ['A ceramic mug on wet stone, soft morning light', 'Paper boats drifting down a rainy street, seen from above'], apps: [], files: true },
 } satisfies Record<string, Kind>;
+/** Workers that cannot do their work yet. next.config sets this when the site is built. */
+export const isLater = (id: string) => (process.env.NEXT_PUBLIC_LATER ?? '').split(',').includes(id);
 /** How a message from a chat app finds its worker. */
 export const pickFrom = (file = false) => ({
   researcher: 'finds or compares something on the web',
@@ -27,7 +29,7 @@ export const pickFrom = (file = false) => ({
   builder: 'makes a website, a landing page, a calculator, a game or another small web app',
   studio: 'makes a picture, a photo, a poster, a video or a voice recording',
   chain: 'looks into a crypto token, a wallet or a transaction now: holders, risks, price, what it holds or did',
-  ...(file ? { analyst: 'works with a sheet or with numbers' } : { assistant: 'mail, calendar, sheets, Notion, GitHub', monitor: 'has to tell the user later, when a named web page, the price of a coin or a wallet changes' }),
+  ...(file ? { analyst: 'works with a sheet or with numbers' } : { ...(!isLater('assistant') && { assistant: 'mail, calendar, sheets, Notion, GitHub' }), monitor: 'has to tell the user later, when a named web page, the price of a coin or a wallet changes' }),
 });
 /** These two cost more than the others, so a chat app never picks them by itself. */
 export const pickedByHand = (id: string) => id === 'builder' || id === 'studio';

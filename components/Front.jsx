@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { TEAM, WORKERS } from '@/lib/workers';
+import { TEAM, WORKERS, isLater } from '@/lib/workers';
 import { CREW_CSS, Crew } from './Crew';
 import { House, JOB, NIGHT, Obj, Room, useNight } from './House';
 import { End, ORDER, PATH, PRICE, Page, crew, guess, usd, useNarrow, useStart } from './Site';
@@ -37,7 +37,7 @@ function Hero({ signedIn }) {
     <div className="htx"><h1>Hire AI workers<br /><span className="it">by the task</span></h1><p className="lead">Each has its own room and its own computer. You see the price first.</p>
       <form className="ask1" onSubmit={(e) => { e.preventDefault(); start(text); }}><input aria-label="Describe a task" placeholder="Describe a task" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} /><button className="pl" type="submit" style={{ padding: '0 20px' }}>{all ? 'Ask the team' : mine && t ? `Ask ${w.name}` : 'Try it free'}</button></form></div>
     <House lit={lit} onRoom={(id, over) => setPick(over || pick !== id ? id : null)} />
-    <div className="bd1" style={{ position: 'relative', background: '#12151B' }}><div className="rl1 stt">{!mine && <i key={at} aria-hidden="true" />}<b>{all ? 'The team' : w.name}</b><span className="nw">{all ? 'This is a job for four of them' : mine && t ? 'This is a job for ' + w.name : JOB[at]}</span><span>{all ? 'One price, first' : `${usd(w.micros)} ${PRICE[at]}`}</span>{all ? <a href="#team">See them work</a> : <Link href={'/workers/' + PATH[at]}>See the room</Link>}</div></div>
+    <div className="bd1" style={{ position: 'relative', background: '#12151B' }}><div className="rl1 stt">{!mine && <i key={at} aria-hidden="true" />}<b>{all ? 'The team' : w.name}</b><span className="nw">{all ? 'This is a job for four of them' : mine && t ? 'This is a job for ' + w.name : JOB[at]}</span><span>{all ? 'One price, first' : isLater(at) ? 'Opens later' : `${usd(w.micros)} ${PRICE[at]}`}</span>{all ? <a href="#team">See them work</a> : <Link href={'/workers/' + PATH[at]}>See the room</Link>}</div></div>
   </section>;
 }
 
@@ -64,12 +64,12 @@ function Plan() {
     <Cell id="analyst" c="c3 nl" {...small} title="85 messy rows, one clear week" cost="$0.06">It lists every fix, and leaves the gaps for you.</Cell>
     <Cell id="monitor" c="c3" {...small} title="It keeps looking" cost="$0.02 a day">A coin every 5 minutes, a page every 2 hours. Then it writes to you.</Cell>
     <Cell id="writer" c="c3" {...small} title="Rough notes in, a letter out" cost="$0.06">What your notes leave open stays a blank.</Cell>
-    <Cell id="assistant" c="c3" {...small} title="It asks before it sends" cost="$0.05">Calendar, Sheets, Notion and GitHub, with your yes.</Cell>
+    <Cell id="assistant" c="c3" {...small} title="It asks before it sends" cost={isLater('assistant') ? 'Opens later' : '$0.05'}>Calendar, Sheets, Notion and GitHub, with your yes.</Cell>
   </div>;
 }
 const SIX = ['robinhood', 'base', 'ethereum', 'arbitrum', 'bnb', 'solana'], NAMES = { robinhood: 'Robinhood Chain', base: 'Base', ethereum: 'Ethereum', arbitrum: 'Arbitrum', bnb: 'BNB Chain', solana: 'Solana' };
 const HAND = [['charts', 1040, 590, 1.05, 'The price comes first', 'It stands on the button before anything starts, and it covers the AI and the computer.'], ['office', 145, 365, .95, 'You hold the keys', 'A worker sees only the apps you switch on. Your sign-ins never reach its computer.'], ['office', 482, 572, 1.7, 'It rings before it sends', 'You read the exact words of an invite or a change, then say yes or no.'], ['study', 898, 742, 1.25, 'Failed work is free', 'If a worker cannot finish, the price is back on your balance at once.']];
-const LINES = [['23:41', 'You ask for a venue, then close the laptop.', { f: 'study', x: 385, y: 480, s: 1.05 }], ['23:52', 'Researcher has read the pages and has three that fit.', { f: 'library', x: 1378, y: 455, s: .95 }], ['02:10', 'Web Monitor sees the fare you wait for, and writes to you.', { f: 'watch', x: 262, y: 560, s: .62 }], ['05:30', 'Assistant finds an hour with Dana. It waits for your yes.', { f: 'office', x: 352, y: 588, s: 1.15, day: true }], ['07:00', 'You wake up. Everything is there.', { f: 'hall', x: 232, y: 148, s: 1.15, w: 377, h: 265, day: true }]];
+const LINES = [['23:41', 'You ask for a venue, then close the laptop.', { f: 'study', x: 385, y: 480, s: 1.05 }], ['23:52', 'Researcher has read the pages and has three that fit.', { f: 'library', x: 1378, y: 455, s: .95 }], ['02:10', 'Web Monitor sees the fare you wait for, and writes to you.', { f: 'watch', x: 262, y: 560, s: .62 }], ['05:30', isLater('assistant') ? 'Writer has the invitation ready. It waits for you to send it.' : 'Assistant finds an hour with Dana. It waits for your yes.', { f: 'office', x: 352, y: 588, s: 1.15, day: true }], ['07:00', 'You wake up. Everything is there.', { f: 'hall', x: 232, y: 148, s: 1.15, w: 377, h: 265, day: true }]];
 
 export function Front({ signedIn, free }) {
   const start = useStart();

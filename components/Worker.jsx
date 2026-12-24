@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { WORKERS } from '@/lib/workers';
+import { WORKERS, isLater } from '@/lib/workers';
 import { JOB, Room } from './House';
 import { Film, Grow, SHOWS_CSS, Ranges, Weeks } from './Shows';
 import { End, ORDER, PATH, PRICE, Page, usd, useNarrow, useStart } from './Site';
@@ -87,15 +87,15 @@ export const SAY = {
 
 const dot = (x) => x + '.';
 export function Worker({ id, signedIn, free }) {
-  const s = SAY[id], w = WORKERS[id], start = useStart(), [text, setText] = useState(''), Show = s.show, m = useNarrow(), dark = id === 'builder' || id === 'studio', [a, b] = s.h;
+  const s = SAY[id], w = WORKERS[id], start = useStart(), [text, setText] = useState(''), Show = s.show, m = useNarrow(), dark = id === 'builder' || id === 'studio', later = isLater(id), [a, b] = s.h;
   return <Page signedIn={signedIn} at="/workers" css={SHOWS_CSS + CSS}>
-    <section className="wh"><div className="rl1 tx1"><div><p style={{ marginBottom: 'auto', paddingBottom: 40 }}>{w.name}, {usd(w.micros)} {PRICE[id]}</p><h1>{a}<br /><span className="it">{b}</span></h1></div><div><p className="lead">{s.p}</p>
-        <form className="ask1" onSubmit={(e) => { e.preventDefault(); start(text, id); }}><input aria-label={`A task for ${w.name}`} placeholder={w.hint} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} /><button className="pl" type="submit">{free && !dark ? 'Try it free' : 'Start'}</button></form></div></div>
+    <section className="wh"><div className="rl1 tx1"><div><p style={{ marginBottom: 'auto', paddingBottom: 40 }}>{w.name}, {later ? 'opens later' : `${usd(w.micros)} ${PRICE[id]}`}</p><h1>{a}<br /><span className="it">{b}</span></h1></div><div><p className="lead">{s.p}</p>
+        {later ? <><p style={{ marginTop: 18, maxWidth: 500 }}>It is not open yet. It needs your calendar, sheets, notes or code to be useful, and you cannot connect those here yet. It will be {usd(w.micros)} {PRICE[id]}.</p><div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 24 }}><Link className="pl" href="/workers">See who works today</Link></div></> : <form className="ask1" onSubmit={(e) => { e.preventDefault(); start(text, id); }}><input aria-label={`A task for ${w.name}`} placeholder={w.hint} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} /><button className="pl" type="submit">{free && !dark ? 'Try it free' : 'Start'}</button></form>}</div></div>
       <Room id={id} eager ratio={m ? 1.06 : 2.35} fill={m ? .62 : .27} up={m ? .5 : .54} label={w.name} /></section>
     <div className="rl1"><div className="cap"><span className="nw">{JOB[id]}</span><span className="mu">{id === 'assistant' ? 'An example' : 'On the screen: a real task'}</span></div></div>
     <div className={dark ? '' : 'day'}><Show />
-      <section className="bt"><div className="rl1 g2"><List t="What it does" x={s.can.map(dot)} /><List t="What to know first" x={s.not.map(dot)} /></div></section>
-      <section className="bt"><div className="rl1"><div className="ttl"><h2>Ask it something<br /><span className="it">like this</span></h2></div><div className="tr1">{s.ask.map((x) => [x].flat()).map(([x, y = x]) => <a key={x} href="/app" onClick={(e) => { e.preventDefault(); start(y, id); }}>{x}<span>Use this</span></a>)}</div></div></section>
+      <section className="bt"><div className="rl1 g2"><List t={later ? 'What it will do' : 'What it does'} x={s.can.map(dot)} /><List t="What to know first" x={s.not.map(dot)} /></div></section>
+      {!later && <section className="bt"><div className="rl1"><div className="ttl"><h2>Ask it something<br /><span className="it">like this</span></h2></div><div className="tr1">{s.ask.map((x) => [x].flat()).map(([x, y = x]) => <a key={x} href="/app" onClick={(e) => { e.preventDefault(); start(y, id); }}>{x}<span>Use this</span></a>)}</div></div></section>}
       <nav className="nx" aria-label="Other workers">{ORDER.filter((k) => k !== id).map((k) => <Link key={k} href={'/workers/' + PATH[k]}><Room id={k} bare ratio={1.25} fill={.52} play={false} /><span>{WORKERS[k].name}</span></Link>)}</nav></div>
   </Page>;
 }
@@ -104,7 +104,7 @@ export function Worker({ id, signedIn, free }) {
 export function Workers({ signedIn, free }) {
   const m = useNarrow();
   return <Page signedIn={signedIn} at="/workers" css={CSS}><section className="rl1"><div className="ttl"><h1>Pick <span className="it">a room</span></h1><p className="lead" style={{ marginTop: 22 }}>One worker in each, for one kind of work, at one price.</p></div>
-    <ul className="wks">{ORDER.map((id) => <li key={id}><Link href={'/workers/' + PATH[id]}><Room id={id} bare ratio={m ? 1.3 : 1.75} fill={m ? .52 : .4} up={.54} play={false} /><span><span><h2>{WORKERS[id].name}</h2><p>{SAY[id].p}</p></span><span className="pr1"><b>{usd(WORKERS[id].micros)}<small>{PRICE[id]}</small></b><span className="u1">See the room</span></span></span></Link></li>)}</ul></section>
+    <ul className="wks">{ORDER.map((id) => <li key={id}><Link href={'/workers/' + PATH[id]}><Room id={id} bare ratio={m ? 1.3 : 1.75} fill={m ? .52 : .4} up={.54} play={false} /><span><span><h2>{WORKERS[id].name}</h2><p>{SAY[id].p}</p></span><span className="pr1"><b>{isLater(id) ? 'Opens later' : <>{usd(WORKERS[id].micros)}<small>{PRICE[id]}</small></>}</b><span className="u1">See the room</span></span></span></Link></li>)}</ul></section>
     <div className="day"><section className="bd1"><div className="rl1 g2"><div><h2>Or make<br /><span className="it">your own</span></h2></div><div><p className="nw" style={{ fontSize: 'clamp(23px,2vw,30px)', lineHeight: 1.28 }}>“Find three quick dinners for four people, no pork, with a shopping list sorted by aisle. Every Sunday at 16:00.”</p><p className="mu" style={{ marginTop: 20 }}>Describe a job in plain words and choose what the worker may use. It is ready at once, for $0.08 a task.</p></div></div></section>
       <End free={free} more="a task">Give one</End></div></Page>;
 }
