@@ -33,7 +33,7 @@ export async function setup(): Promise<Item[]> {
     item('AI', has('OPENROUTER_API_KEY'), 'The key is set.', 'Set OPENROUTER_API_KEY.'),
     item('Encryption', (e.APP_SECRET ?? '').length >= 24 || has('PAY_KEY_EVM'), e.APP_SECRET ? 'APP_SECRET is set. Never change it.' : 'The key comes from the server wallet. If you ever replace PAY_KEY_EVM, people have to connect their apps again.', 'It starts by itself once PAY_KEY_EVM is set.'),
     item('Computers', !!image, 'The lasting image is built.', 'The lasting image is not built yet. The schedule does that by itself.'),
-    item('Address', /^https:\/\/[^/]+\.[^/]+\/?$/.test(site), site, 'Set SITE_URL to your domain, such as https://worvane.app.', !!site),
+    item('Address', /^https:\/\/[^/]+\.[^/]+\/?$/.test(site), site, 'Set SITE_URL to your domain, such as https://worvane.xyz.', !!site),
     item('Who runs it', has('LEGAL_NAME', 'LEGAL_ADDRESS', 'LEGAL_LAW'), `${e.LEGAL_NAME}, law of ${e.LEGAL_LAW}`, 'Set LEGAL_NAME, LEGAL_ADDRESS and LEGAL_LAW. Terms and Privacy show them.'),
     item('Contact', has('CONTACT_EMAIL'), e.CONTACT_EMAIL ?? '', 'Set CONTACT_EMAIL. The law asks for a way to reach you.'),
     wallet('Payments with ETH, USDC, USDT, USDG', 'PAY_KEY_EVM', 'TREASURY_EVM', () => evmAccount().address, (s) => isAddress(s)),
