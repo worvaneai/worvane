@@ -56,7 +56,7 @@ export function Obj({ f, day, className = 'obj' }) {
 }
 /** What a worker has on its screen. */
 export function Show({ id, play }) {
-  if (id === 'builder') return <img src="/a/real/bakery.webp" alt="" loading="lazy" style={{ objectPosition: 'top' }} />;
+  if (id === 'builder') return <img src={play === undefined ? '/a/real/bakery-s.webp' : '/a/real/bakery.webp'} alt="" loading="lazy" style={{ objectPosition: 'top' }} />;
   if (id === 'studio') return play ? <video src="/a/real/boats-s.mp4" poster="/a/real/boats.webp" autoPlay muted loop playsInline aria-hidden="true" /> : <img src="/a/real/boats-s.webp" alt="" loading="lazy" />;
   const box = PAGE;
   if (id === 'researcher') return <svg {...box}><path fill="#fff" d="M0-20h320v220H0z" /><text x="18" y="33" fontSize="18" fontWeight="560" fill="#1A1F28">Austin to Denver</text>{MOVE.map(([n, a, b], i) => <g key={n} transform={`translate(18 ${50 + i * 40})`}><text y="11" fontSize="12.500" fill="#3C4451">{n}</text><text x="284" y="11" fontSize="12.500" textAnchor="end" fill="#1A1F28">{short(a)} to {short(b)}</text><path fill="#E8EBEE" d="M0 17h284v11H0z" /><path fill="#6F93C4" d={`M${a / 9000 * 284} 17H${b / 9000 * 284}v11H${a / 9000 * 284}z`} /></g>)}</svg>;
