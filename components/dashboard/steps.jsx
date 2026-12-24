@@ -12,6 +12,6 @@ export function stepText(s, now) {
   return s.do === 'part' ? text : s.do === 'python' ? text || 'Working in Python' : `${(STEP[s.do] ?? ['Using ' + s.do, 'Used ' + s.do])[now ? 0 : 1]} ${text}`;
 }
 export const PICTURE = /\.(png|jpe?g|webp)$/i;
-const size = (n) => (n > 999_999 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB');
+export const size = (n) => (n > 999_999 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB');
 export const FileRow = ({ f }) => <a className="b" href={'/api/files/' + f.id} download style={{ display: 'flex', alignItems: 'center', gap: 13, background: 'var(--pan)', borderRadius: 4, padding: '12px 16px', textDecoration: 'none' }}><span style={{ color: 'var(--sf)', display: 'flex' }}><Ic d={P.file} size={20} /></span><span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}><span className="cut" style={{ display: 'block' }}>{f.name}</span><span className="mu sm">{size(f.size)}</span></span><Ic d={P.down} /></a>;
 

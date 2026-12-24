@@ -1,0 +1,7 @@
+{
+  "plugins": ["react"],
+  "categories": { "correctness": "off" },
+  "env": { "browser": true, "node": true, "es2024": true },
+  "rules": { "no-undef": "error", "react/jsx-no-undef": "error" },
+  "ignorePatterns": ["public", "test/fixtures", ".next"]
+}

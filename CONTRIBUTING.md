@@ -20,7 +20,7 @@ STARTER_CREDIT_USD=1 npm run dev
 ## Before you push
 
 ```bash
-npm run types
+npm run types                    # the compiler, and names that do not exist
 npm run build
 CHROME=/path/to/chrome npm test
 ```

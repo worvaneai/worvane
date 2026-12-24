@@ -15,7 +15,7 @@ import { Fit, HOUSE_CSS } from '../shared/House';
 import { Account, Apps, Memory, ROOMS_CSS, Schedule } from './Rooms';
 import { Seal, tint } from '../shared/Seal';
 import { ShareBox, TEAM_CSS, TeamHouse, TeamPlan, TeamView, planOn, planPrice } from './Team';
-import { FileRow, PICTURE, stepText } from './steps';
+import { FileRow, PICTURE, size, stepText } from './steps';
 import { APP, TEAM_KIND, usd, clock, day, when, host, soon, zone, spoken, workerOf, When, Every } from './words';
 
 const CSS = `
