@@ -50,6 +50,9 @@ export async function dailyCap() {
 }
 /** All tasks together may not use more than this in AI and computers per day. */
 async function underDailyCap(price: number) {
+  // The clock looks at the AI credit every minute. Without enough of it a task would only fail, so it is not taken.
+  const [c] = await q(`select value from settings where key = 'credit'`), credit = c && (JSON.parse(c.value) as { left: number; at: number });
+  if (credit && Date.now() - credit.at < 10 * 60_000 && credit.left < Math.max(0.15, price / 2e6)) throw new Say('New tasks are paused for a while. Nothing was charged. Please try again later.', 503);
   const cap = await dailyCap();
   const [r] = await q(`select (select coalesce(sum(cost_usd), 0) + coalesce(sum(case when status <> 'working' then 0 else greatest(0, price / 2e6 - cost_usd) end), 0) from runs where created_at > now() - interval '1 day')::float8 + (select coalesce(sum(cost_usd), 0) from checks where at > now() - interval '1 day')::float8 + (select coalesce(sum(cost), 0) from hires where at > now() - interval '1 day')::float8 as n`);
   if (r.n + (price > 100_000 ? price / 2e6 : 0) >= cap) {

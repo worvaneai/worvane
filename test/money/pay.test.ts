@@ -137,6 +137,10 @@ test('credit is bought when it runs low, within the daily limit, and never on a 
   usd = 9; await flow(); let m = await q('select * from moves'); assert.match(m.find((x) => x.kind === 'bridge')!.note, /Relay asks \$9/);
   usd = 5.6; value = '9000000000000000'; await flow(); m = await q(`select * from moves where kind = 'bridge' order by at desc`); assert.match(m[0].note, /more than the quote/);
   value = '1900000000000000'; await flow(); m = await q(`select * from moves where kind = 'bridge' order by at desc`); assert.equal(m[0].status, 'done'); assert.match(m[0].tx, /^0x/);
+  // What is left is written down, and with too little of it no task is taken.
+  const { startTask } = await import('../../lib/agents/tasks'), who = (await q('select id from users limit 1'))[0].id; assert.equal(JSON.parse((await q(`select value from settings where key = 'credit'`))[0].value).left, 1);
+  credit = 0.05; await q(`update moves set at = now() - interval '2 days'`); await flow(); const had = (await q('select count(*)::int as n from ledger'))[0].n;
+  await assert.rejects(startTask(who, 'writer', 'A line for the door'), /paused/); assert.equal((await q('select count(*)::int as n from ledger'))[0].n, had); credit = 1; await q(`update settings set value = '{"left":9,"at":0}' where key = 'credit'`);
   assert.deepEqual([calls[0].destinationChainId, calls[0].tradeType, calls[0].amount, calls[0].recipient], [4217, 'EXACT_OUTPUT', '5500000', address('base')]);
   const n0 = asks; await flow(); assert.equal(asks, n0, 'waits for the money to arrive');
   await q(`update moves set status = 'failed' where kind = 'bridge'`); await flow(); assert.equal(asks, n0, 'three failures in a day stop it');

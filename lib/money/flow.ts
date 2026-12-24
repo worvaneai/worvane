@@ -124,8 +124,12 @@ const tempoLeft = async () => Number(formatUnits(await onTempo().readContract({ 
 
 /** Turns some of the wallet into dollars on Tempo, which is what OpenRouter takes. */
 async function bridge(all: Pot[], usd: number) {
-  const p = [...all].filter((x) => fueled(all, x.chain) && x.usd > usd * 1.03 + (x.chain === 'ethereum' ? 6 : 1)).sort((a, b) => Number(a.chain === 'ethereum') - Number(b.chain === 'ethereum') || b.usd - a.usd)[0];
-  if (!p) throw new Error(`No pot holds $${usd.toFixed(2)} to buy credit with.`);
+  const p = [...all].filter((x) => fueled(all, x.chain) && x.usd > usd * 1.03 + (COINS[x.coin].at[x.chain] !== null ? 0 : x.chain === 'ethereum' ? 6 : 1)).sort((a, b) => Number(a.chain === 'ethereum') - Number(b.chain === 'ethereum') || b.usd - a.usd)[0];
+  if (!p) {
+    // Too little came in so far: that is no fault. Enough of it that cannot move, for want of a network fee, is one.
+    if (all.some((x) => x.usd > usd * 1.03 + 6)) throw new Error(`No pot can send $${usd.toFixed(2)} to buy credit with. The server wallet may lack the network's own coin for the fee.`);
+    return;
+  }
   const native = COINS[p.coin].at[p.chain] === null;
   const n = await note('bridge', usd, `${p.coin} on ${CHAINS[p.chain].name} to dollars on Tempo`);
   try {
@@ -234,6 +238,10 @@ export async function flow() {
     if (key) {
       await followUp(key);
       const left = await creditLeft(key);
+      if (left !== undefined) {
+        await q(`insert into settings (key, value) values ('credit', $1) on conflict (key) do update set value = excluded.value`, [JSON.stringify({ left, at: Date.now() })]);
+        if (left < 1) void alarm('AI CREDIT', `Only $${left.toFixed(2)} of AI credit is left at OpenRouter. When it is used up, new tasks are refused until there is more.`);
+      }
       const [d] = await q(`select coalesce(sum(usd) filter (where kind = 'buy' and status <> 'failed'), 0)::float8 as bought, count(*) filter (where kind = 'buy' and status = 'sent')::int as open, count(*) filter (where status = 'failed' and kind <> 'sweep')::int as broke, coalesce(max(at) filter (where kind = 'bridge' and status = 'done') > now() - interval '10 minutes', false) as coming from moves where at > now() - interval '1 day'`);
       if (left !== undefined && left < LOW() && !d.open && d.bought + BUY() <= DAY() && d.broke < 3) {
         const need = BUY() * 1.1;
