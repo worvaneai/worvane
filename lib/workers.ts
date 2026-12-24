@@ -10,9 +10,12 @@ export interface Kind {
   apps: string[];
   files?: boolean;
 }
+/** Workers and apps that are not open yet. next.config sets this when the site is built. */
+export const isLater = (id: string) => (process.env.NEXT_PUBLIC_LATER ?? '').split(',').includes(id);
+const G = isLater('google');
 export const WORKERS = {
   researcher: { name: 'Researcher', micros: 80_000, does: 'Finds and compares sources', hint: 'What should I find out?', examples: ['Compare three e-readers under $150', 'Which US airports have the longest security lines?'], apps: [], files: true },
-  assistant: { name: 'Assistant', micros: 50_000, does: 'Calendar, sheets, notes and code', hint: 'What can I take off your list?', examples: ['Find a free hour on Thursday and draft an invite', 'What is on my calendar this week?'], apps: ['gmail', 'calendar', 'sheets', 'notion', 'github'] },
+  assistant: { name: 'Assistant', micros: 50_000, does: G ? 'Notes in Notion, code on GitHub' : 'Calendar, sheets, notes and code', hint: 'What can I take off your list?', examples: G ? ['Turn this bug into a clear GitHub issue: ', 'Which open issues have no answer yet, in ', 'Put these notes on a new page in Notion: '] : ['Find a free hour on Thursday and draft an invite', 'What is on my calendar this week?'], apps: ['gmail', 'calendar', 'sheets', 'notion', 'github'] },
   chain: { name: 'Chain Analyst', micros: 80_000, does: 'Reads tokens, wallets and transactions', hint: 'Paste a token, a wallet or a transaction', examples: ['Who holds this token, and what are the risks? ', 'What does this wallet do? ', 'What happened in this transaction? '], apps: [] },
   monitor: { name: 'Web Monitor', micros: 20_000, does: 'Watches a page, a coin or a wallet', hint: 'Tell me when ... on shop.com/item, or when ETH ...', examples: ['Tell me when the price drops below $150 on ', 'Tell me when ETH drops below $2,500', 'Tell me when this wallet moves: '], apps: [] },
   analyst: { name: 'Data Analyst', micros: 60_000, does: 'Turns a sheet into a chart', hint: 'Add a sheet and say what you want to see', examples: ['Clean this sheet and chart sales by week', 'Which three products grew the most?'], apps: ['sheets'], files: true },
@@ -20,8 +23,6 @@ export const WORKERS = {
   builder: { name: 'Builder', micros: 1_000_000, does: 'Makes websites and small web apps', hint: 'Describe the site or the app you want', examples: ['A one-page site for my bakery, with a menu and opening hours', 'A tip calculator that splits the bill', 'A quiz about space for ten-year-olds'], apps: [], files: true },
   studio: { name: 'Studio', micros: 120_000, does: 'Makes pictures, short videos and voices', hint: 'Describe the picture or the scene', examples: ['A ceramic mug on wet stone, soft morning light', 'Paper boats drifting down a rainy street, seen from above'], apps: [], files: true },
 } satisfies Record<string, Kind>;
-/** Workers that cannot do their work yet. next.config sets this when the site is built. */
-export const isLater = (id: string) => (process.env.NEXT_PUBLIC_LATER ?? '').split(',').includes(id);
 /** How a message from a chat app finds its worker. */
 export const pickFrom = (file = false) => ({
   researcher: 'finds or compares something on the web',
@@ -29,7 +30,7 @@ export const pickFrom = (file = false) => ({
   builder: 'makes a website, a landing page, a calculator, a game or another small web app',
   studio: 'makes a picture, a photo, a poster, a video or a voice recording',
   chain: 'looks into a crypto token, a wallet or a transaction now: holders, risks, price, what it holds or did',
-  ...(file ? { analyst: 'works with a sheet or with numbers' } : { ...(!isLater('assistant') && { assistant: 'mail, calendar, sheets, Notion, GitHub' }), monitor: 'has to tell the user later, when a named web page, the price of a coin or a wallet changes' }),
+  ...(file ? { analyst: 'works with a sheet or with numbers' } : { ...(!isLater('assistant') && { assistant: isLater('google') ? 'reads or changes something in Notion or on GitHub' : 'mail, calendar, sheets, Notion, GitHub' }), monitor: 'has to tell the user later, when a named web page, the price of a coin or a wallet changes' }),
 });
 /** These two cost more than the others, so a chat app never picks them by itself. */
 export const pickedByHand = (id: string) => id === 'builder' || id === 'studio';

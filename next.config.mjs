@@ -7,9 +7,10 @@ const headers = [
 ];
 // Assistant works in the apps of a user. While none of them can be connected, it says that it opens later. It opens by itself with the first deployment that has one.
 const has = (...k) => k.every((x) => (process.env[x] ?? '').trim());
-const apps = has('NOTION_CLIENT_ID', 'NOTION_CLIENT_SECRET') || has('GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET') || has('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_APPS');
+const google = has('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_APPS'), apps = google || has('NOTION_CLIENT_ID', 'NOTION_CLIENT_SECRET') || has('GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET');
+// Until Google is there, the pages speak of Notion and GitHub, and not of a calendar.
 export default {
-  env: { NEXT_PUBLIC_LATER: apps ? '' : 'assistant' },
+  env: { NEXT_PUBLIC_LATER: [!apps && 'assistant', !google && 'google'].filter(Boolean).join(',') },
   poweredByHeader: false,
   // A site made by Builder lives below a slash: /s/name/. See app/s.
   skipTrailingSlashRedirect: true,

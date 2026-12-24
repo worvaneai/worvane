@@ -71,12 +71,12 @@ function Plan() {
     <Cell id="analyst" c="c3 nl" {...small} title="85 messy rows, one clear week" cost="$0.06">It lists every fix, and leaves the gaps for you.</Cell>
     <Cell id="monitor" c="c3" {...small} title="It keeps looking" cost="$0.02 a day">A coin every 5 minutes, a page every 2 hours. Then it writes to you.</Cell>
     <Cell id="writer" c="c3" {...small} title="Rough notes in, a letter out" cost="$0.06">What your notes leave open stays a blank.</Cell>
-    <Cell id="assistant" c="c3" {...small} title="It asks before it sends" cost={isLater('assistant') ? 'Opens later' : '$0.05'}>Calendar, Sheets, Notion and GitHub, with your yes.</Cell>
+    <Cell id="assistant" c="c3" {...small} title="It asks before it sends" cost={isLater('assistant') ? 'Opens later' : '$0.05'}>{isLater('google') ? 'A page in Notion, an issue on GitHub, with your yes.' : 'Calendar, Sheets, Notion and GitHub, with your yes.'}</Cell>
   </div>;
 }
 const SIX = ['robinhood', 'base', 'ethereum', 'arbitrum', 'bnb', 'solana'], NAMES = { robinhood: 'Robinhood Chain', base: 'Base', ethereum: 'Ethereum', arbitrum: 'Arbitrum', bnb: 'BNB Chain', solana: 'Solana' };
-const HAND = [['till', 'The price comes first', 'It stands on the button before anything starts, and it covers the AI and the computer.'], ['keys', 'You hold the keys', 'A worker sees only the apps you switch on. Your sign-ins never reach its computer.'], ['bell', 'It rings before it sends', 'You read the exact words of an invite or a change, then say yes or no.'], ['bin', 'Failed work is free', 'If a worker cannot finish, the price is back on your balance at once.']];
-const LINES = [['23:41', 'You ask for a venue, then close the laptop.', { f: 'lamp' }], ['23:52', 'Researcher has read the pages and has three that fit.', { f: 'globe' }], ['02:10', 'Web Monitor sees the fare you wait for, and writes to you.', { f: 'scope' }], ['05:30', isLater('assistant') ? 'Writer has the invitation ready. It waits for you to send it.' : 'Assistant finds an hour with Dana. It waits for your yes.', { f: 'phone', day: true }], ['07:00', 'You wake up. Everything is there.', { f: 'door', day: true }]];
+const HAND = [['till', 'The price comes first', 'It stands on the button before anything starts, and it covers the AI and the computer.'], ['keys', 'You hold the keys', 'A worker sees only the apps you switch on. Your sign-ins never reach its computer.'], ['bell', 'It rings before it sends', `You read the exact words of ${isLater('google') ? 'an issue' : 'an invite'} or a change, then say yes or no.`], ['bin', 'Failed work is free', 'If a worker cannot finish, the price is back on your balance at once.']];
+const LINES = [['23:41', 'You ask for a venue, then close the laptop.', { f: 'lamp' }], ['23:52', 'Researcher has read the pages and has three that fit.', { f: 'globe' }], ['02:10', 'Web Monitor sees the fare you wait for, and writes to you.', { f: 'scope' }], ['05:30', isLater('assistant') || isLater('google') ? 'Writer has the invitation ready. It waits for you to send it.' : 'Assistant finds an hour with Dana. It waits for your yes.', { f: 'phone', day: true }], ['07:00', 'You wake up. Everything is there.', { f: 'door', day: true }]];
 
 /** The room that belongs to the visitor: a computer of their own. */
 function Ninth() {
@@ -89,7 +89,7 @@ function Ninth() {
 export function Front({ signedIn, free }) {
   const start = useStart();
   return <Page signedIn={signedIn} css={CSS + CREW_CSS}><Hero /><Crew start={start} />
-    <div className="bt"><div className="rl1"><div className="ttl"><h2>Eight rooms,<br /><span className="it">and the lights are on</span></h2><p className="lead" style={{ marginTop: 20 }}>What you see on the screens are real tasks from December 2026. Only the invite is an example. <Link className="u1" href="/examples" style={{ color: 'var(--tx)' }}>See more of them</Link></p></div><Plan /></div></div>
+    <div className="bt"><div className="rl1"><div className="ttl"><h2>Eight rooms,<br /><span className="it">and the lights are on</span></h2><p className="lead" style={{ marginTop: 20 }}>What you see on the screens are real tasks from December 2026. {isLater('google') ? 'Only the issue is an example.' : 'Only the invite is an example.'} <Link className="u1" href="/examples" style={{ color: 'var(--tx)' }}>See more of them</Link></p></div><Plan /></div></div>
     <Ninth />
     <div className="bt"><div className="rl1"><div className="ttl"><h2>Nothing happens<br /><span className="it">behind your back</span></h2></div></div></div><div className="bt"><div className="rl1 hnd">{HAND.map(([f, h, p]) => <div key={h}><Obj f={f} /><h3>{h}</h3><p>{p}</p></div>)}</div></div>
     <section className="ngt" aria-label="One night"><ol className="rl1">{LINES.map(([t, p, o]) => <li key={t}><time>{t}</time><p>{p}</p><Obj {...o} /></li>)}</ol></section>

@@ -2,7 +2,7 @@ import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { plain } from '../worker/monitor';
 import { ownsWorvane } from './alarm';
-import { q, type Row } from './db';
+import { q, tx, type Row } from './db';
 import { googleApps } from './setup';
 import { Say } from './http';
 import { lock, unlock } from './secret';
@@ -187,21 +187,26 @@ const callWith = (provider: Provider, access: () => Promise<string>): Call => as
   if (!r.ok) throw new Error(`The app answered ${r.status}: ${one(b.error?.message ?? b.message ?? '', 200)}`);
   return b;
 };
+const fresh = (g: Grant) => !g.until || g.until > Date.now() + 60_000;
 /** Calls an app for its owner, and renews the access when it ran out. */
 function callFor(row: Row): Call {
   const p = APPS[row.app].provider;
   let g = unlock<Grant>(row.secret);
   let renewing: Promise<string> | undefined;
   return callWith(p, async () => {
-    if (!g.until || g.until > Date.now() + 60_000) return g.access;
+    if (fresh(g)) return g.access;
     if (!g.refresh) throw new Error(`${APPS[row.app].name} has to be connected again.`);
-    return (renewing ??= (async () => {
-      const b = await token(p, { grant_type: 'refresh_token', refresh_token: g.refresh! });
-      g = { access: b.access_token, refresh: b.refresh_token ?? g.refresh, until: Date.now() + (b.expires_in ?? 3600) * 1000 };
-      await q('update apps set secret = $3 where user_id = $1 and app = $2', [row.user_id, row.app, lock(g)]);
-      renewing = undefined;
+    // A key for renewing works once. The row stays locked meanwhile, so a second task waits and takes the new one.
+    return (renewing ??= tx(async (t) => {
+      const [now] = await t('select secret from apps where user_id = $1 and app = $2 for update', [row.user_id, row.app]);
+      if (!now) throw new Error(`${APPS[row.app].name} is no longer connected.`);
+      g = unlock<Grant>(now.secret);
+      if (fresh(g)) return g.access;
+      const b = await token(p, { grant_type: 'refresh_token', refresh_token: g.refresh! }).catch(() => { throw new Error(`${APPS[row.app].name} did not renew the access. If it happens again, connect it once more on the Apps page.`); });
+      g = { access: b.access_token, refresh: b.refresh_token ?? g.refresh, until: b.expires_in ? Date.now() + b.expires_in * 1000 : p === 'google' ? Date.now() + 3_600_000 : undefined };
+      await t('update apps set secret = $3 where user_id = $1 and app = $2', [row.user_id, row.app, lock(g)]);
       return g.access;
-    })());
+    }).finally(() => { renewing = undefined; }));
   });
 }
 /** The tools of the apps that are connected, switched on and allowed for this worker. */
