@@ -71,7 +71,7 @@ function Plan() {
     <Cell id="analyst" c="c3 nl" {...small} title="85 messy rows, one clear week" cost="$0.06">It lists every fix, and leaves the gaps for you.</Cell>
     <Cell id="monitor" c="c3" {...small} title="It keeps looking" cost="$0.02 a day">A coin every 5 minutes, a page every 2 hours. Then it writes to you.</Cell>
     <Cell id="writer" c="c3" {...small} title="Rough notes in, a letter out" cost="$0.06">What your notes leave open stays a blank.</Cell>
-    <Cell id="assistant" c="c3" {...small} title="It asks before it sends" cost={isLater('assistant') ? 'Opens later' : '$0.05'}>{isLater('google') ? 'A page in Notion, an issue on GitHub, with your yes.' : 'Calendar, Sheets, Notion and GitHub, with your yes.'}</Cell>
+    <Cell id="assistant" c="c3" {...small} title="It asks before it sends" cost={isLater('assistant') ? 'Opens later' : '$0.05'}>{isLater('google') ? (isLater('notion') ? 'An issue or a pull request on GitHub, with your yes.' : 'A page in Notion, an issue on GitHub, with your yes.') : 'Calendar, Sheets, Notion and GitHub, with your yes.'}</Cell>
   </div>;
 }
 const SIX = ['robinhood', 'base', 'ethereum', 'arbitrum', 'bnb', 'solana'], NAMES = { robinhood: 'Robinhood Chain', base: 'Base', ethereum: 'Ethereum', arbitrum: 'Arbitrum', bnb: 'BNB Chain', solana: 'Solana' };
