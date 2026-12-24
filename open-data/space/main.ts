@@ -20,7 +20,7 @@ function draw() {
     s.append(node('b', '', `Page ${p.id}`), node('span', 'when', `${day.format(new Date(p.sealed))} UTC`), node('span', 'n', `${p.n} ${p.n === 1 ? 'receipt' : 'receipts'}`), node('span', 'state ' + p.state, WORDS[p.state]));
     t.innerHTML = '<thead><tr><th>No.</th><th>Worker</th><th>Price</th><th>Returned</th><th>Took</th><th></th></tr></thead>';
     for (const r of list) {
-      const tr = node('tr'), c = node('td'), b = node('button', 'lnk', changed === r.no ? 'Put it back' : 'Change the price'); b.onclick = () => { changed = changed === r.no ? null : r.no; for (const x of pages) if (x.id === p.id) x.state = ''; draw(); void check([p]); };
+      const tr = node('tr'), c = node('td'), b = node('button', 'lnk', changed === r.no ? 'Put it back' : 'Change price'); b.onclick = () => { changed = changed === r.no ? null : r.no; for (const x of pages) if (x.id === p.id) x.state = ''; draw(); void check([p]); };
       tr.append(node('td', '', String(r.no)), node('td', '', r.worker), node('td', changed === r.no ? 'fake' : '', usd(changed === r.no ? r.paid + 10_000 : r.paid)), node('td', '', r.back ? usd(r.back) : ''), node('td', '', `${r.to - r.from} s`)); c.append(b); tr.append(c); body.append(tr);
     }
     t.append(body); const a = node('a', 'lnk', 'See the transaction') as HTMLAnchorElement; a.href = `${SCAN}/tx/${p.tx}`; a.target = '_blank'; a.rel = 'noopener';
