@@ -140,6 +140,14 @@ export async function ledgerOfWork(before = 0) {
   ]);
   return { book: b ? { address: b.address, tx: b.tx, since: b.since, source: !!b.source } : null, sum: n as { tasks: number; paid: number; returned: number; took: number }, list: list.map(view), pages: pages.map((p) => ({ id: Number(p.id), root: p.root as string, n: Number(p.n), from: Number(p.a), to: Number(p.b), tx: p.tx as string })) };
 }
+/** All sealed receipts and pages. A page only comes with all of its receipts, or its root could not be worked out. */
+export async function sealed(after = 0, most = 1000) {
+  const [list, pages] = await Promise.all([
+    q(`select r.*, s.status, s.tx from receipts r join seals s on s.id = r.seal where s.status = 'done' and r.no > $1 order by r.no limit $2`, [after, most]),
+    q(`select id, root, n, a, b, tx, at from seals where status = 'done' order by id`),
+  ]);
+  return { contract: (await book())?.address ?? null, chainId: CHAINS.robinhood.id, receipts: list.map((r) => ({ ...slip(r), page: Number(r.seal) })), next: list.length === most ? Number(list.at(-1)!.no) : null, pages: pages.map((p) => ({ id: Number(p.id), root: p.root as Hex, count: Number(p.n), from: Number(p.a), to: Number(p.b), sealedAt: new Date(p.at).toISOString(), tx: p.tx as string })) };
+}
 /** One receipt with everything that is needed to check it. The work itself is added only for its owner, or when it is on a shared page. */
 export async function receipt(no: number, userId?: string) {
   if (!Number.isSafeInteger(no) || no < 1) return;

@@ -7,7 +7,7 @@ import type { Hex } from 'viem';
 import { evm, evmAccount } from '../../lib/money/chain';
 import { q } from '../../lib/core/db';
 import { ABI, leafOf, markOf, proofOf, rootFrom, rowsOf } from '../../lib/onchain/leaf';
-import { book, bookState, ledgerOfWork, publish, receipt, receiptsOf, tendReceipts } from '../../lib/onchain/receipts';
+import { book, bookState, ledgerOfWork, publish, receipt, receiptsOf, sealed, tendReceipts } from '../../lib/onchain/receipts';
 import { taskView } from '../../lib/agents/tasks';
 
 const K = (b: string) => ('0x' + b.repeat(32)) as Hex; let server: any, n = 0; const real = globalThis.fetch;
@@ -55,6 +55,7 @@ test('work gets a receipt at once and a page after an hour, and the page proves 
   const f = (await receipt(await noOf(b)))!; assert.equal(f.back, 80_000); assert.equal(f.work, null, 'a stranger sees no work'); assert.equal((await receipt(await noOf(c)))!.worker, 'Own worker');
   const all = JSON.stringify([await ledgerOfWork(), f]); assert.ok(!/TSLA|This one|my:abc/.test(all) && !all.includes(me)); assert.equal((await ledgerOfWork()).pages.length, 1);
   assert.equal(((await taskView(me, 't' + a)) as any).runs[0].receipt, r.no);
+  const o = await sealed(); assert.equal(rowsOf(o.receipts.filter((x) => x.page === 0).map(leafOf)).at(-1)![0], o.pages[0].root); assert.equal(o.next, null); assert.ok(!JSON.stringify(o).includes(me)); assert.equal((await sealed(0, 1)).next, o.receipts[0].no); assert.ok(!o.receipts.some((x) => x.no === c), 'open ones are not in it');
 });
 test('the next page waits an hour, and a deleted task leaves a receipt that leads nowhere', async () => {
   const a = await work({ ago: 70 }); await tendReceipts(); const no = await noOf(a); assert.equal((await receipt(no))!.page, null, 'the last page was sealed just now');

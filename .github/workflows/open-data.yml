@@ -1,0 +1,37 @@
+name: Open data
+
+# Puts new receipts on Hugging Face. Needs the secret HF_TOKEN, and does nothing without it.
+on:
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: open-data
+
+jobs:
+  publish:
+    if: github.repository == 'worvaneai/worvane'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - if: env.HF_TOKEN == ''
+        run: echo "::notice::HF_TOKEN is not set, so there is nothing to do."
+      - if: env.HF_TOKEN != ''
+        uses: actions/checkout@v5
+      - if: env.HF_TOKEN != ''
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: env.HF_TOKEN != ''
+        run: npm ci --ignore-scripts && npm rebuild esbuild
+      - if: env.HF_TOKEN != ''
+        run: npm run open-data -- out
+      - if: env.HF_TOKEN != ''
+        run: pip install -q huggingface_hub && python3 scripts/upload-open-data.py out
