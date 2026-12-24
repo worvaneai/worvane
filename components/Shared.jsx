@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { WORKERS, partMicros, readShot } from '@/lib/workers';
 import { Answer, Ic, P } from './bits';
 import { TeamHouse } from './Team';
@@ -33,7 +34,7 @@ export function Shared({ p, signedIn, free }) {
   const sum = p.runs.reduce((n, r) => n + r.price, 0), time = p.runs.reduce((n, r) => n + r.s, 0);
   return <Page signedIn={signedIn} css={CSS}><div className="fr shd" style={{ overflow: 'visible' }}>
     <TeamHouse lit={who} screens={screens} />
-    <div className="bd1"><div className="rl1"><div className="hd3" style={{ borderTop: 0 }}><div><h1>{p.title}</h1><div className="fct mu"><span>{took(time)}</span><span>{usd(sum)}</span><span>No subscription</span></div></div><div><p className="mu" style={{ marginBottom: 14 }}>The whole request</p><p className="nw q9">{first.ask}</p></div></div></div></div>
+    <div className="bd1"><div className="rl1"><div className="hd3" style={{ borderTop: 0 }}><div><h1>{p.title}</h1><div className="fct mu"><span>{took(time)}</span><span>{usd(sum)}</span>{p.runs.at(-1)?.receipt ? <Link className="u1" href={'/receipts/' + p.runs.at(-1).receipt}>Receipt {p.runs.at(-1).receipt}</Link> : <span>No subscription</span>}</div></div><div><p className="mu" style={{ marginBottom: 14 }}>The whole request</p><p className="nw q9">{first.ask}</p></div></div></div></div>
     <div className="rl1">
       {p.site && <section className="sc3" style={{ borderTop: 0 }}><h2>The site, online</h2><a className="lkc" href={p.site.url} target="_blank" rel="noopener">{p.site.look && <img src={`/r/${p.slug}/f/site?v=${p.site.version}`} alt={'The first page of ' + p.title} width="1280" height="800" />}<span><span>{p.site.url.replace(/^https?:\/\/|\/$/g, '')}</span><Ic d="M8 16L17 7M9 7h8v8" size={22} /></span></a></section>}
       {show.length > 0 && <section className="sc3"><h2>{show.some((f) => VIDEO.test(f.name)) ? (show.length > 1 ? 'Pictures and video' : 'The video') : show.length > 1 ? 'The pictures' : p.worker === 'analyst' ? 'The chart' : 'The picture'}</h2><div className="pc3">{show.map((f) => (VIDEO.test(f.name) ? <video key={f.id} src={src(f)} controls playsInline preload="metadata" aria-label={f.name.replace(/\.\w+$/, '')} /> : <img key={f.id} src={src(f)} alt={f.name.replace(/\.\w+$/, '')} />))}</div></section>}

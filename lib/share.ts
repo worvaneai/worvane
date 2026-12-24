@@ -1,3 +1,4 @@
+import { receiptsOf } from './receipts';
 import { alarm } from './alarm';
 import { q, type Row } from './db';
 import { Say } from './http';
@@ -50,9 +51,10 @@ export async function shared(slug: string) {
     siteOf(s.task_id),
   ]);
   const look = site && site.live !== null && !site.blocked && (await q('select 1 from site_files where site_id = $1 and version = $2 and path = $3', [site.id, site.live, LOOK])).length > 0;
+  const slips = await receiptsOf(runs.map((r) => r.id));
   return {
     slug: s.slug as string, title: s.title as string, worker: s.worker as string, files: files as { id: string; run: string; name: string; size: number }[],
-    runs: runs.map((r) => ({ id: r.id as string, ask: r.ask as string, answer: r.answer as string, who: r.who as string | null, price: r.price as number, s: r.s as number, team: r.job?.team ? (r.job.parts as Row[]).filter((p) => p.state === 'done').map((p) => ({ who: p.who, title: p.title, shot: p.shot, note: p.who === 'studio' ? '' : p.note, files: p.files ?? [] })) : null })),
+    runs: runs.map((r) => ({ id: r.id as string, ask: r.ask as string, answer: r.answer as string, who: r.who as string | null, price: r.price as number, s: r.s as number, receipt: slips[r.id] ?? null, team: r.job?.team ? (r.job.parts as Row[]).filter((p) => p.state === 'done').map((p) => ({ who: p.who, title: p.title, shot: p.shot, note: p.who === 'studio' ? '' : p.note, files: p.files ?? [] })) : null })),
     site: site && site.live !== null && !site.blocked ? { url: publicUrl(site.slug), look: !!look, version: site.live as number } : null,
   };
 }

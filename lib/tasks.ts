@@ -19,6 +19,7 @@ import { charge, refund } from './money';
 import { checkOrders } from './pay';
 import { tendDiscord } from './discord';
 import { notify, tendTelegram } from './notify';
+import { receiptsOf, tend } from './receipts';
 import { ROLES, ownRole } from './roles';
 import { shareOf } from './share';
 import { performTeam } from './team';
@@ -664,6 +665,7 @@ export async function tick(most = 12) {
   await Promise.all(plans.map((p) => runPlan(p).catch((e) => alarm('PLAN', p.task_id, e))));
   await checkOrders().catch((e) => alarm('ORDERS', e));
   await flow().catch((e) => alarm('FLOW', e));
+  await tend();
   await tendTelegram().catch((e) => alarm('TELEGRAM', String(e).slice(0, 300)));
   await tendDiscord().catch((e) => alarm('DISCORD', String(e).slice(0, 300)));
   await tendDesks().catch((e) => alarm('DESKS', e));
@@ -752,5 +754,6 @@ export async function taskView(userId: string, id: string) {
     siteView(id),
     shareOf(id),
   ]);
-  return { ...task, site, share, runs, frames, files, approvals, plan: plan ?? null, checks, watch: watch[0] ? { ...watch[0].watch, value: watch[0].seen?.value, every: watch[0].every_min, on: watch[0].is_on, next: watch[0].next_at } : null };
+  const slips = await receiptsOf(runs.map((r) => r.id));
+  return { ...task, site, share, runs: runs.map((r) => ({ ...r, receipt: slips[r.id] ?? null })), frames, files, approvals, plan: plan ?? null, checks, watch: watch[0] ? { ...watch[0].watch, value: watch[0].seen?.value, every: watch[0].every_min, on: watch[0].is_on, next: watch[0].next_at } : null };
 }

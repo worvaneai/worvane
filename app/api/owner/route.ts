@@ -12,6 +12,7 @@ import { CHAINS } from '@/lib/coins';
 import { q } from '@/lib/db';
 import { dry, moves, pots } from '@/lib/flow';
 import { Say, body, route, str } from '@/lib/http';
+import { bookState, publish } from '@/lib/receipts';
 import { emailReady, sendMail } from '@/lib/mail';
 import { notify } from '@/lib/notify';
 
@@ -42,7 +43,7 @@ export const GET = route(async () => {
   const pages = await q(`select 'page:' || s.task_id as id, t.title, s.slug, s.blocked, s.at, u.name from shares s join tasks t on t.id = s.task_id join users u on u.id = s.user_id order by exists (select 1 from reports r where r.page_id = s.task_id and r.done_at is null) desc, s.at desc limit 50`);
   const reports = await q(`select id, coalesce(site_id, 'page:' || page_id) as site, reason, text, contact, at from reports where done_at is null order by at desc limit 200`);
   const told = (id: string) => reports.filter((r) => r.site === id).slice(0, 5).map((r) => ({ ...r, reason: REASONS[r.reason as keyof typeof REASONS] }));
-  return { ...s, sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: told(x.id) })), pages: pages.map((x) => ({ ...x, url: '/r/' + x.slug, reports: told(x.id) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet: wallet && wallet.map((x) => ({ coin: x.coin, chain: x.chain, usd: x.usd })), credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
+  return { ...s, receipts: await bookState().catch(() => ({ missing: 'Robinhood Chain did not answer.' })), sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: told(x.id) })), pages: pages.map((x) => ({ ...x, url: '/r/' + x.slug, reports: told(x.id) })), notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet: wallet && wallet.map((x) => ({ coin: x.coin, chain: x.chain, usd: x.usd })), credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
 });
 /** Answers a question, or takes a solved problem off the list. */
 export const POST = route(async (req) => {
@@ -65,6 +66,7 @@ export const POST = route(async (req) => {
     await (page ? blockShare : blockSite)(id, b.why === null ? null : str(b.why, 200) || 'It was taken down because it is against our terms.');
     return { ok: true };
   }
+  if (b.receipts === true) return { address: await publish() };
   if (b.notice !== undefined) {
     await q(`insert into settings (key, value) values ('notice', $1) on conflict (key) do update set value = excluded.value`, [str(b.notice, 500)]);
     return { ok: true };

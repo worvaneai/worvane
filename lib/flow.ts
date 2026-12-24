@@ -213,12 +213,20 @@ async function followUp(key: string) {
   }
 }
 
-/** Once a minute, on one server at a time: fill up the credit, then pass the rest on. */
-export async function flow() {
-  if (!evmReady()) return;
+/** Runs something that sends from the server's wallet. One at a time, on one server, so that no two use the same number. */
+export async function alone<T>(fn: () => Promise<T>): Promise<T | undefined> {
   const [mine] = await q(`insert into settings (key, value) values ('flow', now()::text) on conflict (key) do update set value = excluded.value where settings.value::timestamptz < now() - interval '6 minutes' returning key`);
   if (!mine) return;
   try {
+    return await fn();
+  } finally {
+    await q(`update settings set value = (now() - interval '1 hour')::text where key = 'flow'`);
+  }
+}
+/** Once a minute: fill up the credit, then pass the rest on. */
+export async function flow() {
+  if (!evmReady()) return;
+  await alone(async () => {
     // A movement that broke off halfway is never repeated by itself.
     await q(`update moves set status = 'failed', note = 'Broke off. Look it up before sending again.' where status = 'sent' and kind <> 'buy' and at < now() - interval '15 minutes'`);
     const all = await pots();
@@ -239,9 +247,7 @@ export async function flow() {
       }
     }
     await sweep(await pots());
-  } finally {
-    await q(`update settings set value = (now() - interval '1 hour')::text where key = 'flow'`);
-  }
+  });
 }
 /** For the owner's page. */
 export const moves = () => q('select id, kind, usd, what, status, tx, note, at from moves order by at desc limit 60');

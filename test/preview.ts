@@ -52,3 +52,20 @@ if (process.env.DISCORD_BOT_TOKEN) {
     const a = await send(x.req); r.end(JSON.stringify({ token: x.token, status: a.status, now: await a.json().catch(() => null) }));
   }).on('error', () => {}).listen(8971);
 }
+if (process.env.RECEIPTS) {
+  // A small network of its own, the contract on it, and two hours of work.
+  const { createRequire } = await import('node:module');
+  const net = createRequire(import.meta.url)('ganache').server({ logging: { quiet: true }, chain: { chainId: 4663, hardfork: 'merge' } });
+  await net.listen(8946);
+  const { evmAccount } = await import('../lib/chain'), { publish, tendReceipts } = await import('../lib/receipts');
+  await net.provider.request({ method: 'evm_setAccountBalance', params: [evmAccount().address, '0x2386f26fc10000'] });
+  if (process.env.RECEIPTS !== 'empty') {
+    await publish(); await sql(`update settings set value = jsonb_set(value::jsonb, '{since}', to_jsonb((now() - interval '9 hours')::text))::text where key = 'receipts'`);
+    await sql(`insert into users (id, name) values ('demo', 'Demo')`);
+    const kinds: [string, number, number, number][] = [['researcher', 80000, 46, 0], ['studio', 120000, 23, 0], ['chain', 80000, 12, 0], ['builder', 1000000, 33, 0], ['writer', 60000, 6, 0], ['team', 1780000, 82, 0], ['analyst', 60000, 24, 0], ['studio', 600000, 71, 1], ['my:x', 80000, 31, 0]];
+    for (let h = 0; h < 3; h++) {
+      for (const [i, [w, p, s, bad]] of kinds.entries()) { const id = `d${h}-${i}`, end = Date.now() - (6 - h * 2) * 3_600_000 + i * 240_000; await sql(`insert into tasks (id, user_id, worker, title, status) values ($1, 'demo', $2, 'x', 'done')`, ['t' + id, w]); await sql(`insert into runs (id, task_id, ask, status, answer, price, created_at, done_at) values ($1, $2, 'x', $3, 'y', $4, $5, $6)`, [id, 't' + id, bad ? 'failed' : 'done', p, new Date(end - s * 1000).toISOString(), new Date(end).toISOString()]); if (bad) await sql(`insert into ledger (user_id, micros, label, ref) values ('demo', $1, 'back', $2)`, [p, 'back:' + id]); }
+      await sql(`update seals set at = now() - interval '2 hours'`); await tendReceipts(); await tendReceipts();
+    }
+  }
+}

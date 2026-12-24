@@ -54,6 +54,10 @@ create table if not exists shares (task_id text primary key references tasks(id)
 create table if not exists reports (id text primary key, site_id text not null references sites(id) on delete cascade, reason text not null, text text not null default '', contact text not null default '', at timestamptz not null default now(), done_at timestamptz);
 alter table reports alter column site_id drop not null;
 alter table reports add column if not exists page_id text references shares(task_id) on delete cascade;
+create table if not exists receipts (no bigint generated always as identity primary key, run_id text unique references runs(id) on delete set null, worker text not null, paid bigint not null, back bigint not null default 0, a bigint not null, b bigint not null, mark text not null, seal int);
+create index if not exists receipts_seal on receipts (seal);
+create table if not exists salts (run_id text primary key references runs(id) on delete cascade, salt text not null);
+create table if not exists seals (id int primary key, root text not null, n int not null, a bigint not null, b bigint not null, status text not null default 'sent', tx text, at timestamptz not null default now());
 create table if not exists memory (id text primary key, user_id text not null references users(id) on delete cascade, line text not null, at timestamptz not null default now());
 `;
 

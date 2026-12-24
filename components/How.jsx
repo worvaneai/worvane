@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Own } from './Demo';
 import { Fit, PAGE } from './House';
 import { Accordion, End, MORE, Page, Screen, useNarrow } from './Site';
@@ -34,6 +35,7 @@ export function How({ signedIn, free }) {
     <section className="rl1"><div className="ttl"><h1>You ask. It works.<br /><span className="it">You check.</span></h1></div></section>
     <Walk />
     <section className="bt"><div className="rl1"><div className="ttl"><h2>Watch every step,<br /><span className="it">or take the mouse</span></h2><p className="lead" style={{ marginTop: 20 }}>You see the worker’s screen live. Step in for a sign-in or a choice, then hand it back. Try it here.</p></div></div><Screen /></section>
+    <section className="bt"><div className="rl1 g2"><div><h2>And it leaves<br /><span className="it">a receipt</span></h2></div><div style={{ alignSelf: 'end' }}><p className="lead">Worker, price and time of every job are sealed on Robinhood Chain once an hour. Without your name, and without a word of your work. Your browser can check any of them.</p><Link className="pl o" href="/receipts" style={{ marginTop: 26 }}>Open the book</Link></div></div></section>
     <div className="day">
       <section className="bt"><div className="rl1"><div className="ttl"><h2>Where the work<br /><span className="it">happens</span></h2></div><div className="g3 bt">{FACTS.map(([a, b]) => <div key={a}><h3>{a}</h3><p>{b}</p></div>)}</div></div></section>
       <section className="bd1"><div className="rl1 g2"><div style={{ padding: 0 }}><div className="tall" style={{ height: '100%' }} aria-hidden="true"><Own key={more} at={more} /></div></div><div style={{ padding: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}><div className="pd" style={{ paddingBlock: 'clamp(32px,4vw,60px)' }}><h2>Room for<br /><span className="it">longer work</span></h2></div><Accordion items={MORE} at={more} set={setMore} /></div></div></section>

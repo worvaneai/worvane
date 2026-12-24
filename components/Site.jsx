@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { WORKERS } from '@/lib/workers';
-import { Mark } from './bits';
+import { Ic, Mark } from './bits';
 import { NAV } from './Bar';
 import { HOUSE_CSS, House } from './House';
 
@@ -95,9 +95,9 @@ export function Top({ signedIn, at }) {
       <div className="en">{!signedIn && <Link className="li" href="/sign-in">Sign in</Link>}<Link className="cta" href={signedIn ? '/app' : '/sign-in'}>{signedIn ? 'Open Worvane' : 'Get started'}</Link><button className="mb" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d={menu ? 'M5 5l14 14M19 5L5 19' : 'M3 8.500h18M3 15.500h18'} /></svg></button></div></div>
       {menu && <div className="sh">{NAV.map(([h, n]) => <Link key={h} href={h} onClick={shut} aria-current={at === h ? 'page' : undefined}>{n}</Link>)}{!signedIn && <Link href="/sign-in" onClick={shut}>Sign in</Link>}</div>}</header></>;
 }
-const BUILT = [['Robinhood Chain', '/a/net-robinhood.svg', 'https://docs.robinhood.com/chain/'], ['USDG', '/a/usdg.svg', 'https://globaldollar.com/']];
+const BUILT = [['Robinhood Chain', '/a/net-robinhood.svg', 'https://docs.robinhood.com/chain/'], ['USDG', '/a/usdg.svg', 'https://globaldollar.com/']], REC = 'M6 3.500h12v17l-2.400-1.800-2.400 1.800-2.400-1.800-2.400 1.800L6 20.500zM9.500 8.500h5M9.500 12.500h5';
 export const Foot = () => <div className="day"><footer className="ft"><div className="rl1"><div className="cl"><div><span style={{ display: 'flex', gap: 11, alignItems: 'center', fontSize: 20, fontWeight: 600, letterSpacing: '-.03em' }}><Mark size={23} color="currentColor" />Worvane</span><p className="mu" style={{ marginTop: 14, maxWidth: 270, fontSize: 16 }}>AI workers, hired by the task. No subscription, and the balance does not expire.</p></div>
-  <div className="lk"><span>Workers</span>{ORDER.map((id) => <Link key={id} href={'/workers/' + PATH[id]}>{WORKERS[id].name}</Link>)}</div><div className="lk"><span>Worvane</span>{NAV.map(([h, n]) => <Link key={h} href={h}>{n}</Link>)}<Link href="/sign-in">Sign in</Link></div><div className="lk"><span>Legal</span><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link><Link href="/report">Report a site</Link></div><div className="lk bo"><span>Built on</span>{BUILT.map(([n, src, to]) => <a key={n} href={to} target="_blank" rel="noopener"><img src={src} alt="" />{n}</a>)}</div></div>
+  <div className="lk"><span>Workers</span>{ORDER.map((id) => <Link key={id} href={'/workers/' + PATH[id]}>{WORKERS[id].name}</Link>)}</div><div className="lk"><span>Worvane</span>{NAV.map(([h, n]) => <Link key={h} href={h}>{n}</Link>)}<Link href="/sign-in">Sign in</Link></div><div className="lk"><span>Legal</span><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link><Link href="/report">Report a site</Link></div><div className="lk bo"><span>Built on</span>{BUILT.map(([n, src, to]) => <a key={n} href={to} target="_blank" rel="noopener"><img src={src} alt="" />{n}</a>)}<Link href="/receipts"><i><Ic d={REC} size={21} /></i>Receipts</Link></div></div>
   <div className="bs bt"><span>© 2026 Worvane</span><a href="https://docs.robinhood.com/chain/" target="_blank" rel="noopener" style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--tx)' }}><img src="/a/net-robinhood.svg" alt="" width="22" height="22" style={{ borderRadius: 4 }} />Built on Robinhood Chain</a></div></div></footer></div>;
 /** The morning at the end of a page: the same house by day. */
 export const End = ({ signedIn, free, children, more }) => <section className="mor"><div className="mtx"><h2>{children}<br /><span className="it">{more}</span></h2><Link className="pl dk" href={signedIn ? '/app' : '/sign-in'} style={{ height: 58, padding: '0 30px', marginTop: 34 }}>{free ? 'Start with a free task' : 'Get started'}</Link></div><House day /></section>;
