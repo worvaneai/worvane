@@ -107,14 +107,14 @@ export function Fit({ fill = .5, ...p }) {
 }
 
 /** One room from close by. Its lamp goes on when it comes into view, and has a switch.
-    The picture is placed so that the computer keeps the size asked for: `fill` is its share of the width. */
-export function Room({ id, children, ratio = 1.6, fill = .4, up = .5, play = true, label, bare, eager }) {
+    `dark` leaves the lamp to the visitor. The picture is placed so that the computer keeps the size asked for: `fill` is its share of the width. */
+export function Room({ id, children, ratio = 1.6, fill = .4, up = .5, play = true, label, bare, eager, dark }) {
   const [src, x, y, w, h] = ROOMS[id] ?? ROOMS.writer, box = useRef(null), [see, setSee] = useState(false), [s, setS] = useState(0), [on, setOn] = useState(false), mine = useRef(false);
   useEffect(() => {
     const el = box.current, r = new ResizeObserver(() => setS(el.clientWidth)); r.observe(el);
-    const o = new IntersectionObserver(([e]) => setSee(e.isIntersecting), { rootMargin: '200px' }), l = new IntersectionObserver(([e]) => e.isIntersecting && !mine.current && setOn(true), { threshold: eager ? 0 : .4 }); o.observe(el); l.observe(el);
+    const o = new IntersectionObserver(([e]) => setSee(e.isIntersecting), { rootMargin: '200px' }), l = new IntersectionObserver(([e]) => e.isIntersecting && !mine.current && !dark && setOn(true), { threshold: eager ? 0 : .4 }); o.observe(el); l.observe(el);
     return () => { r.disconnect(); o.disconnect(); l.disconnect(); };
-  }, [eager]);
+  }, [eager, dark]);
   // In parts of the box's width, so that it can be laid out before the size is known.
   const H = 1 / ratio, k = Math.max(fill / w, 1 / 1536, H / 864), W = 1536 * k, T = 864 * k;
   const L = Math.min(0, Math.max(1 - W, .5 - (x + w / 2) * k)), Y = Math.min(0, Math.max(H - T, H * up - (y + h / 2) * k));

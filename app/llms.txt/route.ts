@@ -28,6 +28,7 @@ ${Object.entries(BY_PATH).map(([p, x]) => `- [${x.title}](${o}/workers/${p}): ${
 - [Receipts](${o}/receipts): every paid job, sealed on Robinhood Chain once an hour
 - [Pricing](${o}/pricing)
 - [Changelog](${o}/changelog): what changed, by day, with a feed at ${o}/changelog/feed.xml
+- [Roadmap](${o}/roadmap): what is planned and does not work yet, among it the uses of the token
 - [Source code](https://github.com/worvaneai/worvane)
 - [Open data](https://huggingface.co/worvane): every sealed receipt and sixteen real results, on Hugging Face
 - [Help](${o}/help)

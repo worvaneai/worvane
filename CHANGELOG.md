@@ -5,6 +5,7 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 ## 24 December 2026
 
 **New**
+- A roadmap: what is planned and does not work yet, with the lamps off
 - The Telegram bot has a menu: four tasks that start with one press, your last five, what needs your yes, and your balance
 - Telegram and Discord have a page: what the bots do, how to connect them, and a link in the menu
 - A link to a receipt, a worker, an example or a shared result shows its own picture, and can be posted on X with one press
