@@ -27,12 +27,17 @@ function draw() {
     const wrap = node('div', 'in'); wrap.append(t, a); d.append(s, wrap); return d;
   }));
 }
+/** Now and then one of the nodes behind the address refuses a browser. The next one answers. */
+async function ask(body: string, left = 5): Promise<{ result?: `0x${string}` }> {
+  try { return await fetch(NODE, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(15_000) }).then((x) => x.json()); }
+  catch (e) { if (!left) throw e; await new Promise((f) => setTimeout(f, 400)); return ask(body, left - 1); }
+}
 async function check(which: Sheet[]) {
   which.forEach((p) => { p.state = 'asking'; }); draw();
   for (const p of which) {
     try {
       const data = encodeFunctionData({ abi: ABI, functionName: 'page', args: [BigInt(p.id)] });
-      const r = await fetch(NODE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: BOOK, data }, 'latest'] }), signal: AbortSignal.timeout(15_000) }).then((x) => x.json());
+      const r = await ask(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: BOOK, data }, 'latest'] }));
       if (!r.result) throw new Error('No answer');
       const there = decodeFunctionResult({ abi: ABI, functionName: 'page', data: r.result }) as { root: string; count: number };
       const mine = rowsOf(of(p).map((x) => leafOf(changed === x.no ? { ...x, paid: x.paid + 10_000 } : x))).at(-1)![0];
