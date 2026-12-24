@@ -88,7 +88,7 @@ function Ninth() {
 export function Front({ signedIn, free }) {
   const start = useStart();
   return <Page signedIn={signedIn} css={CSS + CREW_CSS}><Hero signedIn={signedIn} /><Crew start={start} />
-    <div className="bt"><div className="rl1"><div className="ttl"><h2>Eight rooms,<br /><span className="it">and the lights are on</span></h2><p className="lead" style={{ marginTop: 20 }}>What you see on the screens are real tasks from December 2026. Only the invite is an example.</p></div><Plan /></div></div>
+    <div className="bt"><div className="rl1"><div className="ttl"><h2>Eight rooms,<br /><span className="it">and the lights are on</span></h2><p className="lead" style={{ marginTop: 20 }}>What you see on the screens are real tasks from December 2026. Only the invite is an example. <Link className="u1" href="/examples" style={{ color: 'var(--tx)' }}>See more of them</Link></p></div><Plan /></div></div>
     <Ninth />
     <div className="bt"><div className="rl1"><div className="ttl"><h2>Nothing happens<br /><span className="it">behind your back</span></h2></div></div></div><div className="bt"><div className="rl1 hnd">{HAND.map(([f, x, y, s, h, p]) => <div key={h}><Obj f={f} x={x} y={y} s={s} /><h3>{h}</h3><p>{p}</p></div>)}</div></div>
     <section className="ngt" aria-label="One night"><ol className="rl1">{LINES.map(([t, p, o]) => <li key={t}><time>{t}</time><p>{p}</p><Obj {...o} /></li>)}</ol></section>

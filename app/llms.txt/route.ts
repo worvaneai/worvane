@@ -19,6 +19,7 @@ ${HIRED.map((id) => `- ${o}/api/hire/${id}: ${WORKERS[id].does}, ${usd(WORKERS[i
 ${Object.entries(BY_PATH).map(([p, x]) => `- [${x.title}](${o}/workers/${p}): ${x.text}`).join('\n')}
 - [Launch a project](${o}/launch): words, pictures, a film, posts and a site from one form
 - [Cloud computers](${o}/computers): a computer of your own with Claude Code, Codex, OpenCode, OpenClaw, Hermes Agent or Gemini CLI, from $0.12 an hour
+- [Examples](${o}/examples): real requests and what came back
 - [For agents](${o}/agents): how programs hire workers, with code
 - [Receipts](${o}/receipts): every paid job, sealed on Robinhood Chain once an hour
 - [Pricing](${o}/pricing)
