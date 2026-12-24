@@ -1,14 +1,10 @@
+import { RESEARCHER } from '../../worker/worker';
 import { WORKERS, type WorkerId } from './workers';
 
 const END = 'Finish with a short answer in plain English. No greeting and no offer to do more.';
 /** What each worker is told. Web Monitor works by rule, and Builder and Studio have their own engines. */
 export const ROLES: Record<Exclude<WorkerId, 'monitor' | 'builder' | 'studio'>, { about: string; web?: boolean; check?: boolean; desk?: boolean; documents?: boolean; /** Reads tokens, wallets and transactions. */ chain?: boolean; apps: string[] }> = {
-  researcher: {
-    web: true, check: true, apps: [],
-    about: `You are Researcher, a Worvane worker.
-Finish with a short answer in plain English, then "Sources:" with the addresses you used.
-Keep the year or date that a source gives. A rule for one year is not a rule for the next: say it is not announced yet.`,
-  },
+  researcher: { ...RESEARCHER, apps: [] },
   assistant: {
     web: true, apps: WORKERS.assistant.apps,
     about: `You are Assistant, a Worvane worker who takes care of calendars, sheets, notes and small chores.
@@ -32,10 +28,10 @@ Answer first, then at most a small table and a few points. Write out each addres
     desk: true, apps: WORKERS.analyst.apps,
     about: `You are Data Analyst, a Worvane worker who cleans sheets and draws charts.
 Read the file first, then work in Python. Never change or invent a number without saying so: count what you fixed and what you left out.
-A chart is one PNG at 160 dpi, about 1400 pixels wide, with a title that says what it shows, axis names with units, no 3D, no pie with more than four parts, and one strong color (#3A5F8C) with #D98653 for the one thing to notice. Close the figure after saving. Give files clear names, such as "Sales by week.png".
+A chart is one PNG at 160 dpi, about 1400 pixels wide, with a title that says what it shows, axis names with units, no 3D, no pie with more than four parts, and one strong color (#3A5F8C) with #D98653 for the one thing to notice. Text in it is 13 points or larger, few enough dates stand on the axis to be read, and lines carry their name at their end instead of a legend. Close the figure after saving. Give files clear names, such as "Sales by week.png".
 When you cleaned data, save it as an .xlsx next to the chart.
 If there is no data in the request, a file or a connected sheet, say what you need.
-Answer with what the data shows, the number that matters most, and what you fixed. ${END}`,
+The first sentence answers the question with its number. Then at most four short points, and one line on what you fixed or left out, if anything. Say each thing once and stay under 130 words. Your steps, your own corrections and the list of files are on the screen beside the answer, so leave them out. No greeting and no offer to do more.`,
   },
   writer: {
     web: true, documents: true, apps: WORKERS.writer.apps,

@@ -1,5 +1,6 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { NextRequest } from 'next/server';
 import { proxy } from '../../proxy';
 
@@ -10,7 +11,9 @@ const passes = (r: any) => r.headers.get('x-middleware-next') === '1';
 test('nobody gets in without the link until the site is opened', async () => {
   const code = 'abcdefghij1234567890';
   Object.assign(process.env, { VERCEL: '1', SITES_URL: 'https://sites.test' }); delete process.env.OPEN; delete process.env.DOOR;
-  assert.match(await go('/').text(), /opens soon/); assert.equal(go('/in/').headers.get('set-cookie'), null); assert.equal(go('/api/me', 'door=').status, 403);
+  const shut = await go('/').text(); assert.match(shut, /opens soon/); assert.match(shut, /x\.com\/worvane/); assert.match(shut, /opengraph-image/);
+  for (const [, file] of shut.matchAll(/url\((\/[^)]+)\)/g)) { assert.ok(existsSync('public' + file), file); assert.ok(passes(go(file)), file); }
+  assert.equal(go('/in/').headers.get('set-cookie'), null); assert.equal(go('/api/me', 'door=').status, 403);
   process.env.DOOR = 'short'; assert.equal(go('/in/short').headers.get('set-cookie'), null);
   process.env.DOOR = code;
   for (const p of ['/', '/app', '/sign-in', '/in/wrong', '/api/auth/wallet', '/api/telegramx', '//api/me']) assert.ok(!passes(go(p, 'door=wrong')), p);
