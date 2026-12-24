@@ -18,8 +18,18 @@ function door(req: NextRequest): NextResponse | undefined {
   return path.startsWith('/api/') ? NextResponse.json({ error: 'Worvane is not open yet.' }, { status: 403 }) : new NextResponse(CLOSED, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 
+const OLD = 'worvane.vercel.app';
+/** The first address leads to the real one, with the same page. Programs that still call it keep their answer. */
+function moved(req: NextRequest): NextResponse | undefined {
+  const home = (process.env.SITE_URL ?? '').trim().replace(/\/+$/, ''), path = req.nextUrl.pathname;
+  if ((req.headers.get('host') ?? '').toLowerCase() !== OLD || !home.startsWith('https://') || home === 'https://' + OLD || /^\/(api|_next)\//.test(path)) return;
+  return NextResponse.redirect(home + path + req.nextUrl.search, 308);
+}
+
 /** Public sites have an address of their own. There, nothing of Worvane itself answers, and here, no public site does. */
 export function proxy(req: NextRequest) {
+  const to = moved(req);
+  if (to) return to;
   const sites = (process.env.SITES_URL ?? '').trim().replace(/\/+$/, '');
   if (!sites) return door(req) ?? NextResponse.next();
   const host = (req.headers.get('host') ?? '').toLowerCase();
