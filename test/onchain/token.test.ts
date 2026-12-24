@@ -96,7 +96,7 @@ test('a request about safety is told from one about the price', () => {
 });
 test('a watch over a token speaks up for pools, large wallets, new tokens, code and owner, once each', async () => {
   const { id, t, text } = await begin();
-  assert.match(text, /Watching FROG on Robinhood Chain\. \$400K is in its pools, and its 2 largest wallets hold 17%\. You hear from me when/); assert.equal(t.watch.kind, 'token'); assert.equal(t.watch.every, 5); assert.equal(t.status, 'watching');
+  assert.match(text, /Watching FROG on Robinhood Chain\. \$400K is in its pools, and its 2 largest wallets hold 17%\. You hear from me when/); assert.equal(t.watch.kind, 'token'); assert.equal(t.title, 'Watch over FROG'); assert.equal(t.watch.every, 5); assert.equal(t.status, 'watching');
   assert.equal((await look(id)).checks.length, 1, 'nothing happened, nothing is said');
   pool = 300_000; assert.equal((await look(id)).checks.length, 1, 'a quarter less is ordinary'); pool = 150_000;
   let v = await look(id); assert.match(v.checks[0].message, /FROG: Liquidity fell 63%, from \$400K to \$150K, while the price went up 0%\. So a good part of it was taken out/); assert.equal((await look(id)).checks.length, 2, 'said once');

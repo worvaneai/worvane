@@ -601,6 +601,8 @@ async function setUpWatch(userId: string, taskId: string, runId: string, ask: st
       await tx(async (t) => {
         await t('insert into watches (task_id, watch, seen, every_min, next_at, paid_until) values ($1, $2::jsonb, $3::jsonb, $4, $5, $6)', [taskId, JSON.stringify(quick), JSON.stringify(r.seen), every, iso(Date.now() + every * 60_000), iso(Date.now() + DAY)]);
         await t('insert into checks (task_id, status, message, alert) values ($1, $2, $3, $4)', [taskId, r.status, r.message, r.alert]);
+        // The name stands above every alert, so it is short.
+        if (quick.kind === 'token') await t('update tasks set title = $2 where id = $1', [taskId, `Watch over ${quick.name}`]);
       });
       await finish(userId, taskId, runId, { answer: r.message, usd }, 'watching');
       return;
