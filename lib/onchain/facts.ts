@@ -2,7 +2,7 @@ import { PublicKey, SystemProgram } from '@solana/web3.js';
 import { getAddress } from 'viem';
 import { q } from '../core/db';
 import { Say, limit } from '../core/http';
-import { DEAD, flags, isEvm, isSol, named, place, pools, real, secure, word, yes, type PlaceId } from './chains';
+import { DEAD, flags, isEvm, isSol, named, place, pools, positions, real, secure, word, yes, type PlaceId } from './chains';
 import { sol } from '../money/chain';
 
 /** What anyone can read about a token, in numbers. The free check, its picture and the watch over a token all start from this. */
@@ -50,16 +50,16 @@ export async function tokenFacts(address: string, only?: PlaceId): Promise<Facts
   const base = rows.slice(0, 10).map((h): Holder => ({ address: own(h), ...(h.token_account && { account: String(h.token_account) }), share: n(h.percent), kind: DEAD.test(own(h)) ? 'burned' : yes(h.is_contract) || h.tag ? 'contract' : 'wallet', ...(h.tag && { tag: word(h.tag) }), ...(yes(h.is_locked) && { locked: true }) }));
   // Solana's source does not say which holders are programs, but the network does.
   const told = at !== 'solana' || !base.length || (await programs(base, list.map((x) => String(x.pairAddress))));
-  const lp: any[] = g?.lp_holders ?? [], maker = g?.creator_address ?? g?.creators?.[0]?.address;
+  const maker = g?.creator_address ?? g?.creators?.[0]?.address;
   return {
     at, net: here.name, address, name: word(top.baseToken.name), symbol, read: new Date().toISOString(),
-    price: n(top.priceUsd), value: n(top.marketCap ?? top.fdv), pool: all((x) => x.liquidity?.usd), volume: all((x) => x.volume?.h24), worth: real(list), day: top.priceChange?.h24 ?? null,
+    price: n(top.priceUsd), value: [top, ...list].map((x) => n(x.marketCap ?? x.fdv)).find((v) => v > 0) ?? 0, pool: all((x) => x.liquidity?.usd), volume: all((x) => x.volume?.h24), worth: real(list), day: top.priceChange?.h24 ?? null,
     pools: list.length, buys: all((x) => x.txns?.h24?.buys), sells: all((x) => x.txns?.h24?.sells), born: Number.isFinite(born) ? born : null,
     checked: !!g, risks: g ? flags(g) : [], owner: g?.owner_address === undefined ? null : !g.owner_address || DEAD.test(g.owner_address) ? '' : String(g.owner_address),
     maker: maker ? { address: String(maker), share: n(g.creator_percent ?? 0) } : null,
     count: n(g?.holder_count), blind: !told,
     holders: base,
-    safe: lp.length ? lp.filter((h) => yes(h.is_locked) || DEAD.test(own(h))).reduce((s, h) => s + n(h.percent), 0) : null,
+    safe: positions(g, all((x) => x.liquidity?.usd)).safe,
     twins: same.filter((x) => x.p.baseToken.address.toLowerCase() !== address.toLowerCase() && String(x.p.baseToken.symbol).toLowerCase() === String(top.baseToken.symbol).toLowerCase() && x.liq > 1000).slice(0, 6).map((x) => ({ address: x.p.baseToken.address, at: x.at, symbol: word(x.p.baseToken.symbol), pool: x.liq, worth: x.worth })),
     links: [...(top.info?.websites ?? []), ...(top.info?.socials ?? [])].map((x: any) => String(x?.url ?? '').slice(0, 160)).filter((u) => /^https?:\/\/[^\s<>"']+$/i.test(u)).slice(0, 4), market: String(top.url ?? ''), scan: `${here.scan}/token/${address}`,
   };

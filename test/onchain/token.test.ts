@@ -109,3 +109,8 @@ test('a network that is down raises no alarm, and a token without a market costs
   const { id } = await begin(); down = true; net.held[W(1)] = 0n; const v = await look(id); assert.equal(v.checks.length, 1); assert.equal(v.watch.on, true); down = false; assert.match((await look(id)).checks[0].message, /sold or moved 100%/);
   const { id: b, work } = await startTask(me, 'monitor', `Watch the liquidity of ${COPY}`); await work(); const x: any = await taskView(me, b); assert.match(x.runs[0].error, /could not find a market.*money is back/);
 });
+test('who provides liquidity is never mistaken for who holds the token, and a small pool does not speak for all', async () => {
+  const { tokenReport } = await import('../../lib/onchain/chains');
+  plus.lp_holders = [{ address: W(3), percent: '0.5', is_locked: 0, value: '300000' }]; const r = await tokenReport(T); assert.match(r, /not of the token:\n- 0x3333\S+ provides 50\.0% of the liquidity, not locked/); assert.doesNotMatch(r, /0x3333\S+ holds/);
+  plus.lp_holders[0].value = '1216'; assert.match(await tokenReport(T), /not known\. GoPlus lists only positions worth \$1,216 of the \$400,000/); const f = (await tokenFacts(T))!; assert.equal(f.safe, null); assert.ok(!findings(f).some((x) => /lock/i.test(x.title)));
+});

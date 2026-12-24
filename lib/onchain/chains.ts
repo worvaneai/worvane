@@ -97,11 +97,20 @@ function holders(g: any): string[] {
     ...list.slice(0, 10).map((h) => `- ${own(h)} ${share(h.percent)}${DEAD.test(own(h)) ? ' burned' : programs.includes(h) ? ` contract${h.tag ? `, ${word(h.tag)}` : ''}` : blind ? '' : ' wallet'}${yes(h.is_locked) && !DEAD.test(own(h)) ? ', locked' : ''}`),
   ];
 }
-function lp(g: any): string[] {
-  const list: any[] = g.lp_holders ?? [];
-  if (!list.length) return ['Who holds the liquidity: not known'];
-  const safe = list.filter((h) => yes(h.is_locked) || DEAD.test(h.address ?? h.account));
-  return [`Liquidity locked or burned, as far as GoPlus can see: ${share(safe.reduce((n, h) => n + Number(h.percent), 0))}`, ...list.slice(0, 3).map((h) => `- ${h.address ?? h.account} holds ${share(h.percent)}${safe.includes(h) ? ', locked or burned' : yes(h.is_contract) ? ', a contract. It may be a locker or launchpad that GoPlus does not know' : ', not locked'}`)];
+/**
+ * The positions in the pools that GoPlus lists, and what they are worth. Often it sees only one small pool, and a lock on two
+ * thousand dollars says nothing about four million, so its list counts only when it covers half of the liquidity.
+ */
+export function positions(g: any, pool: number): { list: any[]; safe: number | null; seen: number } {
+  const list: any[] = g?.lp_holders ?? [], seen = list.reduce((n, h) => n + (Number(h.value) || 0), 0), priced = list.some((h) => h.value !== undefined);
+  if (!list.length || (priced && seen < pool / 2)) return { list, safe: null, seen };
+  return { list, seen, safe: list.filter((h) => yes(h.is_locked) || DEAD.test(h.address ?? h.account)).reduce((n, h) => n + Number(h.percent), 0) };
+}
+function lp(g: any, pool: number): string[] {
+  const { list, safe, seen } = positions(g, pool);
+  if (!list.length) return ['Who provides the liquidity: not known'];
+  if (safe === null) return [`Whether the liquidity is locked: not known. GoPlus lists only positions worth ${usd(seen)} of the ${usd(pool)} in the pools`];
+  return [`Liquidity locked or burned, as far as GoPlus can see: ${share(safe)}`, 'Who provides the liquidity. These are shares of the money in the pools, not of the token:', ...list.slice(0, 3).map((h) => `- ${h.address ?? h.account} provides ${share(h.percent)} of the liquidity${yes(h.is_locked) || DEAD.test(h.address ?? h.account) ? ', locked or burned' : yes(h.is_contract) ? ', a contract. It may be a locker or launchpad that GoPlus does not know' : ', not locked'}`)];
 }
 
 /** The contract check of GoPlus, or nothing when it does not answer. */
@@ -127,7 +136,7 @@ export async function tokenReport(what: string, only?: PlaceId): Promise<string>
     `Address: ${address}`, `Read at: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
     ...(top ? ['', 'MARKET', `Price: ${usd(top.priceUsd)}`, `Change: ${['h1', 'h6', 'h24'].map((k) => `${k.slice(1)}h ${top.priceChange?.[k] ?? '?'}%`).join(', ')}`, `Market value: ${usd(top.marketCap ?? top.fdv)}${top.fdv && top.fdv !== top.marketCap ? `, with all tokens ${usd(top.fdv)}` : ''}`, `Liquidity: ${usd(all((x) => x.liquidity?.usd))} in ${list.length} ${list.length === 1 ? 'pool' : 'pools'}, the largest ${usd(top.liquidity?.usd)} on ${word(top.dexId)}`, `Traded in 24 hours: ${usd(all((x) => x.volume?.h24))}, ${many(all((x) => x.txns?.h24?.buys))} buys and ${many(all((x) => x.txns?.h24?.sells))} sells`, `First pool: ${Number.isFinite(born) ? `${ago(born)} ago` : 'unknown'}`, ...[...(top.info?.websites ?? []), ...(top.info?.socials ?? [])].slice(0, 4).map((x: any) => `Link given by its makers: ${String(x.url).slice(0, 160)}`)] : ['', 'No market was found.']),
     '', 'CONTRACT', ...(g ? (f.length ? f : ['No warning signs in the contract check']) : ['The contract check did not answer']), ...(g?.owner_address !== undefined ? [`Owner: ${!g.owner_address || DEAD.test(g.owner_address) ? 'given up' : g.owner_address}`] : []), ...(maker ? [`Made by: ${maker}${g?.creator_percent !== undefined ? `, who holds ${share(g.creator_percent)} now` : ''}`] : []),
-    ...(g ? ['', 'HOLDERS', ...holders(g), ...lp(g)] : []),
+    ...(g ? ['', 'HOLDERS', ...holders(g), ...lp(g, all((x) => x.liquidity?.usd))] : []),
     '', 'SOURCES', ...(top ? [top.url] : []), `${here.scan}/token/${address}`, ...(g ? [`https://gopluslabs.io/token-security/${here.plus}/${address}`] : []),
   ].join('\n');
 }

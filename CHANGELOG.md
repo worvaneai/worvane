@@ -24,6 +24,7 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 - The front page has two ways in, one for everybody and one for people who trade
 - Chain Analyst sees all pools of a token, and is no longer impressed by a large pool that nobody trades in
 - A team can work with photos you add
+- Chain Analyst no longer mistakes who provides liquidity for who holds a token
 - Researcher begins with the answer, and Data Analyst says each thing once
 - The page before opening shows the house
 - The Files page opens again when there are files on it
