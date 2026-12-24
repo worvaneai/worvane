@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Mark } from './bits';
 
-export const NAV = [['/workers', 'Workers'], ['/how-it-works', 'How it works'], ['/pricing', 'Pricing'], ['/help', 'Help']];
+export const NAV = [['/workers', 'Workers'], ['/launch', 'Launch'], ['/how-it-works', 'How it works'], ['/pricing', 'Pricing'], ['/help', 'Help']];
 /** The top of the plain pages: help, terms, sign-in troubles. */
 export const Bar = ({ to, label }) => <header className="bar"><Link className="lg" href="/"><Mark size={24} color="currentColor" />Worvane</Link><nav aria-label="Main">{NAV.map(([h, n]) => <Link key={h} href={h}>{n}</Link>)}</nav>{to ? <Link className="pill" href={to} style={{ height: 42, padding: '0 19px', fontSize: 16 }}>{label}</Link> : <span />}</header>;

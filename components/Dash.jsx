@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BIG_MICROS, CHANGE_MICROS, SHOT, WORKERS, canBeBig, canRepeat, readShot } from '@/lib/workers';
+import { BIG_MICROS, CHANGE_MICROS, SHOT, WORKERS, canBeBig, canRepeat, readShot, readTeam } from '@/lib/workers';
 import { Answer, Ic, Mark, P, api, upload } from './bits';
 import { BOARD_CSS, Fresh, Gallery, MonthBill, TaskRow, WorkerRows, canFresh } from './Board';
 import { LiveScreen } from './Computer';
@@ -198,7 +198,7 @@ function Home({ d, load, go, ready }) {
   const box = useRef(null);
   const f = useFiles();
   // What was typed on the front page is still there after signing in.
-  useEffect(() => { try { const a = JSON.parse(sessionStorage.getItem('ask') ?? 'null'); sessionStorage.removeItem('ask'); if (a && (WORKERS[a.w] || a.w === 'team')) { setW(a.w); setAsk(String(a.text ?? '').slice(0, 6000)); } } catch {} }, []);
+  useEffect(() => { try { const a = JSON.parse(sessionStorage.getItem('ask') ?? 'null'); sessionStorage.removeItem('ask'); if (a && (WORKERS[a.w] || a.w === 'team')) { setW(a.w); setAsk(String(a.text ?? '').slice(0, 6000)); if (a.w === 'team' && a.plan) setPlan({ title: String(a.plan.title ?? '').slice(0, 70), parts: a.plan.parts.flatMap((p) => readTeam([p]).map((x) => ({ ...x, off: !!p.off }))) }); } } catch {} }, []);
   useEffect(() => { const u = new URLSearchParams(location.search), k = u.get('worker'), e = u.get('every'); if (k && (WORKERS[k] || k === 'team' || k.startsWith('my:'))) { setW(k); setAsk((u.get('ask') ?? '').slice(0, 600)); if (['day', 'weekday', 'week'].includes(e) && canRepeat(k)) setRep((r) => ({ ...r, every: e, day: e === 'week' ? 1 : undefined })); box.current?.focus(); } }, []);
   const k = workerOf(d, w);
   const ok = ask.trim().length > (team ? 7 : 3) && !sending && !f.wait && (!plan || planOn(plan).length > 0);
