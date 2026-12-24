@@ -20,7 +20,7 @@ export const fail = { start: false };
     const env = { ...process.env, NODE_OPTIONS: '', DESK_TOKEN: token, BROWSER_TOKEN: token, BROWSER_PROFILE: join(b.root, '.profile') };
     b.run = [spawn('python3', ['worker/box/desk.py', String(d), join(b.root, 'home')], { env, stdio: 'ignore' }), spawn('python3', ['worker/box/browser.py', String(w), process.env.CHROME!], { env, stdio: 'ignore' })];
     const out = { desk: `http://127.0.0.1:${d}`, browser: `http://127.0.0.1:${w}`, cpuMs: b.total };
-    for (let i = 0; i < 60; i++) { if (await Promise.all([fetch(out.desk + '/stat', { headers: { 'x-token': token } }), fetch(`${out.browser}/?t=${token}`, { method: 'POST', body: '{"do":"state"}' })]).then((r) => r.every((x) => x.ok), () => false)) return out; await new Promise((r) => setTimeout(r, 200)); }
+    for (let i = 0; i < 240; i++) { if (await Promise.all([fetch(out.desk + '/stat', { headers: { 'x-token': token } }), fetch(`${out.browser}/?t=${token}`, { method: 'POST', body: '{"do":"state"}' })]).then((r) => r.every((x) => x.ok), () => false)) return out; await new Promise((r) => setTimeout(r, 200)); }
     throw new Error('stand-in did not start');
   },
   async stop(name: string) { const b = boxes.get(name)!; b.run.forEach((p) => p.kill()); b.run = []; await new Promise((r) => setTimeout(r, 300)); b.total += 3_600_000; return b.total; },

@@ -16,6 +16,9 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 - Assistant works with GitHub
 
 **Better**
+- Researcher begins with the answer, and Data Analyst says each thing once
+- The page before opening shows the house
+- The Files page opens again when there are files on it
 - The dashboard is open to look around in. A wallet is asked for when something runs or money goes in
 - $1 for three tasks of any kind for a new account
 - One sheet with every wallet
