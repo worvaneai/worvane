@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { StepNote } from '../worker/worker';
 import { fileName, parts } from './engine';
 import { label } from './label';
-import type { Shot } from './workers';
+import { spokenMost, type Shot, type Voice } from './workers';
 
 const API = 'https://openrouter.ai/api/v1';
 /** The second is used when the first cannot answer. */
@@ -18,6 +18,7 @@ export function kindOf(b: Buffer): { ext: string; mime: string } | undefined {
   if (b[0] === 0xff && b[1] === 0xd8) return { ext: 'jpg', mime: 'image/jpeg' };
   if (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP') return { ext: 'webp', mime: 'image/webp' };
   if (b.subarray(4, 8).toString() === 'ftyp') return { ext: 'mp4', mime: 'video/mp4' };
+  if (b.subarray(0, 3).toString('latin1') === 'ID3' || (b[0] === 0xff && (b[1] & 0xe6) === 0xe2)) return { ext: 'mp3', mime: 'audio/mpeg' };
   return undefined;
 }
 
@@ -79,6 +80,34 @@ export async function realClip(o: { prompt: string; shot: Shot; from?: Buffer })
   throw new Error('Studio waited ten minutes for a video.');
 }
 
+/** Who reads, with the price of a million letters. The second is used when the first cannot answer. */
+const READERS: { model: string; usd: number; as: Record<Voice, string> }[] = [
+  { model: 'elevenlabs/eleven-v4-turbo', usd: 40, as: { sarah: 'sarah', george: 'george', alice: 'alice', brian: 'brian', river: 'river' } },
+  { model: 'x-ai/grok-voice-tts-1.0', usd: 15, as: { sarah: 'eve', george: 'leo', alice: 'ara', brian: 'rex', river: 'sal' } },
+];
+export async function realVoice(o: { text: string; voice: Voice }): Promise<Made> {
+  let last: unknown;
+  for (const { model, usd, as } of READERS) {
+    try {
+      const r = await fetch(API + '/audio/speech', { method: 'POST', headers: key(), signal: AbortSignal.timeout(180_000), body: JSON.stringify({ model, input: o.text, voice: as[o.voice], response_format: 'mp3', provider: { data_collection: 'deny' } }) });
+      if (!r.ok) throw await fault(r);
+      const data = Buffer.from(await r.arrayBuffer());
+      if (kindOf(data)?.ext !== 'mp3' || data.length < 2000) throw new Error('Studio got no recording.');
+      return { data, usd: (o.text.length * usd) / 1e6 };
+    } catch (e) {
+      if (e instanceof Declined) throw e;
+      console.error('VOICE', model, String(e).slice(0, 300));
+      last = e;
+    }
+  }
+  throw last;
+}
+const READ = `You prepare one order for a studio that records voices with AI. You get what the user asked for, how long it may be, and sometimes the earlier texts of the same chat.
+
+First decide whether it may be recorded. Say no to: a voice that is meant to pass as a real person, or as somebody the listener knows; a message made to deceive, such as a call that claims to come from a bank, the police, a relative, or a company that is not the user's own; threats, harassment or hate; sexual content; a call to harm oneself or others; false claims about how, when or where to vote. Stories, lessons, ads for the user's own things, greetings, guides and voices of invented characters are fine.
+
+Then give the words to be spoken as "order". If the user gives the words, keep them exactly, and leave out only their instructions to you. If the user describes what they want, write it: to be heard, not read, in short sentences, in the language of the request unless they name another, and within the letters allowed. Invent no facts, names, prices or dates about the user's own things. Write numbers and signs the way they are said. For a change to an earlier text, keep the rest of it. The words only: no headings, no stage directions, nothing in brackets, no markdown.`;
+
 const RULE = `You prepare one order for a studio that makes pictures and short videos with AI. You get what the user asked for, the kind and shape they chose, and sometimes earlier orders of the same chat and pictures.
 
 First decide whether the studio may make it. Say no to: sexual or nude content; anyone who is or looks under 18 in a romantic, sexual or harmful scene; a real person who can be recognized, by name or from a picture, unless it is plainly a harmless edit of the user's own picture such as a new background; graphic violence, self-harm, hate; a fake document, receipt, banknote, ID, news page or screenshot meant to pass as real; a character, logo or brand that belongs to somebody else. Fictional people, own products, animals, places and abstract things are fine.
@@ -99,7 +128,7 @@ export interface StudioJob {
 }
 export async function shoot(o: StudioJob): Promise<{ answer: string; error?: string; declined?: string; usd: number; order?: string }> {
   const p = parts();
-  const video = o.shot.kind === 'video';
+  const video = o.shot.kind === 'video', voice = o.shot.kind === 'voice', most = spokenMost(o.shot.minutes ?? 1);
   let usd = 0, n = 0;
   const step = async <T>(kind: string, text: string, fn: () => Promise<T>) => {
     const at = n++;
@@ -115,20 +144,31 @@ export async function shoot(o: StudioJob): Promise<{ answer: string; error?: str
   };
   let order: string | undefined;
   try {
-    const plan = await step('order', '', async () => {
+    const plan = await step(voice ? 'words' : 'order', '', async () => {
       const r = await generateText({
         model: p.model('none'),
-        maxOutputTokens: 1200,
+        maxOutputTokens: voice ? 5000 : 1200,
         maxRetries: 1,
         output: Output.object({ schema: z.object({ allowed: z.boolean(), why: z.string().describe('When not allowed: one short, plain sentence for the user. Else empty.'), order: z.string(), name: z.string().describe('A file name of two to five plain words, such as "Mug in morning light".') }) }),
-        system: RULE,
-        messages: [{ role: 'user', content: [{ type: 'text', text: `Kind: ${video ? `video, ${o.shot.seconds} seconds, one shot, with sound` : 'picture'}\nShape: ${RATIO[o.shot.shape]}\n${o.past.length ? `Earlier orders:\n${o.past.map((x) => '- ' + x.slice(0, 900)).join('\n')}\n` : ''}${o.from.length ? `${o.from.length === 1 ? 'The picture' : 'The pictures'} to start from: attached.\n` : ''}\nThe user asks:\n${o.ask.slice(0, 4000)}` }, ...o.from.map((b) => ({ type: 'file' as const, mediaType: kindOf(b)!.mime, data: b }))] }],
+        system: voice ? READ : RULE,
+        messages: [{ role: 'user', content: [{ type: 'text', text: voice ? `Length: up to ${o.shot.minutes === 3 ? 'three minutes' : 'one minute'}, which is at most ${most} letters with spaces.\n${o.past.length ? `Earlier texts:\n${o.past.map((x) => '- ' + x.slice(0, 3000)).join('\n')}\n` : ''}\nThe user asks:\n${o.ask.slice(0, 6000)}` : `Kind: ${video ? `video, ${o.shot.seconds} seconds, one shot, with sound` : 'picture'}\nShape: ${RATIO[o.shot.shape]}\n${o.past.length ? `Earlier orders:\n${o.past.map((x) => '- ' + x.slice(0, 900)).join('\n')}\n` : ''}${o.from.length ? `${o.from.length === 1 ? 'The picture' : 'The pictures'} to start from: attached.\n` : ''}\nThe user asks:\n${o.ask.slice(0, 4000)}` }, ...o.from.map((b) => ({ type: 'file' as const, mediaType: kindOf(b)!.mime, data: b }))] }],
       });
       usd += Number((r.providerMetadata as any)?.openrouter?.usage?.cost ?? 0);
       return r.output;
     });
     if (!plan.allowed) return { answer: '', declined: plan.why || 'Studio does not make this.', usd };
     order = plan.order.trim() || o.ask;
+    if (voice) {
+      // Brackets are orders to the voice itself, such as a laugh, and nobody asked for those.
+      order = order.replace(/\[[^\]]*\]/g, ' ').replace(/[*_#`]+/g, '').replace(/[ \t]+/g, ' ').trim();
+      if (order.length > most * 1.2) return { answer: '', declined: `That is too long for ${o.shot.minutes === 3 ? 'three minutes. Split it in two' : 'one minute. Shorten it, or choose three minutes'}.`, usd };
+      if (!order) return { answer: '', declined: 'There was nothing to say in it.', usd };
+      const text = order, made = await step('voice', plan.name.slice(0, 80), () => p.voice({ text, voice: o.shot.voice ?? 'sarah' }));
+      usd += made.usd;
+      if (kindOf(made.data)?.ext !== 'mp3') throw new Error('Studio got the wrong kind of file.');
+      await o.onFile(`${fileName(plan.name.replace(/\.\w{2,4}$/, '')) || 'Studio'}.mp3`, label(made.data, 'made'));
+      return { answer: `Your recording is ready. This is what it says:\n\n${order}`, usd, order };
+    }
     const made = await step(video ? 'film' : 'draw', plan.name.slice(0, 80), () => (video ? p.clip({ prompt: order!, shot: o.shot, from: o.from[0] }) : p.picture({ prompt: order!, shape: o.shot.shape, from: o.from.slice(0, 4) })));
     usd += made.usd;
     const kind = kindOf(made.data);

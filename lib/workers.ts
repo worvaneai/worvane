@@ -18,14 +18,14 @@ export const WORKERS = {
   analyst: { name: 'Data Analyst', micros: 60_000, does: 'Turns a sheet into a chart', hint: 'Add a sheet and say what you want to see', examples: ['Clean this sheet and chart sales by week', 'Which three products grew the most?'], apps: ['sheets'], files: true },
   writer: { name: 'Writer', micros: 60_000, does: 'Turns notes into a page', hint: 'Paste your notes, or add them as a file', examples: ['Turn my notes into a one-page update', 'Rewrite this page in plain English'], apps: ['notion'], files: true },
   builder: { name: 'Builder', micros: 1_000_000, does: 'Makes websites and small web apps', hint: 'Describe the site or the app you want', examples: ['A one-page site for my bakery, with a menu and opening hours', 'A tip calculator that splits the bill', 'A quiz about space for ten-year-olds'], apps: [], files: true },
-  studio: { name: 'Studio', micros: 120_000, does: 'Makes pictures and short videos', hint: 'Describe the picture or the scene', examples: ['A ceramic mug on wet stone, soft morning light', 'Paper boats drifting down a rainy street, seen from above'], apps: [], files: true },
+  studio: { name: 'Studio', micros: 120_000, does: 'Makes pictures, short videos and voices', hint: 'Describe the picture or the scene', examples: ['A ceramic mug on wet stone, soft morning light', 'Paper boats drifting down a rainy street, seen from above'], apps: [], files: true },
 } satisfies Record<string, Kind>;
 /** How a message from a chat app finds its worker. */
 export const pickFrom = (file = false) => ({
   researcher: 'finds or compares something on the web',
   writer: 'writes or rewrites a text',
   builder: 'makes a website, a landing page, a calculator, a game or another small web app',
-  studio: 'makes a picture, a photo, a poster or a video',
+  studio: 'makes a picture, a photo, a poster, a video or a voice recording',
   chain: 'looks into a crypto token, a wallet or a transaction now: holders, risks, price, what it holds or did',
   ...(file ? { analyst: 'works with a sheet or with numbers' } : { assistant: 'mail, calendar, sheets, Notion, GitHub', monitor: 'has to tell the user later, when a named web page, the price of a coin or a wallet changes' }),
 });
@@ -36,19 +36,28 @@ export type WorkerId = keyof typeof WORKERS;
 export const OWN_MICROS = 80_000;
 /** A big task: any worker below, split into parts, up to half an hour. */
 export const BIG_MICROS = 500_000;
+/** Any task by a worker that reads and writes, done by the strongest model instead of the quick one. */
+export const BEST_MICROS = 500_000;
+export const canBeBest = (id: string) => ['researcher', 'assistant', 'chain', 'analyst', 'writer'].includes(id) || id.startsWith('my:');
 /** A change to a site that Builder made. */
 export const CHANGE_MICROS = 400_000;
-/** What Studio makes: a picture, or a video of 4, 6 or 8 seconds. Full HD comes in 8 seconds only. */
-export interface Shot { kind: 'picture' | 'video'; shape: 'wide' | 'square' | 'tall'; seconds: 4 | 6 | 8; fine: boolean }
+/** The voices Studio reads with. The first is used when none was chosen. */
+export const VOICES = { sarah: 'Sarah, calm', george: 'George, warm', alice: 'Alice, clear', brian: 'Brian, deep', river: 'River, even' } as const;
+export type Voice = keyof typeof VOICES;
+/** What Studio makes: a picture, a video of 4, 6 or 8 seconds, or a voice for up to one or three minutes. Full HD comes in 8 seconds only. */
+export interface Shot { kind: 'picture' | 'video' | 'voice'; shape: 'wide' | 'square' | 'tall'; seconds: 4 | 6 | 8; fine: boolean; voice?: Voice; minutes?: 1 | 3 }
 export const SHOT: Shot = { kind: 'picture', shape: 'wide', seconds: 6, fine: false };
 export function readShot(v: unknown): Shot {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  if (o.kind === 'voice') return { kind: 'voice', shape: 'wide', seconds: 6, fine: false, voice: Object.hasOwn(VOICES, String(o.voice)) ? (o.voice as Voice) : 'sarah', minutes: o.minutes === 3 ? 3 : 1 };
   const kind = o.kind === 'video' ? 'video' : 'picture';
   const shape = o.shape === 'tall' || (o.shape === 'square' && kind === 'picture') ? o.shape : 'wide';
   const fine = kind === 'video' && o.fine === true;
   return { kind, shape, fine, seconds: fine ? 8 : o.seconds === 4 || o.seconds === 8 ? o.seconds : 6 };
 }
-export const shotMicros = (s: Shot) => (s.kind === 'picture' ? WORKERS.studio.micros : s.fine ? 1_900_000 : s.seconds * 100_000);
+/** How much can be said in the time that was chosen, in letters. */
+export const spokenMost = (minutes: 1 | 3) => minutes * 900;
+export const shotMicros = (s: Shot) => (s.kind === 'voice' ? (s.minutes === 3 ? 400_000 : 150_000) : s.kind === 'picture' ? WORKERS.studio.micros : s.fine ? 1_900_000 : s.seconds * 100_000);
 /** A team: several workers on one request, one after the other, each with what the ones before made. In this order. */
 export const TEAM = ['researcher', 'writer', 'studio', 'builder'] as const;
 export type Member = (typeof TEAM)[number];
@@ -65,7 +74,8 @@ export function readTeam(v: unknown): TeamPart[] {
     const who = x?.who as Member, title = text(x?.title, 90).replace(/\s+/g, ' '), job = text(x?.job, 2500);
     if (!TEAM.includes(who) || !title || !job || (n[who] = (n[who] ?? 0) + 1) > MOST_OF[who]) return [];
     if (who !== 'studio') return [{ who, title, job }];
-    const shot = readShot(x.shot);
+    // In a team, Studio makes what can be seen.
+    const shot = readShot(x.shot?.kind === 'voice' ? { shape: x.shot.shape } : x.shot);
     if (shot.kind === 'video' && ++videos > 1) return [];
     return [{ who, title, job, shot, ...(x.photo === true && { photo: true }) }];
   }).sort((a, b) => TEAM.indexOf(a.who) - TEAM.indexOf(b.who));

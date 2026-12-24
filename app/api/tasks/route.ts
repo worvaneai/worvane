@@ -16,7 +16,7 @@ export const POST = route(async (req) => {
   if (ask.length < 4) throw new Say('Say what you need in a few words.');
   await limit(`task:${u.id}`, 30, 3600);
   const team = worker === 'team' ? { title: str(b.title, 80), parts: readTeam(b.parts) } : undefined;
-  const { id, work } = await startTask(u.id, worker, ask, { files: ids(b.files), spec: readSpec(b.repeat), tz: zone(b.tz ?? u.tz), big: b.big === true, shot: b.shot ? readShot(b.shot) : undefined, team });
+  const { id, work } = await startTask(u.id, worker, ask, { files: ids(b.files), spec: readSpec(b.repeat), tz: zone(b.tz ?? u.tz), big: b.big === true, best: b.best === true, shot: b.shot ? readShot(b.shot) : undefined, team });
   after(work);
   return { id };
 });

@@ -1,14 +1,14 @@
 import { q } from './db';
 
 const PIECE = 2_000_000;
-/** Hands out a stored file. Only pictures and videos open in the page; everything else is a download, so a file can never act as a page of this site. */
+/** Hands out a stored file. Only pictures, videos and recordings open in the page; everything else is a download, so a file can never act as a page of this site. */
 export async function sendFile(f: { id: string; name: string; size: number }, req: Request, cache: string): Promise<Response> {
   const url = new URL(req.url);
   const bytes = async (from: number, n: number) => new Uint8Array((await q('select substring(data from $2::int for $3::int) as data from files where id = $1', [f.id, from + 1, n]))[0]?.data ?? []);
   const named = `filename*=UTF-8''${encodeURIComponent(f.name)}`;
-  if (/\.mp4$/i.test(f.name)) {
+  if (/\.mp[34]$/i.test(f.name)) {
     // Phones ask for a video piece by piece, and one answer of a server may not be larger than this.
-    const base = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-disposition': `${url.searchParams.has('show') ? 'inline' : 'attachment'}; ${named}`, 'cache-control': cache };
+    const base = { 'content-type': /3$/.test(f.name) ? 'audio/mpeg' : 'video/mp4', 'accept-ranges': 'bytes', 'content-disposition': `${url.searchParams.has('show') ? 'inline' : 'attachment'}; ${named}`, 'cache-control': cache };
     const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') ?? '');
     if (r && (r[1] || r[2])) {
       const from = r[1] ? Number(r[1]) : Math.max(0, f.size - Number(r[2]));

@@ -17,7 +17,7 @@ export const POST = route(async (req, { params }: P) => {
   const ask = str(b.ask, 6000);
   if (ask.length < 2) throw new Say('Write a message first.');
   await limit(`task:${u.id}`, 30, 3600);
-  after(await replyTask(u.id, (await params).id, ask, Array.isArray(b.files) ? b.files.filter((x): x is string => typeof x === 'string').slice(0, 6) : [], b.shot, str(b.who, 20)));
+  after(await replyTask(u.id, (await params).id, ask, Array.isArray(b.files) ? b.files.filter((x): x is string => typeof x === 'string').slice(0, 6) : [], b.shot, str(b.who, 20), b.best === true));
   return { ok: true };
 });
 

@@ -9,6 +9,7 @@ export const MODELS = {
   'google/gemini-3.6-flash': { in: 0.75, out: 3.75 },
   'google/gemini-2.5-flash': { in: 0.3, out: 2.5 },
   'anthropic/claude-sonnet-5.6': { in: 2, out: 10 },
+  'anthropic/claude-opus-5.6': { in: 4, out: 20 },
 } as const;
 export type ModelId = keyof typeof MODELS;
 

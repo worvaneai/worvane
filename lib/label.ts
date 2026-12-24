@@ -44,6 +44,7 @@ export function label(b: Buffer, kind: keyof typeof KIND): Buffer {
       return Buffer.concat([b.subarray(0, at), h, data, b.subarray(at)]);
     }
     if (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP') return webp(b, x);
+    if (b.subarray(0, 3).toString('latin1') === 'ID3' || (b[0] === 0xff && (b[1] & 0xe6) === 0xe2)) return mp3(b, x, kind);
     if (b.subarray(4, 8).toString() === 'ftyp') {
       const h = Buffer.alloc(8);
       h.writeUInt32BE(24 + x.length); h.write('uuid', 4);
@@ -53,6 +54,16 @@ export function label(b: Buffer, kind: keyof typeof KIND): Buffer {
     console.error('LABEL', String(e).slice(0, 200));
   }
   return b;
+}
+/** A recording says it in the tag that players show, in words and in the same form as a picture. */
+function mp3(b: Buffer, x: Buffer, kind: keyof typeof KIND) {
+  if (b.subarray(0, 200_000).includes('c2pa')) return b; // Signed by the maker.
+  const seven = (n: number) => Buffer.from([(n >> 21) & 127, (n >> 14) & 127, (n >> 7) & 127, n & 127]);
+  const part = (id: string, d: Buffer) => { const h = Buffer.alloc(10); h.write(id); h.writeUInt32BE(d.length, 4); return Buffer.concat([h, d]); };
+  const words = kind === 'made' ? 'Made with AI' : 'Changed with AI';
+  const rest = b.subarray(0, 3).toString('latin1') === 'ID3' ? b.subarray(10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9])) : b;
+  const all = Buffer.concat([part('TPE1', Buffer.from('\0Worvane Studio', 'latin1')), part('COMM', Buffer.from('\0eng\0' + words, 'latin1')), part('PRIV', Buffer.concat([Buffer.from('XMP\0'), x]))]);
+  return Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 3, 0, 0]), seven(all.length), all, rest]);
 }
 function webp(b: Buffer, x: Buffer) {
   const part = (id: string, d: Buffer) => { const h = Buffer.alloc(8); h.write(id); h.writeUInt32LE(d.length, 4); return Buffer.concat([h, d, Buffer.alloc(d.length % 2)]); };

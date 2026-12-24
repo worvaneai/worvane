@@ -32,12 +32,14 @@ export const script = { work: [] as any[], plan: {} as any, read: [] as any[], l
 export const studio: any[] = [];
 export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 export const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(5_000_000, 7)]);
-export const made: { picture: Buffer | Error; clip: Buffer | Error; order: any; review: any } = { picture: PNG, clip: MP4, order: undefined, review: undefined };
+export const MP3 = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x64]), Buffer.alloc(6000, 5)]);
+export const made: { picture: Buffer | Error; voice?: Buffer | Error; clip: Buffer | Error; order: any; review: any } = { picture: PNG, clip: MP4, order: undefined, review: undefined };
 const model = new MockLanguageModelV4({
   doGenerate: async (o: any) => {
     const sys = String(o.prompt[0]?.content ?? '');
     const user = o.prompt.filter((m: any) => m.role === 'user').flatMap((m: any) => m.content).map((c: any) => c.text).join('\n');
     if (/remember about its user/.test(sys)) return say(JSON.stringify({ lines: script.learn })) as any;
+    if (/studio that records voices/.test(sys)) { script.asks.push(sys + '\n' + user); return say(JSON.stringify(made.order ?? { allowed: true, why: '', order: 'You say: ' + user.split('The user asks:\n').at(-1)!.slice(0, 5000), name: 'Welcome' })) as any; }
     if (/set up a page monitor/.test(sys)) return say(JSON.stringify(script.plan)) as any;
     if (/read one value from a page/.test(sys)) return say(JSON.stringify(script.read.shift())) as any;
     if (/plan the work of a small team/.test(sys)) { script.asks.push(user); return say(JSON.stringify(script.team)) as any; }
@@ -54,11 +56,14 @@ const model = new MockLanguageModelV4({
     return typeof next === 'function' ? next(o) : next;
   },
 });
+/** Which model was asked for. */
+export const used: string[] = [];
 (globalThis as any).__worvaneParts = {
-  model: () => model,
+  model: (_: string, use?: string) => { used.push(use ?? 'quick'); return model; },
   search: async (q: string) => ({ text: `Result for ${q}`, usd: 0.001 }),
   open: localComputer,
   picture: async (o: any) => { studio.push({ kind: 'picture', ...o }); if (made.picture instanceof Error) throw made.picture; return { data: made.picture, usd: 0.043 }; },
   clip: async (o: any) => { studio.push({ kind: 'clip', ...o }); if (made.clip instanceof Error) throw made.clip; return { data: made.clip, usd: o.shot.seconds * 0.05 }; },
+  voice: async (o: any) => { studio.push({ kind: 'voice', ...o }); if (made.voice instanceof Error) throw made.voice; return { data: made.voice ?? MP3, usd: o.text.length * 4e-5 }; },
   direct: async () => { if ((script.page as any) instanceof Error) throw script.page; return script.page; },
 };

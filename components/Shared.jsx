@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { WORKERS, partMicros, readShot } from '@/lib/workers';
 import { Answer, Ic, P } from './bits';
+import { MAKE_CSS, Voice } from './Make';
 import { TeamHouse } from './Team';
 import { Seal } from './Seal';
 import { End, Page, usd } from './Site';
@@ -18,7 +19,7 @@ const CSS = `
 .wd3 summary{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:0 20px;align-items:center;min-height:78px;border-top:1px solid var(--ln);cursor:pointer;list-style:none;line-height:1.35}.wd3 summary::-webkit-details-marker{display:none}.wd3 details:last-child{border-bottom:1px solid var(--ln)}.wd3 .in3{padding:0 0 34px 52px}.wd3 b{font-weight:500;font-size:clamp(18px,1.4vw,21px)}
 @media (max-width:900px){.thw{aspect-ratio:1536/700}.thw>.hs{margin-top:-7%}.shd .hd3{grid-template-columns:minmax(0,1fr)}.shd .hd3>*{padding:30px 20px 34px}.shd .hd3>*+*{border-left:0;border-top:1px solid var(--ln)}.sc3{padding:44px 20px}.pc3{grid-template-columns:minmax(0,1fr)}.wd3 .in3{padding-left:0}.wd3 summary{gap:0 14px;grid-template-columns:26px minmax(0,1fr) auto}}
 `;
-const VIDEO = /\.mp4$/i, SHOW = /\.(png|jpe?g|webp|mp4)$/i;
+const AUDIO = /\.mp3$/i, VIDEO = /\.mp4$/i, SHOW = /\.(png|jpe?g|webp|mp4)$/i;
 const name = (id) => WORKERS[id]?.name ?? 'A worker of their own';
 const took = (s) => (s < 90 ? `${Math.max(2, s)} seconds` : `${Math.round(s / 60)} minutes`);
 const and = (l) => (l.length < 2 ? l[0] : l.slice(0, -1).join(', ') + ' and ' + l.at(-1));
@@ -26,17 +27,18 @@ const and = (l) => (l.length < 2 ? l[0] : l.slice(0, -1).join(', ') + ' and ' + 
 /** A finished task as a page for anyone with the link. */
 export function Shared({ p, signedIn, free }) {
   const src = (f) => `/r/${p.slug}/f/${f.id}?show`;
-  const show = p.files.filter((f) => SHOW.test(f.name)), docs = p.files.filter((f) => !SHOW.test(f.name));
+  const show = p.files.filter((f) => SHOW.test(f.name)), docs = p.files.filter((f) => !SHOW.test(f.name) && !AUDIO.test(f.name)), heard = p.files.filter((f) => AUDIO.test(f.name));
   const [first] = p.runs, team = first.team, who = team ? [...new Set(team.map((x) => x.who))] : [p.worker], screens = {};
   const still = show.findLast((f) => !VIDEO.test(f.name));
   if (still) screens[p.worker === 'analyst' ? 'analyst' : 'studio'] = <img src={src(still)} alt="" />;
   if (p.site?.look) screens.builder = <img src={`/r/${p.slug}/f/site?v=${p.site.version}`} alt="" />;
   const sum = p.runs.reduce((n, r) => n + r.price, 0), time = p.runs.reduce((n, r) => n + r.s, 0);
-  return <Page signedIn={signedIn} css={CSS}><div className="fr shd" style={{ overflow: 'visible' }}>
+  return <Page signedIn={signedIn} css={(heard.length ? MAKE_CSS : '') + CSS}><div className="fr shd" style={{ overflow: 'visible' }}>
     <TeamHouse lit={who} screens={screens} />
     <div className="bd1"><div className="rl1"><div className="hd3" style={{ borderTop: 0 }}><div><h1>{p.title}</h1><div className="fct mu"><span>{took(time)}</span><span>{usd(sum)}</span>{p.runs.at(-1)?.receipt ? <Link className="u1" href={'/receipts/' + p.runs.at(-1).receipt}>Receipt {p.runs.at(-1).receipt}</Link> : <span>No subscription</span>}</div></div><div><p className="mu" style={{ marginBottom: 14 }}>The whole request</p><p className="nw q9">{first.ask}</p></div></div></div></div>
     <div className="rl1">
       {p.site && <section className="sc3" style={{ borderTop: 0 }}><h2>The site, online</h2><a className="lkc" href={p.site.url} target="_blank" rel="noopener">{p.site.look && <img src={`/r/${p.slug}/f/site?v=${p.site.version}`} alt={'The first page of ' + p.title} width="1280" height="800" />}<span><span>{p.site.url.replace(/^https?:\/\/|\/$/g, '')}</span><Ic d="M8 16L17 7M9 7h8v8" size={22} /></span></a></section>}
+      {heard.length > 0 && <section className="sc3"><h2>{heard.length > 1 ? 'The recordings' : 'The recording'}</h2><div style={{ display: 'grid', gap: 14, maxWidth: 820 }}>{heard.map((f) => <Voice key={f.id} src={src(f)} name={f.name.replace(/\.\w+$/, '')} />)}</div></section>}
       {show.length > 0 && <section className="sc3"><h2>{show.some((f) => VIDEO.test(f.name)) ? (show.length > 1 ? 'Pictures and video' : 'The video') : show.length > 1 ? 'The pictures' : p.worker === 'analyst' ? 'The chart' : 'The picture'}</h2><div className="pc3">{show.map((f) => (VIDEO.test(f.name) ? <video key={f.id} src={src(f)} controls playsInline preload="metadata" aria-label={f.name.replace(/\.\w+$/, '')} /> : <img key={f.id} src={src(f)} alt={f.name.replace(/\.\w+$/, '')} />))}</div></section>}
       {p.runs.map((r, i) => <section className="sc3" key={r.id}>{i > 0 && <p className="nw q9" style={{ marginBottom: 22 }}>{r.ask}</p>}<div className={i ? undefined : 'ans big'} style={{ maxWidth: 820 }}><Answer text={r.answer} /></div></section>)}
       {docs.length > 0 && <section className="sc3"><h2>Documents</h2>{docs.map((f) => <a key={f.id} href={`/r/${p.slug}/f/${f.id}`} download className="u1" style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44 }}><Ic d={P.down} />{f.name}</a>)}</section>}

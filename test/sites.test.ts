@@ -1,10 +1,10 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MP4, PNG, call, made, say, script, studio } from './parts';
+import { MP4, PNG, call, made, say, script, studio, used } from './parts';
 import { q, tx } from '../lib/db';
 import { addMoney } from '../lib/money';
 import { keepFile } from '../lib/files';
-import { overview, replyTask, startTask, taskView } from '../lib/tasks';
+import { overview, replyTask, startTask, taskView, tick } from '../lib/tasks';
 import { blockSite, filesOf, serve, setSite, siteOf, trap } from '../lib/sites';
 import { readShot, shotMicros } from '../lib/workers';
 import { kindOf } from '../lib/studio';
@@ -105,6 +105,26 @@ test('Studio: prices, a picture, a change to it, and a video', async () => {
   let t: any = await taskView(me, id); assert.equal(t.status, 'done', JSON.stringify(t.runs)); assert.equal(await bal(), 9_880_000); assert.equal(t.files[0].name, 'Mug on stone.png'); assert.equal(studio[0].shape, 'square'); assert.equal(studio[0].from.length, 0);
   await (await replyTask(me, id, 'Make it evening'))(); assert.equal(studio[1].from.length, 1); assert.equal(studio[1].shape, 'square'); assert.match(script.asks.at(-1)!, /Earlier orders:\n- An order for: A mug/);
   await (await replyTask(me, id, 'Now let steam rise', [], { kind: 'video', shape: 'tall', seconds: 8 }))(); assert.equal(await bal(), 8_960_000); assert.equal(studio[2].kind, 'clip'); assert.ok(kindOf(studio[2].from)); t = await taskView(me, id); assert.equal(t.files.filter((f: any) => /\.mp4$/.test(f.name)).length, 1); assert.deepEqual(t.runs[2].shot.seconds, 8);
+});
+test('Studio reads aloud: prices, the words, a change, and what is too long', async () => {
+  assert.deepEqual([{ kind: 'voice' }, { kind: 'voice', minutes: 3 }].map((x) => shotMicros(readShot(x))), [150_000, 400_000]);
+  assert.deepEqual(readShot({ kind: 'voice', voice: 'constructor', minutes: 9 }), { kind: 'voice', shape: 'wide', seconds: 6, fine: false, voice: 'sarah', minutes: 1 });
+  made.voice = undefined; const a = await startTask(me, 'studio', 'Good [laughs] **morning**, and welcome', { shot: readShot({ kind: 'voice', voice: 'george' }) }); await a.work();
+  let t: any = await taskView(me, a.id); assert.equal(t.status, 'done', JSON.stringify(t.runs)); assert.equal(await bal(), 9_850_000); assert.equal(t.files[0].name, 'Welcome.mp3');
+  assert.equal(studio[0].voice, 'george'); assert.equal(studio[0].text, 'You say: Good morning, and welcome'); assert.match(t.runs[0].answer, /This is what it says:\n\nYou say: Good morning/);
+  // The next message keeps the voice, and nothing of the recording is sent as a picture.
+  await (await replyTask(me, a.id, 'Shorter'))(); assert.equal(studio[1].voice, 'george'); assert.match(script.asks.at(-1)!, /Earlier texts:\n- You say: Good morning/);
+  await (await replyTask(me, a.id, 'Now a picture of it', [], { kind: 'picture' }))(); assert.equal(studio[2].kind, 'picture'); assert.equal(studio[2].from.length, 0); assert.equal(await bal(), 9_580_000);
+  const b = await startTask(me, 'studio', 'x'.repeat(1500), { shot: readShot({ kind: 'voice' }) }); await b.work(); assert.match(((await taskView(me, b.id)) as any).runs[0].error, /too long for one minute.*Your money is back/); assert.equal(await bal(), 9_580_000);
+  made.voice = Buffer.from('nothing'); const c = await startTask(me, 'studio', 'Hello', { shot: readShot({ kind: 'voice' }) }); await c.work(); assert.equal((await taskView(me, c.id)).status, 'failed'); assert.equal(await bal(), 9_580_000); made.voice = undefined;
+});
+test('the best model costs more, stays on for a schedule, and is there only where it helps', async () => {
+  used.length = 0; const a = await startTask(me, 'writer', 'A hard letter', { best: true }); await a.work(); assert.equal(await bal(), 9_500_000); assert.ok(used.includes('best')); assert.equal(((await taskView(me, a.id)) as any).runs[0].best, true);
+  used.length = 0; await (await replyTask(me, a.id, 'Shorter'))(); assert.ok(!used.includes('best')); assert.equal(await bal(), 9_440_000);
+  used.length = 0; await (await replyTask(me, a.id, 'Again', [], undefined, undefined, true))(); assert.ok(used.includes('best')); assert.equal(await bal(), 8_940_000);
+  const s = await startTask(me, 'researcher', 'News', { best: true, spec: { every: 'day', at: '08:00' } }); await s.work(); await (await replyTask(me, s.id, 'And in short?'))();
+  assert.equal((await overview(me)).plans[0].best, true); const was = await bal(); used.length = 0; await q(`update plans set next_at = now() where task_id = $1`, [s.id]); await tick(); assert.equal(await bal(), was - 500_000); assert.ok(used.includes('best'));
+  await assert.rejects(startTask(me, 'builder', 'A site', { best: true }), /always uses the same model/); await assert.rejects(startTask(me, 'writer', 'A book', { best: true, big: true }), /one of the two/);
 });
 test('Studio pays back what it declines or cannot finish, and stops a loop of failures', async () => {
   made.order = { allowed: false, why: 'Studio does not picture real people.', order: '', name: '' };

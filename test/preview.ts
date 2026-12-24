@@ -12,6 +12,7 @@ let turn: any[] = [], last = '';
 const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const sample = (f: string) => readFileSync('sample/' + f);
 made.picture = sample('boats.jpg'); made.clip = sample('boats.mp4'); made.order = { allowed: true, why: '', order: 'Paper boats drift down a rain-filled street at dusk, seen from above.', name: 'Paper boats in the rain' };
+if (process.env.SAY) made.voice = readFileSync(process.env.SAY);
 const plans: [RegExp, () => any[]][] = [
   [/Write the words/, () => [say('# Warm at seven\n\nBread for the corner of Fifth and Main, out of the oven before the street wakes up.\n\n- Country loaf, $9\n- Rye with caraway, $8')]],
   [/Find three bakeries/, () => [call('open', { url: 'http://127.0.0.1:8970/' }), say('Three bakeries are within two miles.\n\n| Bakery | Opens | Loaf |\n|---|---|---|\n| Halden | 8:00 | $9 |\n| North | 8:30 | $11 |\n\nSources:\n- https://halden.example/menu')]],

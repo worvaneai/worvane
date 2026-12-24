@@ -24,7 +24,7 @@ import { receiptsOf, tend } from './receipts';
 import { ROLES, ownRole } from './roles';
 import { shareOf } from './share';
 import { performTeam } from './team';
-import { BIG_MICROS, CHANGE_MICROS, OWN_MICROS, SHOT, WORKERS, TEAM, canBeBig, canRepeat, nextRun, readShot, shotMicros, teamMicros, type Member, type Shot, type Spec, type TeamPart } from './workers';
+import { BIG_MICROS, CHANGE_MICROS, OWN_MICROS, SHOT, WORKERS, TEAM, canBeBig, canRepeat, nextRun, readShot, shotMicros, teamMicros, type Member, type Shot, type Spec, type TeamPart, BEST_MICROS, canBeBest } from './workers';
 
 const DAY = 86_400_000;
 const FAILS_DAY = 15;
@@ -90,6 +90,8 @@ export interface Extra {
   tz?: string;
   /** Split into parts, up to half an hour. */
   big?: boolean;
+  /** By the strongest model, at its own price. */
+  best?: boolean;
   /** What Studio should make. */
   shot?: Shot;
   /** The plan of a team, as the user agreed to it. */
@@ -112,11 +114,14 @@ export async function startTask(userId: string, worker: string, ask: string, x: 
   if (big && !canBeBig(worker)) throw new Say('That worker cannot take a big task.');
   if (big && x.spec) throw new Say('A big task cannot repeat. Choose one of the two.');
   if (x.spec && !canRepeat(worker) && worker !== 'monitor') throw new Say(`${w.name} cannot work on a schedule.`);
+  const best = !!x.best;
+  if (best && !canBeBest(worker)) throw new Say('That worker always uses the same model.');
+  if (best && big) throw new Say('Choose one of the two: a big task, or the best model.');
   const shot = worker === 'studio' ? readShot(x.shot ?? SHOT) : undefined;
   const team = worker === 'team' ? x.team : undefined;
   if (worker === 'team' && !team?.parts.length) throw new Say('This plan is empty. Ask for a new one.');
   if (team && x.spec) throw new Say('A team cannot repeat.');
-  const price = team ? teamMicros(team.parts) : big ? BIG_MICROS : shot ? shotMicros(shot) : w.micros;
+  const price = team ? teamMicros(team.parts) : big ? BIG_MICROS : best ? BEST_MICROS : shot ? shotMicros(shot) : w.micros;
   if (shot || team?.parts.some((p) => p.who === 'studio')) await room(userId);
   await notTooMany(userId);
   await underDailyCap(price);
@@ -131,7 +136,7 @@ export async function startTask(userId: string, worker: string, ask: string, x: 
   await tx(async (t) => {
     await charge(t, userId, price, title, run, x.via === 'agent' ? undefined : id);
     await t(`insert into tasks (id, user_id, worker, title, status, via) values ($1, $2, $3, $4, 'working', $5)`, [id, userId, worker, title, x.via ?? 'web']);
-    await t(`insert into runs (id, task_id, ask, status, price, job, opts, busy_until) values ($1, $2, $3, 'working', $4, $5::jsonb, $6::jsonb, now() + interval '7 minutes')`, [run, id, ask, price, team ? JSON.stringify({ team: true, parts: team.parts }) : big ? '{"parts": []}' : null, shot ? JSON.stringify({ shot }) : null]);
+    await t(`insert into runs (id, task_id, ask, status, price, job, opts, busy_until) values ($1, $2, $3, 'working', $4, $5::jsonb, $6::jsonb, now() + interval '7 minutes')`, [run, id, ask, price, team ? JSON.stringify({ team: true, parts: team.parts }) : big ? '{"parts": []}' : null, shot ? JSON.stringify({ shot }) : best ? '{"best": true}' : null]);
     await attach(t, userId, id, run, worker === 'monitor' ? [] : (x.files ?? []), worker);
     if (next) await t('insert into plans (task_id, ask, spec, tz, next_at) values ($1, $2, $3::jsonb, $4, $5)', [id, ask, JSON.stringify(x.spec), x.tz ?? 'UTC', iso(next)]);
   });
@@ -145,7 +150,7 @@ async function room(userId: string) {
 }
 
 /** Another message in a task. It is a new run with its own price. */
-export async function replyTask(userId: string, id: string, ask: string, files: string[] = [], wish?: unknown, to?: string) {
+export async function replyTask(userId: string, id: string, ask: string, files: string[] = [], wish?: unknown, to?: string, best = false) {
   const [task] = await q('select id, worker, status, title from tasks where id = $1 and user_id = $2', [id, userId]);
   if (!task) throw new Say('That task is gone.', 404);
   if (task.worker === 'monitor') throw new Say('Start a new watch to follow something else.');
@@ -154,7 +159,8 @@ export async function replyTask(userId: string, id: string, ask: string, files: 
   const who = task.worker === 'team' ? (to as Member) : (task.worker as string);
   if (task.worker === 'team' && !TEAM.includes(who as Member)) throw new Say('Choose who should do it.');
   const w = await workerOf(userId, who);
-  let price = w.micros;
+  if (best && !canBeBest(who)) best = false;
+  let price = best ? BEST_MICROS : w.micros;
   let shot: Shot | undefined;
   if (who === 'builder' && (await siteOf(id))) price = CHANGE_MICROS;
   if (who === 'studio') {
@@ -170,7 +176,7 @@ export async function replyTask(userId: string, id: string, ask: string, files: 
     await charge(t, userId, price, titleOf(ask), run, id);
     const [free] = await t(`update tasks set status = 'working', updated_at = now() where id = $1 and status <> 'working' returning id`, [id]);
     if (!free) throw new Say('Wait until this answer is finished.');
-    await t(`insert into runs (id, task_id, ask, status, price, opts) values ($1, $2, $3, 'working', $4, $5::jsonb)`, [run, id, ask, price, shot || task.worker === 'team' ? JSON.stringify({ ...(shot && { shot }), ...(task.worker === 'team' && { who }) }) : null]);
+    await t(`insert into runs (id, task_id, ask, status, price, opts) values ($1, $2, $3, 'working', $4, $5::jsonb)`, [run, id, ask, price, shot || best || task.worker === 'team' ? JSON.stringify({ ...(shot && { shot }), ...(best && { best }), ...(task.worker === 'team' && { who }) }) : null]);
     await attach(t, userId, id, run, files, who);
   });
   return () => go(who)(userId, id, run);
@@ -275,7 +281,7 @@ export const remember = (userId: string, runId: string, ask: string, mem: Row[])
 async function perform(userId: string, taskId: string, runId: string, x: Extra = {}) {
   const skip = x.via === 'discord' ? x.via : undefined;
   const { steps, save, rest } = stepsOf(runId);
-  const [task] = await q(`select coalesce(r.opts->>'who', t.worker) as worker, t.title, t.via, r.ask, exists (select 1 from plans where task_id = t.id) as planned from tasks t join runs r on r.task_id = t.id where t.id = $1 and r.id = $2`, [taskId, runId]);
+  const [task] = await q(`select coalesce(r.opts->>'who', t.worker) as worker, t.title, t.via, r.ask, coalesce((r.opts->>'best')::boolean, false) as best, exists (select 1 from plans where task_id = t.id) as planned from tasks t join runs r on r.task_id = t.id where t.id = $1 and r.id = $2`, [taskId, runId]);
   if (!task) return;
   const ask: string = task.ask;
   try {
@@ -290,7 +296,8 @@ async function perform(userId: string, taskId: string, runId: string, x: Extra =
       ask: `${facts}\n\nThe request now:\n${ask}`,
       said: [ask, ...said], sealed,
       files,
-      maxUsd: (w.micros / 1e6) * 0.85,
+      best: task.best,
+      maxUsd: task.best ? (BEST_MICROS / 1e6) * 0.75 : (w.micros / 1e6) * 0.85,
       onStep(s) {
         steps[s.n] = { ...s, text: s.text.slice(0, 300) };
         save();
@@ -337,7 +344,7 @@ async function performBuild(userId: string, taskId: string, runId: string, x: Ex
     }
     const had = !!now;
     const r = await build({
-      facts, ask: task.ask, site, had, pictures, docs: files.filter((f) => !PICTURE.test(f.name) && !/\.mp4$/i.test(f.name)),
+      facts, ask: task.ask, site, had, pictures, docs: files.filter((f) => !PICTURE.test(f.name) && !/\.mp[34]$/i.test(f.name)),
       maxUsd: (task.price / 1e6) * 0.6,
       onStep(s) { steps[s.n] = { ...s, text: s.text.slice(0, 300) }; save(); },
     });
@@ -375,11 +382,11 @@ async function performStudio(userId: string, taskId: string, runId: string, x: E
   };
   try {
     const shot = readShot(run.opts?.shot);
-    const past = await q(`select opts->>'order' as o from runs where task_id = $1 and status = 'done' and opts ? 'order' order by created_at`, [taskId]);
+    const past = await q(`select opts->>'order' as o from runs where task_id = $1 and status = 'done' and opts ? 'order' and (opts->'shot'->>'kind' = 'voice') = $2 order by created_at`, [taskId, shot.kind === 'voice']);
     const given = await q('select data from files where run_id = $1 and not made order by at limit 4', [runId]);
     // Without a new picture, a wish is about the last one. A video cannot be taken further, so it starts again from its order.
     const [last] = given.length ? [] : await q('select name, data from files where task_id = $1 and made order by at desc limit 1', [taskId]);
-    const from = given.length ? given : last && PICTURE.test(last.name) ? [last] : [];
+    const from = shot.kind === 'voice' ? [] : given.length ? given : last && PICTURE.test(last.name) ? [last] : [];
     const r = await shoot({
       ask: run.ask, shot, own: !!given.length, past: past.slice(-3).map((p) => p.o as string), from: from.map((f) => Buffer.from(f.data)),
       onStep(s) { steps[s.n] = { ...s, text: s.text.slice(0, 300) }; save(); },
@@ -639,7 +646,9 @@ async function look(w: Row) {
 async function runPlan(p: Row) {
   const after = (note: string | null, on = true) => q('update plans set next_at = $2, locked_until = null, is_on = $3, note = $4 where task_id = $1', [p.task_id, iso(nextRun(p.spec, p.tz, Date.now())), on, note]);
   try {
-    const go = await replyTask(p.user_id, p.task_id, p.ask);
+    // It keeps to the model that it was planned with.
+    const [first] = await q(`select coalesce((opts->>'best')::boolean, false) as best from runs where task_id = $1 order by created_at limit 1`, [p.task_id]);
+    const go = await replyTask(p.user_id, p.task_id, p.ask, [], undefined, undefined, !!first?.best);
     await after(null);
     await go();
   } catch (e) {
@@ -732,7 +741,7 @@ export async function overview(userId: string) {
          (select s.token || '/' || s.version from sites s where s.task_id = t.id) as site
        from tasks t where t.user_id = $1 order by t.updated_at desc limit 60`, [userId]),
     q('select w.task_id as id, t.title, w.watch, w.every_min, w.is_on, w.next_at, w.seen from watches w join tasks t on t.id = w.task_id where t.user_id = $1 order by w.is_on desc, w.next_at limit 60', [userId]),
-    q('select p.task_id as id, t.title, t.worker, p.spec, p.tz, p.is_on, p.next_at, p.note from plans p join tasks t on t.id = p.task_id where t.user_id = $1 order by p.is_on desc, p.next_at limit 60', [userId]),
+    q('select p.task_id as id, t.title, t.worker, p.spec, p.tz, p.is_on, p.next_at, p.note, (select r.opts ? \'best\' from runs r where r.task_id = t.id order by r.created_at limit 1) as best from plans p join tasks t on t.id = p.task_id where t.user_id = $1 order by p.is_on desc, p.next_at limit 60', [userId]),
     q(`select a.id, a.task_id as task, a.app, a.summary, a.args, a.at, t.worker from approvals a join tasks t on t.id = a.task_id where a.user_id = $1 and a.status = 'waiting' order by a.at desc limit 20`, [userId]),
     q('select f.id, f.name, f.size, f.at, f.task_id as task, f.made, t.worker from files f join tasks t on t.id = f.task_id where f.user_id = $1 order by f.at desc limit 100', [userId]),
     q('select id, name, about, uses from workers where user_id = $1 order by at', [userId]),
@@ -749,7 +758,7 @@ export async function overview(userId: string) {
        where l.user_id = $1 and ((l.micros < 0 and l.ref !~ '^(out|freeend):') or l.ref like 'back:%') and l.at >= (select date_trunc('month', now() at time zone tz) at time zone tz from users where id = $1)
        group by 1 having sum(l.micros) < 0 order by 3 desc`, [userId]),
   ]);
-  return { trial, ways: ways.n as number, who: shortWay(ways.who), apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, tz: p.tz, on: p.is_on, next: p.next_at, note: p.note })), approvals, files, workers, ledger, memory, week, bill };
+  return { trial, ways: ways.n as number, who: shortWay(ways.who), apps: on.map((r) => r.app as string), mail, notice: notice?.value || null, balance: money.n, tasks, watches: watches.map((w) => ({ id: w.id, title: w.title, url: w.watch.url, what: w.watch.what, kind: w.watch.kind ?? 'page', every: w.every_min, on: w.is_on, next: w.next_at, value: w.seen?.value })), plans: plans.map((p) => ({ id: p.id, title: p.title, worker: p.worker, spec: p.spec, tz: p.tz, on: p.is_on, next: p.next_at, note: p.note, best: !!p.best })), approvals, files, workers, ledger, memory, week, bill };
 }
 
 export async function taskView(userId: string, id: string) {
@@ -757,7 +766,7 @@ export async function taskView(userId: string, id: string) {
   if (!task) throw new Say('That task is gone.', 404);
   if (task.unread) await q('update tasks set unread = false where id = $1', [id]);
   const [runs, frames, files, approvals, [plan], watch, checks, site, share] = await Promise.all([
-    q(`select id, ask, status, steps, answer, error, price::float8 as price, live, opts->'shot' as shot, opts->>'who' as who, case when job->>'team' = 'true' then null else jsonb_array_length(job->'parts') end as parts, case when job->>'team' = 'true' then job->'parts' end as team, job->'next' as next, coalesce((job->>'wrap')::boolean, false) as wrap, created_at, done_at from runs where task_id = $1 order by created_at`, [id]),
+    q(`select id, ask, status, steps, answer, error, price::float8 as price, live, opts->'shot' as shot, opts->>'who' as who, coalesce((opts->>'best')::boolean, false) as best, case when job->>'team' = 'true' then null else jsonb_array_length(job->'parts') end as parts, case when job->>'team' = 'true' then job->'parts' end as team, job->'next' as next, coalesce((job->>'wrap')::boolean, false) as wrap, created_at, done_at from runs where task_id = $1 order by created_at`, [id]),
     q('select f.run_id as run, f.n, f.url from frames f join runs r on r.id = f.run_id where r.task_id = $1 order by f.at', [id]),
     q('select id, run_id as run, name, size, made from files where task_id = $1 order by at', [id]),
     q('select id, run_id as run, app, action, args, summary, status, result from approvals where task_id = $1 order by at', [id]),

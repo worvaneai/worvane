@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { readShot, shotMicros } from '@/lib/workers';
+import { VOICES, readShot, shotMicros } from '@/lib/workers';
 import { Ic, P, api } from './bits';
 
 export const MAKE_CSS = `
@@ -10,6 +10,8 @@ export const MAKE_CSS = `
 .pub{margin-top:10px;border-radius:4px;background:var(--pan);padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}.pub .tx{flex:1 1 190px;min-width:0;line-height:1.4}
 .sm2{height:38px;padding:0 15px;font-size:15px}
 .made{display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:4px;background:#0B0E13}.made.tall{width:auto;max-width:100%}
+.voc{display:grid;grid-template-columns:56px minmax(0,1fr);gap:0 18px;align-items:center;background:var(--pan,#1B1F27);border-radius:4px;padding:18px 20px;color:#F1F1EF}.voc>button{width:56px;height:56px;border:0;border-radius:4px;background:#F0B48C;color:#1D130C;cursor:pointer;display:grid;place-items:center;transition:background .2s}.voc>button:hover{background:#FFD9BC}.voc .nm9{display:flex;justify-content:space-between;gap:14px;font-size:16px;line-height:1.3}.voc .nm9 span:last-child{color:#A9AFBA;white-space:nowrap;font-variant-numeric:tabular-nums}
+.voc .wav{position:relative;height:44px;margin-top:8px;display:flex;align-items:center;gap:2px}.voc .wav i{flex:1;min-width:1px;border-radius:2px;background:#6B7585;transition:background .15s}.voc .wav i[data-on=true]{background:#F0B48C}.voc .wav input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.voc .wav:focus-within{outline:2px solid #F0B48C;outline-offset:3px;border-radius:2px}
 @media (max-width:900px){.view{min-height:340px}.site .top{gap:4px;flex-wrap:nowrap}.site .sel{width:118px}.site .seg button{min-width:42px;padding:0 8px}}
 `;
 const usd = (m) => '$' + (m / 1e6).toFixed(2);
@@ -20,16 +22,40 @@ const WIDE = 'M3.500 7h17v10h-17z', SQUARE = 'M6 6h12v12H6z', TALL = 'M7.500 3.5
 export function ShotPick({ v, set }) {
   const ch = (o) => set(readShot({ ...v, ...o }));
   return <>
-    <Seg label="What to make" v={v.kind} set={(kind) => ch({ kind })} of={[['picture', 'Picture'], ['video', 'Video']]} />
-    <Seg label="Shape" v={v.shape} set={(shape) => ch({ shape })} of={[['wide', 'Wide', WIDE], ...(v.kind === 'picture' ? [['square', 'Square', SQUARE]] : []), ['tall', 'Tall, for phones', TALL]]} />
+    <Seg label="What to make" v={v.kind} set={(kind) => ch({ kind })} of={[['picture', 'Picture'], ['video', 'Video'], ['voice', 'Voice']]} />
+    {v.kind === 'voice' ? <><select className="sel" aria-label="Voice" value={v.voice} onChange={(e) => ch({ voice: e.target.value })}>{Object.entries(VOICES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select><Seg label="Length" v={v.minutes} set={(minutes) => ch({ minutes })} of={[[1, 'Up to 1 min'], [3, 'Up to 3 min']]} /></>
+      : <Seg label="Shape" v={v.shape} set={(shape) => ch({ shape })} of={[['wide', 'Wide', WIDE], ...(v.kind === 'picture' ? [['square', 'Square', SQUARE]] : []), ['tall', 'Tall, for phones', TALL]]} />}
     {v.kind === 'video' && <Seg label="Length" v={v.fine ? 8 : v.seconds} set={(seconds) => ch({ seconds, fine: v.fine && seconds === 8 })} of={[[4, '4 s'], [6, '6 s'], [8, '8 s']]} />}
     {v.kind === 'video' && <button type="button" className="b chip" aria-pressed={v.fine} onClick={() => ch({ fine: !v.fine })}>Full HD</button>}
   </>;
 }
 export const shotPrice = (v) => usd(shotMicros(v));
 
-/** Pictures and videos that Studio made, large, where the answer is. */
-export const Made = ({ f, ready }) => /\.mp4$/i.test(f.name)
+/** What a request to Studio is about, by its words. */
+export const kindFor = (t) => (/\b(voice|voice-?over|narrat\w*|read (it|this|that|them)? ?(out|aloud)|audio|recording|say this)\b/i.test(t) ? 'voice' : /\b(video|film|clip|animation)\b/i.test(t) ? 'video' : 'picture');
+
+const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+/** A recording as its own shape. The bars are how loud it is, and a tap on them goes there. */
+export function Voice({ src, name }) {
+  const a = useRef(null), [bars, setBars] = useState([]), [on, setOn] = useState(false), [at, setAt] = useState(0), [all, setAll] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    (async () => {
+      const C = window.OfflineAudioContext ?? window.webkitOfflineAudioContext, d = (await new C(1, 1, 22050).decodeAudioData(await (await fetch(src)).arrayBuffer())), x = d.getChannelData(0), n = 72, w = Math.floor(x.length / n);
+      const loud = Array.from({ length: n }, (_, i) => { let s = 0; for (let j = i * w; j < (i + 1) * w; j += 16) s += Math.abs(x[j]); return s; }), top = Math.max(...loud, 1e-6);
+      if (!gone) { setBars(loud.map((v) => v / top)); setAll(d.duration); }
+    })().catch(() => {});
+    return () => { gone = true; };
+  }, [src]);
+  const list = bars.length ? bars : Array(72).fill(.12);
+  return <div className="voc"><audio ref={a} src={src} preload="metadata" onLoadedMetadata={(e) => Number.isFinite(e.target.duration) && setAll(e.target.duration)} onTimeUpdate={(e) => setAt(e.target.currentTime)} onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => { setOn(false); setAt(0); }} />
+    <button type="button" aria-label={(on ? 'Pause ' : 'Play ') + name} onClick={() => (on ? a.current.pause() : a.current.play().catch(() => {}))}><svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d={on ? 'M5 3h4.500v16H5zM12.500 3H17v16h-4.500z' : 'M5 2.500l14 8.500-14 8.500z'} /></svg></button>
+    <div style={{ minWidth: 0 }}><div className="nm9"><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span><span>{time(at)} / {time(all)}</span></div>
+      <div className="wav">{list.map((h, i) => <i key={i} data-on={all > 0 && (i + .5) / list.length <= at / all} style={{ height: Math.max(7, h * 100) + '%' }} />)}<input type="range" aria-label="Where to listen" min="0" max={all || 1} step="0.1" value={at} onChange={(e) => { a.current.currentTime = +e.target.value; setAt(+e.target.value); }} /></div></div></div>;
+}
+
+/** Pictures, videos and recordings that Studio made, large, where the answer is. */
+export const Made = ({ f, ready }) => /\.mp3$/i.test(f.name) ? <Voice src={`/api/files/${f.id}?show`} name={f.name.replace(/\.\w+$/, '')} /> : /\.mp4$/i.test(f.name)
   ? <video className="made" onLoadedMetadata={ready} controls playsInline preload="metadata" src={`/api/files/${f.id}?show`} aria-label={f.name.replace(/\.\w+$/, '')} />
   : <img className="made" onLoad={ready} src={`/api/files/${f.id}?show`} alt={f.name.replace(/\.\w+$/, '')} />;
 

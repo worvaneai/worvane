@@ -43,3 +43,11 @@ test('a signed file, a video and something unknown', () => {
   assert.equal(label(box, 'made'), box);
   for (const x of [Buffer.alloc(0), Buffer.from('hello'), Buffer.from([0xff, 0xd8])]) assert.doesNotThrow(() => label(x, 'made'));
 });
+test('a recording carries the note too, and the sound stays the same', () => {
+  const at = join(dir, 'v.mp3'), raw = (f: string) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-f', 's16le', '-'], { maxBuffer: 1e8 });
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=300:d=2', '-metadata', 'title=x', at]);
+  const was = readFileSync(at), now = label(was, 'made'); writeFileSync(join(dir, 'w.mp3'), now);
+  assert.equal(kindOf(was)?.ext, 'mp3'); assert.equal(kindOf(now)?.mime, 'audio/mpeg'); assert.equal(label(now, 'made'), now);
+  assert.match(now.subarray(0, 4000).toString('latin1'), /^ID3.*Worvane Studio.*Made with AI.*trainedAlgorithmicMedia/s); assert.ok(raw(at).equals(raw(join(dir, 'w.mp3'))));
+  const bare = was.subarray(10 + ((was[6] << 21) | (was[7] << 14) | (was[8] << 7) | was[9])); assert.equal(kindOf(bare)?.ext, 'mp3'); assert.equal(kindOf(label(bare, 'made'))?.ext, 'mp3');
+});
