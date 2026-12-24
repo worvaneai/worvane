@@ -6,6 +6,8 @@ There are eight workers. Each has one kind of work, one room and one price. This
 
 [worvane.xyz](https://worvane.xyz), and [@worvane](https://x.com/worvane) on X
 
+[![Worvane on HEY Research Lab](https://heyresearch.xyz/api/badge/worvane?style=pill)](https://heyresearch.xyz/project/worvane?utm_source=badge&utm_medium=readme)
+
 ![The Worvane house in cross section. Every room carries the name of the folder that lives in it.](docs/img/house.jpg)
 
 ## Follow one sentence through the house
