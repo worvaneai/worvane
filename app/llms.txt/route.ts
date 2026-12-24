@@ -28,6 +28,7 @@ ${Object.entries(BY_PATH).map(([p, x]) => `- [${x.title}](${o}/workers/${p}): ${
 - [Pricing](${o}/pricing)
 - [Changelog](${o}/changelog): what changed, by day, with a feed at ${o}/changelog/feed.xml
 - [Source code](https://github.com/worvaneai/worvane)
+- [Open data](https://huggingface.co/worvane): every sealed receipt and sixteen real results, on Hugging Face
 - [Help](${o}/help)
 - [Terms](${o}/terms)
 - [Privacy](${o}/privacy)

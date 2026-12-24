@@ -2,9 +2,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createPublicClient, http } from 'viem';
-import { CHAINS } from '@/lib/money/coins';
-import { ABI, leafOf, markOf, rootFrom } from '@/lib/onchain/leaf';
+import { createPublicClient, fallback, http } from 'viem';
+import { ABI, NODES, leafOf, markOf, rootFrom } from '@/lib/onchain/leaf';
 import { Ic, P } from '../shared/bits';
 import { PAGE, Room } from '../shared/House';
 import { End, Page, usd, useNarrow } from './Site';
@@ -44,7 +43,7 @@ export function Receipts({ signedIn, free, r, before }) {
       {r.pages.length > 0 && <section className="bt"><div className="rl1"><div className="ttl"><h2>One page<br /><span className="it">for each hour</span></h2></div><div className="pg4">{r.pages.map((p) => <a key={p.id} href={`${SCAN}/tx/${p.tx}`} target="_blank" rel="noopener"><b>Page {p.id + 1}</b><span>{p.n} {p.n === 1 ? 'receipt' : 'receipts'}, {utc(p.to)}</span><span style={{ marginTop: 10 }}>{cut(p.root)}</span></a>)}</div></div></section>}
       <section className="bt"><div className="rl1 g2"><List t="What is on a receipt" x={['Which worker did the job, and how long it took.', 'What was paid, and what came back if it did not work out.', 'A fingerprint of the request, the answer and the files.']} /><List t="What is not on it" x={['Your name, your account or your wallet.', 'A single word of what you asked or got.', 'Anything that leads back to you. Delete a task, and its receipt can no longer be matched to it.']} /></div></section>
       <section className="bt"><div className="rl1 g2"><div><h2>Check one<br /><span className="it">yourself</span></h2><form className="nog" onSubmit={(e) => { e.preventDefault(); if (+no > 0) go.push('/receipts/' + Math.floor(+no)); }}><input inputMode="numeric" aria-label="Number of a receipt" placeholder="Number" value={no} onChange={(e) => setNo(e.target.value.replace(/\D/g, '').slice(0, 12))} /><button className="pl dk" type="submit">Open</button></form></div>
-        <div style={{ alignSelf: 'end' }}><p className="mu" style={{ maxWidth: 460 }}>The check runs in your own browser and asks the network, not us. The contract takes no money, and it has no way to change or remove a page.</p><div className="lk" style={{ marginTop: 18 }}>{r.book && <Out href={`${SCAN}/address/${r.book.address}`}>The contract on Robinhood Chain</Out>}{r.book?.source && <Out href={`https://repo.sourcify.dev/4663/${r.book.address}`}>Its source, checked by Sourcify</Out>}<Out href="/WorvaneReceipts.sol">Read the source</Out></div></div></div></section>
+        <div style={{ alignSelf: 'end' }}><p className="mu" style={{ maxWidth: 460 }}>The check runs in your own browser and asks the network, not us. The contract takes no money, and it has no way to change or remove a page.</p><div className="lk" style={{ marginTop: 18 }}>{r.book && <Out href={`${SCAN}/address/${r.book.address}`}>The contract on Robinhood Chain</Out>}{r.book?.source && <Out href={`https://repo.sourcify.dev/4663/${r.book.address}`}>Its source, checked by Sourcify</Out>}<Out href="/WorvaneReceipts.sol">Read the source</Out><Out href="https://huggingface.co/datasets/worvane/receipts">All of them as open data</Out><Out href="https://huggingface.co/spaces/worvane/check-the-receipts">Check every page at once</Out></div></div></div></section>
       <div className="bt"><End free={free} more="in the book">Put your first job</End></div></div>
   </Page>;
 }
@@ -58,7 +57,7 @@ export function Receipt({ signedIn, r }) {
     try {
       const leaf = leafOf(r); await nap(); put('leaf', { ok: true, t: leaf });
       const root = rootFrom(leaf, r.proof); await nap(); put('root', { ok: root === r.root, t: root });
-      const c = createPublicClient({ transport: http(CHAINS.robinhood.rpc, { timeout: 12_000 }) });
+      const c = createPublicClient({ transport: fallback(NODES.map((n) => http(n, { timeout: 12_000, retryCount: 0 })), { retryCount: 1 }) });
       const p = await c.readContract({ address: r.contract, abi: ABI, functionName: 'page', args: [BigInt(r.page)] });
       put('chain', { ok: p.root === root, t: p.root === root ? `Page ${r.page + 1} holds the same number since ${utc(Number(p.sealedAt), true)}` : `The network holds ${p.root}` });
       if (r.work) { await nap(); const ok = markOf(r.work.salt, r.work) === r.mark; put('work', { ok, t: ok ? 'Not a letter of the request or the answer has changed' : 'The work is not the same as when the receipt was written' }); }

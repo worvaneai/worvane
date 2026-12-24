@@ -28,3 +28,5 @@ export const proofOf = (rows: Hex[][], i: number) => rows.slice(0, -1).flatMap((
 export const rootFrom = (leaf: Hex, proof: Hex[]) => proof.reduce<Hex>((h, p) => pair(h, p), leaf);
 /** The fingerprint of the work: request, answer and files, mixed with a random number that only the task keeps. */
 export const markOf = (salt: Hex, w: { ask: string; answer: string; files: string[] }): Hex => sha256(concat([salt, sha256(toBytes(JSON.stringify([w.ask, w.answer, [...w.files].sort()])))]));
+/** Nodes of Robinhood Chain that a browser can ask. The first one sometimes sends its headers twice, and browsers then refuse the answer. */
+export const NODES = ['https://rpc.mainnet.chain.robinhood.com', 'https://robinhood-rpc.publicnode.com', 'https://robinhood.drpc.org'];

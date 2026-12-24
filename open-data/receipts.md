@@ -50,4 +50,5 @@ A receipt is packed with the ABI types `uint256, string, uint256, uint256, uint6
 
 - Worvane opened on December 24, 2026. The first receipts come from our own tests, so do not read them as demand.
 - A receipt proves that a task was recorded in that hour and has not been altered since. It does not prove that the work was good.
+- The contract counts pages from 0, and worvane.xyz shows them from 1. This dataset uses the number in the contract.
 - New pages are added every six hours. `manifest.json` has the counts and a SHA-256 for each file.

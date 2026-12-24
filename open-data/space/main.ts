@@ -1,8 +1,8 @@
 import { decodeFunctionResult, encodeFunctionData } from 'viem/utils';
-import { ABI, leafOf, rowsOf, type Slip } from '../../lib/onchain/leaf';
+import { ABI, NODES, leafOf, rowsOf, type Slip } from '../../lib/onchain/leaf';
 
 const at = new URLSearchParams(location.search).get('data') ?? 'https://huggingface.co/datasets/worvane/receipts/resolve/main/';
-const NODE = 'https://rpc.mainnet.chain.robinhood.com', BOOK = '0x9072a727D704E83Ed53F455322dfDCAC40801dd1', SCAN = 'https://robinhoodchain.blockscout.com';
+const BOOK = '0x9072a727D704E83Ed53F455322dfDCAC40801dd1', SCAN = 'https://robinhoodchain.blockscout.com';
 type Row = Slip & { page: number }; interface Sheet { id: number; root: string; sealed: string; tx: string; n: number; state: '' | 'asking' | 'same' | 'other' | 'silent' }
 const $ = (id: string) => document.getElementById(id)!;
 /** The files hold no line breaks and no quotes inside a field. */
@@ -27,10 +27,16 @@ function draw() {
     const wrap = node('div', 'in'); wrap.append(t, a); d.append(s, wrap); return d;
   }));
 }
-/** Now and then one of the nodes behind the address refuses a browser. The next one answers. */
-async function ask(body: string, left = 5): Promise<{ result?: `0x${string}` }> {
-  try { return await fetch(NODE, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(15_000) }).then((x) => x.json()); }
-  catch (e) { if (!left) throw e; await new Promise((f) => setTimeout(f, 400)); return ask(body, left - 1); }
+/** The node that answered last is asked first. */
+let nodes = [...NODES];
+async function ask(body: string): Promise<{ result: `0x${string}` }> {
+  for (const n of [...nodes, ...nodes]) {
+    try {
+      const r = await fetch(n, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(10_000) }).then((x) => x.json());
+      if (r.result) { nodes = [n, ...nodes.filter((x) => x !== n)]; return r; }
+    } catch { /* The next one. */ }
+  }
+  throw new Error('No node answered');
 }
 async function check(which: Sheet[]) {
   which.forEach((p) => { p.state = 'asking'; }); draw();
@@ -38,7 +44,6 @@ async function check(which: Sheet[]) {
     try {
       const data = encodeFunctionData({ abi: ABI, functionName: 'page', args: [BigInt(p.id)] });
       const r = await ask(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: BOOK, data }, 'latest'] }));
-      if (!r.result) throw new Error('No answer');
       const there = decodeFunctionResult({ abi: ABI, functionName: 'page', data: r.result }) as { root: string; count: number };
       const mine = rowsOf(of(p).map((x) => leafOf(changed === x.no ? { ...x, paid: x.paid + 10_000 } : x))).at(-1)![0];
       p.state = there.root === mine && there.count === p.n ? 'same' : 'other';
