@@ -33,6 +33,7 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 - Assistant works with GitHub
 
 **Better**
+- The end of every page is less than half as long on a phone, and the menu there fits on one screen
 - The first steps are shorter: the box picks the worker from your words, the start button fits on a phone screen, and there is help for people without a wallet
 - After a free task, one line says how many are left and what to do with the result
 - The front page has two ways in, one for everybody and one for people who trade
