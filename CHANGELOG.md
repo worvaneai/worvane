@@ -5,6 +5,7 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 ## 24 December 2026
 
 **New**
+- Telegram and Discord have a page: what the bots do, how to connect them, and a link in the menu
 - A link to a receipt, a worker, an example or a shared result shows its own picture, and can be posted on X with one press
 - Every receipt shows its fingerprint as shapes: change one cent, and nearly all of them change
 - Each of the sixteen examples has an address of its own
@@ -29,6 +30,8 @@ Newest first. A line says what is different for somebody who uses Worvane. The c
 - Assistant works with GitHub
 
 **Better**
+- The first steps are shorter: the box picks the worker from your words, the start button fits on a phone screen, and there is help for people without a wallet
+- After a free task, one line says how many are left and what to do with the result
 - The front page has two ways in, one for everybody and one for people who trade
 - Chain Analyst sees all pools of a token, and is no longer impressed by a large pool that nobody trades in
 - A team can work with photos you add

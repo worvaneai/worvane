@@ -37,6 +37,7 @@ const CSS = `
 .hnd{grid-template-columns:repeat(2,minmax(0,1fr))}.hnd>div{padding:18px 18px 26px;border-bottom:1px solid var(--ln)}.hnd>div:nth-child(2n){border-right:0}.hnd>div:nth-child(n+3){border-bottom:0}.hnd .obj{height:140px;margin-bottom:14px}.fr .hnd h3{font-size:19px}.hnd p{font-size:16px;line-height:1.38}
 .ngt li{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px 14px;padding:18px 0 18px 20px;min-height:196px;align-content:center}.ngt time{font-size:58px}.ngt li p{font-size:19px}.ngt .obj{grid-column:2;grid-row:1/3;height:158px}
 .led{grid-template-columns:minmax(0,1fr)}.led>*{padding:76px 20px 34px}.led>ul{border-left:0;border-top:1px solid var(--ln)}.led ul a{padding:0 20px;min-height:62px}}
+.pkt{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}.pkt>div{padding:clamp(48px,5.6vw,88px) 32px}.pkt .lead{margin-top:20px;max-width:440px}.pkt a{display:flex;flex-direction:column;padding:clamp(48px,5.6vw,88px) 32px 34px;border-left:1px solid var(--ln);transition:background .3s}.pkt a b{font-weight:500;font-size:clamp(24px,2vw,30px);letter-spacing:-.04em;margin-top:26px}.pkt a span{color:var(--mu);margin-top:8px;text-wrap:pretty}.pkt a i{font-style:normal;margin-top:auto;padding-top:26px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#6B7585}@media (hover:hover){.pkt a:hover{background:rgba(255,255,255,.035)}}@media (max-width:900px){.pkt{grid-template-columns:1fr 1fr}.pkt>div{grid-column:1/-1;padding:52px 20px 34px}.pkt a{padding:26px 20px;border-top:1px solid var(--ln)}.pkt a:nth-child(2){border-left:0}.pkt a img{width:40px;height:40px}.pkt a b{margin-top:18px}}
 @media (min-width:761px) and (max-width:900px){.hn .hw{margin-top:-40px}}
 @media (prefers-reduced-motion:reduce){.hn h1 .it,.stt i{animation:none}}
 `;
@@ -95,6 +96,10 @@ const SIX = ['robinhood', 'base', 'ethereum', 'arbitrum', 'bnb', 'solana'], NAME
 const HAND = [['till', 'The price comes first', 'It stands on the button before anything starts, and it covers the AI and the computer.'], ['keys', 'You hold the keys', 'A worker sees only the apps you switch on. Your sign-ins never reach its computer.'], ['bell', 'It rings before it sends', `You read the exact words of ${isLater('google') ? 'an issue' : 'an invite'} or a change, then say yes or no.`], ['bin', 'Failed work is free', 'If a worker cannot finish, the price is back on your balance at once.']];
 const LINES = [['23:41', 'You ask for a venue, then close the laptop.', { f: 'lamp' }], ['23:52', 'Researcher has read the pages and has three that fit.', { f: 'globe' }], ['02:10', 'Web Monitor sees the fare you wait for, and writes to you.', { f: 'scope' }], ['05:30', isLater('assistant') || isLater('google') ? 'Writer has the invitation ready. It waits for you to send it.' : 'Assistant finds an hour with Dana. It waits for your yes.', { f: 'phone', day: true }], ['07:00', 'You wake up. Everything is there.', { f: 'door', day: true }]];
 
+/** The same workers, in the chat apps people have open anyway. */
+const Pocket = () => <section className="bt"><div className="rl1 pkt"><div><h2>They are also<br /><span className="it">in your chat</span></h2><p className="lead">Write what you need in Telegram or Discord. The answer comes back there, and so do alerts.</p></div>
+  {[['telegram', 'Telegram', 'Just write. Worvane picks the worker.'], ['discord', 'Discord', 'Type /ask in any chat, with a file if you like.']].map(([k, n, s]) => <Link key={k} href={'/bots#' + k}><img src={`/a/${k}.svg`} alt="" width="52" height="52" /><b>{n}</b><span>{s}</span><i>See how it works</i></Link>)}</div></section>;
+
 /** The room that belongs to the visitor: a computer of their own. */
 function Ninth() {
   const m = useNarrow();
@@ -105,9 +110,9 @@ function Ninth() {
 
 export function Front({ signedIn, free }) {
   const start = useStart();
-  return <Page signedIn={signedIn} css={CSS + CREW_CSS}><Hero /><Doors /><Crew start={start} />
+  return <Page signedIn={signedIn} free={free} css={CSS + CREW_CSS}><Hero /><Doors /><Crew start={start} />
     <div className="bt"><div className="rl1"><div className="ttl"><h2>Eight rooms,<br /><span className="it">and the lights are on</span></h2><p className="lead" style={{ marginTop: 20 }}>What you see on the screens are real tasks from December 2026. {isLater('google') ? 'Only the issue is an example.' : 'Only the invite is an example.'} <Link className="u1" href="/examples" style={{ color: 'var(--tx)' }}>See more of them</Link></p></div><Plan /></div></div>
-    <Ninth />
+    <Pocket /><Ninth />
     <div className="bt"><div className="rl1"><div className="ttl"><h2>Nothing happens<br /><span className="it">behind your back</span></h2></div></div></div><div className="bt"><div className="rl1 hnd">{HAND.map(([f, h, p]) => <div key={h}><Obj f={f} /><h3>{h}</h3><p>{p}</p></div>)}</div></div>
     <section className="ngt" aria-label="One night"><ol className="rl1">{LINES.map(([t, p, o]) => <li key={t}><time>{t}</time><p>{p}</p><Obj {...o} /></li>)}</ol></section>
     <div className="day"><section className="bd1"><div className="rl1 led"><div><h2>No plan.<br /><span className="it">Only what you use.</span></h2><p className="lead" style={{ marginTop: 20, maxWidth: 420 }}>Start with $5 in USDG on Robinhood Chain, or in ETH, SOL, USDC or USDT. It does not expire, and what you do not use you can take out again.</p><Link className="pl gy" href="/pricing" style={{ marginTop: 28 }}>Work out your bill</Link></div>

@@ -27,7 +27,7 @@ export function Stats({ signedIn, free, first }) {
   const [s, setS] = useState(first);
   useEffect(() => { const t = setInterval(() => document.hidden || api('stats').then(setS, () => {}), 20_000); return () => clearInterval(t); }, []);
   const total = s.done + s.failed, top = Math.max(1, ...s.days.map((d) => d.n)), most = Math.max(1, ...s.workers.map((w) => w.done)), peak = s.days.findLastIndex((d) => d.n === top), since = s.since?.slice(0, 10);
-  return <Page signedIn={signedIn} at="/stats" css={CSS}>
+  return <Page signedIn={signedIn} free={free} at="/stats" css={CSS}>
     <section className="sth"><div className="tx1"><div className="big" aria-hidden="true">{num(s.done)}</div><h1><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>{num(s.done)} </span>{s.done === 1 ? 'task' : 'tasks'} finished <span className="it">in this house</span></h1></div>
       <House lit={s.lit} />
       <div className="bd1" style={{ position: 'relative', zIndex: 3, background: '#12151B' }}><div className="rl1 lmp"><span><i />{s.lit.length ? 'A lamp is on where somebody worked in the last 24 hours' : 'All lamps are off. Nobody worked in the last 24 hours'}</span><span className="mu">{s.working ? `${num(s.working)} at work right now` : 'Nobody is at work this minute'}{s.watching > 0 && `, ${num(s.watching)} on watch`}</span></div></div></section>

@@ -24,7 +24,7 @@ export function Pricing({ signedIn, free }) {
   const [n, setN] = useState(() => Object.fromEntries(ITEMS.map((x) => [x[0], x[4]]))), m = useNarrow(), start = useStart();
   const add = (id, d) => setN((o) => ({ ...o, [id]: Math.max(0, Math.min(99, o[id] + d)) }));
   const sum = ITEMS.reduce((a, [id, , , p]) => a + n[id] * p, 0), five = 5_000_000, any = ITEMS.filter(([id]) => n[id]);
-  return <Page signedIn={signedIn} at="/pricing" css={CSS}>
+  return <Page signedIn={signedIn} free={free} at="/pricing" css={CSS}>
     <section><div className="rl1"><div className="ttl"><h1>Pay for the work,<br /><span className="it">not for the month</span></h1><p className="lead" style={{ marginTop: 24 }}>One price per task. It covers the AI and the computer, and you see it before you start.</p></div></div>
       <div className="bt"><Room id="analyst" eager ratio={m ? 1.15 : 2.7} fill={m ? .62 : .25} up={m ? .5 : .56} label="Data Analyst"><svg {...PAGE}><path fill="#fff" d="M0-20h320v220H0z" /><text x="22" y="42" fontSize="15" fill="#59616F">Your bill</text><text x="18" y="128" fontSize={sum > 99e6 ? 66 : 86} fontWeight="500" letterSpacing="-5" fill="#1A1F28">{usd(sum)}</text><text x="22" y="158" fontSize="14" fill="#A4552A">{sum <= five ? `${usd(five - sum)} left from $5` : 'More than $5'}</text></svg></Room></div></section>
     <div className="day"><section className="bt"><div className="rl1"><div className="ttl"><h2>Work out<br /><span className="it">your own bill</span></h2><p className="lead" style={{ marginTop: 20 }}>It starts with six real tasks from December 23, 2026.</p></div>

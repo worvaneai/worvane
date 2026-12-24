@@ -33,7 +33,7 @@ const List = ({ t, x }) => <div><h3>{t}</h3><ul className="ls">{x.map((y) => <li
 /** All receipts, newest first. */
 export function Receipts({ signedIn, free, r, before }) {
   const m = useNarrow(), go = useRouter(), [no, setNo] = useState(''), top = r.pages[0], last = r.list.at(-1)?.no;
-  return <Page signedIn={signedIn} css={CSS}>
+  return <Page signedIn={signedIn} free={free} css={CSS}>
     <section><div className="rl1 rch"><h1>Every job leaves<br /><span className="it">a receipt</span></h1><p className="lead">The worker, the price and the time. Once an hour they are sealed on Robinhood Chain, and from then on nobody can change them. Not even we can.</p></div>
       <div className="bt"><Room id="chain" eager ratio={m ? 1.06 : 2.6} fill={m ? .62 : .26} up={m ? .5 : .54} label="Receipts"><svg {...PAGE}><path fill="#10141B" d="M0-20h320v220H0z" /><text x="20" y="38" fontSize="15" fill="#A9AFBA">{top ? `Page ${top.id + 1}` : 'Page 1'}</text><text x="17" y="104" fontSize="62" fontWeight="500" letterSpacing="-3" fill="#F1F1EF">{top ? top.n : 'Soon'}</text><text x="20" y="130" fontSize="15" fill="#A9AFBA">{top ? (top.n === 1 ? 'receipt' : 'receipts') : 'The first page is still empty'}</text><text x="20" y="160" fontSize="12.500" fill="#CCFF00">{top ? cut(top.root, 18, 14) : 'Robinhood Chain'}</text></svg></Room></div>
       {r.sum.tasks > 0 && <div className="bt"><div className="rl1 st4" style={{ borderTop: 0 }}>{[[r.sum.tasks.toLocaleString('en-US'), r.sum.tasks === 1 ? 'job' : 'jobs'], [usd(r.sum.paid), 'paid for them'], [took(Math.round(r.sum.took)), 'on average'], [r.sum.returned.toLocaleString('en-US'), 'with money back']].map(([a, b]) => <div key={b}><b>{a}</b><span>{b}</span></div>)}</div></div>}</section>
@@ -51,7 +51,7 @@ export function Receipts({ signedIn, free, r, before }) {
 }
 
 /** One receipt on paper, and the check beside it. */
-export function Receipt({ signedIn, r }) {
+export function Receipt({ signedIn, free, r }) {
   const [s, setS] = useState({}), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const put = (k, v) => setS((o) => ({ ...o, [k]: v })), nap = () => new Promise((f) => setTimeout(f, 420));
   const check = async () => {
@@ -70,7 +70,7 @@ export function Receipt({ signedIn, r }) {
   const leaf = leafOf(r), sum = usd(r.paid - r.back), time = took(r.to - r.from).replace(/ s$/, ' seconds').replace(/^1 seconds$/, '1 second').replace(' min', ' minutes');
   const say = r.back >= r.paid ? 'An AI worker could not finish this job, so the money went back. The receipt:' : r.work?.task ? `I gave a job to an AI worker. ${r.worker}, ${time}, ${sum}. The receipt:` : `A job done by an AI worker. ${r.worker}, ${time}, ${sum}. The receipt:`;
   const back = r.back > 0, steps = [['leaf', 'The numbers on this receipt become one fingerprint', 'Worker, price, times and number'], ['root', 'With the other receipts of that hour, it leads to one number', `${r.proof?.length ?? 0} steps up`], ['chain', 'Robinhood Chain holds that same number', 'Read from the network by your browser'], ...(r.work ? [['work', r.work.slug && !r.work.task ? 'The shared page is what was made then' : 'Your task is what was made then', 'Request, answer and files']] : [])];
-  return <Page signedIn={signedIn} css={CSS} day><section className="bd1"><div className="rl1 sl"><div className="pw"><div className="slp"><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontWeight: 600, letterSpacing: '-.02em' }}>Worvane</b><span className="mu">No. {r.no}</span></div><h1 style={{ fontSize: 34, letterSpacing: '-.046em', lineHeight: 1.05, marginTop: 16 }}>{r.worker}</h1>
+  return <Page signedIn={signedIn} free={free} css={CSS} day><section className="bd1"><div className="rl1 sl"><div className="pw"><div className="slp"><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontWeight: 600, letterSpacing: '-.02em' }}>Worvane</b><span className="mu">No. {r.no}</span></div><h1 style={{ fontSize: 34, letterSpacing: '-.046em', lineHeight: 1.05, marginTop: 16 }}>{r.worker}</h1>
       <dl><dt>Started</dt><dd>{utc(r.from, true)}</dd><dt>Finished</dt><dd>{utc(r.to, true)}</dd><dt>Took</dt><dd>{took(r.to - r.from)}</dd>{back && <><dt>Price</dt><dd>{usd(r.paid)}</dd><dt>Money back</dt><dd>{usd(r.back)}</dd></>}<dt>Page</dt><dd>{r.sealed ? <Out href={`${SCAN}/tx/${r.tx}`}>{r.page + 1}</Out> : 'Within the hour'}</dd><dt>Fingerprint</dt><dd>{cut(r.mark)}</dd></dl>
       <div className="tt"><span>Paid</span><b>{usd(r.paid - r.back)}</b></div>
       <svg viewBox="0 0 80 80" role="img" aria-label="The fingerprint of this receipt as shapes" style={{ display: 'block', width: '100%', marginTop: 26 }}><path fill="#B65A33" fillRule="evenodd" d={shapesOf(leaf)} /></svg><p className="mu" style={{ fontSize: 15, lineHeight: 1.4, marginTop: 14 }}>This whole receipt as one fingerprint. Change a single cent, and nearly every shape changes.</p></div></div>

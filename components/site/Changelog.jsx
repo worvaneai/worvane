@@ -8,7 +8,7 @@ const CSS = `
 @media (max-width:900px){.cgh{grid-template-columns:minmax(0,1fr)}.fr .cgh>*{padding:60px 20px 16px}.fr .cgh>*+*{padding:0 20px 34px}.cgd{grid-template-columns:minmax(0,1fr)}.cgd>time{padding:34px 20px 0}.cgd>div{border-left:0;padding:26px 20px 40px}}`;
 const REPO = `https://github.com/${GITHUB}/worvane`;
 
-export const Changelog = ({ days, signedIn, free }) => <Page signedIn={signedIn} at="/changelog" css={CSS}>
+export const Changelog = ({ days, signedIn, free }) => <Page signedIn={signedIn} free={free} at="/changelog" css={CSS}>
   <section className="rl1 cgh"><h1>What<br /><span className="it">changed</span></h1><div><p className="lead">Everything that is different for somebody who uses Worvane, by day. Dates are in UTC.</p><div className="lk9"><a className="u1" href={REPO} target="_blank" rel="noopener">Source code</a><a className="u1" href={REPO + '/commits/main'} target="_blank" rel="noopener">Every commit</a><a className="u1" href="/changelog/feed.xml">Feed</a></div></div></section>
   <div className="day"><section><div className="rl1">{days.map((d) => <article key={d.iso} id={d.iso} className="cgd"><time dateTime={d.iso}>{d.date}</time><div>{d.groups.map((g) => <div key={g.name}><h3>{g.name}</h3><ul>{g.lines.map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div></article>)}</div></section>
     <div className="bt"><End free={free} more="yourself">See it for</End></div></div>

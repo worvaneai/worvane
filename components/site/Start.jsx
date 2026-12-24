@@ -27,7 +27,7 @@ export function Start({ id, signedIn, free }) {
     try { sessionStorage.setItem('ask', JSON.stringify({ w: 'team', text: plan.text, plan: { title: plan.title, parts: plan.parts.map((x, i) => ({ ...x, off: off.includes(i) })) } })); } catch {}
     go.push('/app');
   };
-  return <Page signedIn={signedIn} at={'/start/' + id} css={FORM_CSS + CSS}>
+  return <Page signedIn={signedIn} free={free} at={'/start/' + id} css={FORM_CSS + CSS}>
     <section className="rl1 lh"><h1>{p.head[0]}<br /><span className="it">{p.head[1]}</span></h1><p className="lead">{p.lead}</p></section>
     <div className="day"><section className="bt"><div className="rl1 lf">
       <form ref={form} onSubmit={send} noValidate>
@@ -43,7 +43,7 @@ export function Start({ id, signedIn, free }) {
   </Page>;
 }
 export function Starts({ signedIn, free }) {
-  return <Page signedIn={signedIn} at="/start" css={CSS}>
+  return <Page signedIn={signedIn} free={free} at="/start" css={CSS}>
     <section className="rl1 lh hdx" style={{ display: 'block' }}><h1>One form,<br /><span className="it">one price</span></h1><p className="lead" style={{ marginTop: 26 }}>Things many people need, already planned. Fill in what you know, see the price, and leave out what you do not want.</p></section>
     <section className="bt"><div className="rl1"><Forms /></div></section>
     <div className="day"><section><div className="rl1 g3">{[['It is a team', 'Several workers do it, each with what the others made. The words on the site are the words you read.'], ['The price is the price', 'What is on the button is all you pay. A part that does not work out is paid back at once.'], ['It is yours', 'Files to keep, a site to put online or to host yourself. Change a word or a picture later, from $0.06.']].map(([h, x]) => <div key={h}><h3>{h}</h3><p>{x}</p></div>)}</div></section>

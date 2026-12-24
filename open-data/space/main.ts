@@ -17,7 +17,7 @@ function draw() {
   const box = $('pages'), open = new Set([...box.querySelectorAll('details[open]')].map((d) => (d as HTMLElement).dataset.id));
   box.replaceChildren(...pages.map((p) => {
     const d = node('details') as HTMLDetailsElement, s = node('summary'), list = of(p), t = node('table'), body = node('tbody'); d.dataset.id = String(p.id); d.open = open.has(String(p.id));
-    s.append(node('b', '', `Page ${p.id}`), node('span', 'when', `${day.format(new Date(p.sealed))} UTC`), node('span', 'n', `${p.n} ${p.n === 1 ? 'receipt' : 'receipts'}`), node('span', 'state ' + p.state, WORDS[p.state]));
+    s.append(node('b', '', `Page ${p.id + 1}`), node('span', 'when', `${day.format(new Date(p.sealed))} UTC`), node('span', 'n', `${p.n} ${p.n === 1 ? 'receipt' : 'receipts'}`), node('span', 'state ' + p.state, WORDS[p.state]));
     t.innerHTML = '<thead><tr><th>No.</th><th>Worker</th><th>Price</th><th>Returned</th><th>Took</th><th></th></tr></thead>';
     for (const r of list) {
       const tr = node('tr'), c = node('td'), b = node('button', 'lnk', changed === r.no ? 'Put it back' : 'Change price'); b.onclick = () => { changed = changed === r.no ? null : r.no; for (const x of pages) if (x.id === p.id) x.state = ''; draw(); void check([p]); };

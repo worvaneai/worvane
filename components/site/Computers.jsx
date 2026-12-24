@@ -26,10 +26,10 @@ function Cabinet({ cpus }) {
 }
 const List = ({ t, x }) => <div><h3>{t}</h3><ul className="ls">{x.map((y) => <li key={y}>{y}</li>)}</ul></div>;
 
-export function Computers({ signedIn }) {
+export function Computers({ signedIn, free }) {
   const m = useNarrow(), [size, setSize] = useState('small'), [h, setH] = useState(4), z = SIZES[size], month = Math.round((z.hour * h * 30) / 1e4) / 100;
   const to = (o) => '/app/computer?' + new URLSearchParams({ size, ...o });
-  return <Page signedIn={signedIn} at="/computers" css={CSS}>
+  return <Page signedIn={signedIn} free={free} at="/computers" css={CSS}>
     <section className="rl1 cph"><h1>Close the laptop,<br /><span className="it">it keeps going</span></h1><p className="lead">A cloud computer of your own, with the agent you like to work with. Tell it to stay on, and it works through the night. You pay only while it is on.</p></section>
     <section className="bt"><Room id="own" eager ratio={m ? 1.06 : 2.35} fill={m ? .72 : .33} up={m ? .5 : .54} label="Your computer"><Session /></Room><div className="rl1 cap"><span>A real one, on December 24, 2026: made as Small, switched off, back on as Large. The note is still there.</span></div></section>
     <div className="day"><section className="bt"><div className="rl1"><div className="ttl"><h2>Two lamps or eight,<br /><span className="it">you choose</span></h2><p className="lead" style={{ marginTop: 22 }}>Each lamp is a processor. Choose again every time you switch it on.</p></div>

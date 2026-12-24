@@ -22,6 +22,7 @@ ${Object.entries(BY_PATH).map(([p, x]) => `- [${x.title}](${o}/workers/${p}): ${
 - [Ready-made packages](${o}/start): open a business, apply for a job, invite people, sell a house or a car
 - [Launch a project](${o}/launch): words, pictures, a film, posts and a site from one form
 - [Cloud computers](${o}/computers): a computer of your own with Claude Code, Codex, OpenCode, OpenClaw, Hermes Agent or Gemini CLI, from $0.12 an hour
+- [Telegram and Discord](${o}/bots): give a task from a chat, get the answer and the alerts there
 - [Examples](${o}/examples): real requests and what came back
 - [For agents](${o}/agents): how programs hire workers, with code
 - [Receipts](${o}/receipts): every paid job, sealed on Robinhood Chain once an hour

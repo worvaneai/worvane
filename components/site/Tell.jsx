@@ -29,7 +29,7 @@ export function Tell({ first, signedIn, free }) {
   };
   // A blank is as wide as what stands in it.
   const wide = (b) => { const t = f[b.k] || b.ph; return `${Math.min(m ? 17 : 26, Math.max(2, t.length * .43 + .4))}em`; };
-  return <Page signedIn={signedIn} at="/tell-me-when" css={CSS}>
+  return <Page signedIn={signedIn} free={free} at="/tell-me-when" css={CSS}>
     <section className="rl1 tmw"><div className="cho1" role="group" aria-label="What to watch">{Object.entries(SENTENCES).map(([k, x]) => <button key={k} type="button" aria-pressed={k === id} onClick={() => pick(k)}>{x.name}</button>)}</div>
       <form ref={box} onSubmit={send} noValidate><h1 className="sen">Tell me when {s.say.map((x) => typeof x === 'string' ? x : <input key={id + x.k} name={x.k} value={f[x.k] ?? ''} onChange={(e) => put(x.k, e.target.value)} placeholder={x.ph} aria-label={x.label} aria-invalid={err?.k === x.k} inputMode={x.is === 'number' ? 'decimal' : x.is === 'page' ? 'url' : 'text'} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={x.is === 'page' ? 600 : 90} style={{ '--w': wide(x) }} />)}.</h1>
         <div className="gow"><button className="pl">Start watching</button><p>$0.02 a day. {s.often} Switch it off any time.</p>{err && <p className="er" role="alert">{err.say}</p>}</div></form></section>

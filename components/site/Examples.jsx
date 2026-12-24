@@ -65,7 +65,7 @@ export function Examples({ signedIn, free, first = null }) {
   // The address names what is open, so that it can be sent to somebody.
   const open = (k) => { history.replaceState(null, '', k ? '/examples/' + k : '/examples'); setId(k); };
   const use = (x) => { try { sessionStorage.setItem('ask', JSON.stringify({ w: x.w, text: x.ask, shot: x.shot, big: x.big1 })); } catch {} go.push('/app'); };
-  return <Page signedIn={signedIn} at="/examples" css={CSS}>
+  return <Page signedIn={signedIn} free={free} at="/examples" css={CSS}>
     <section className="rl1 xh"><h1>Look what<br /><span className="it">came out</span></h1><p className="lead">Sixteen real tasks from December 2026, with the exact words that were asked. Open one, then make it yours.</p></section>
     <div className="day">{WALL.map(([a, b, items]) => <section key={a} className="ln9"><div className="rl1"><h2>{a} <span className="it">{b}</span></h2></div><div className="rl1"><Rope items={items} open={open} /></div></section>)}<div className="bt"><End free={free} more="hang here">Yours could</End></div></div>
     {id && <View key={id} id={id} close={() => open(null)} use={use} />}

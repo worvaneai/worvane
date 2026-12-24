@@ -47,7 +47,7 @@ export function Launch({ signedIn, free }) {
     go.push('/app');
   };
   const task = (w, text) => { try { sessionStorage.setItem('ask', JSON.stringify({ w, text })); } catch {} go.push('/app'); };
-  return <Page signedIn={signedIn} at="/launch" css={FORM_CSS}>
+  return <Page signedIn={signedIn} free={free} at="/launch" css={FORM_CSS}>
     <section className="rl1 lh"><h1>Launch it<br /><span className="it">tonight</span></h1><p className="lead">Tell us about your project once. Four workers make the words, the pictures, the film, the posts and the site. You see the price first.</p></section>
     <div className="day"><section className="bt"><div className="rl1 lf">
       <form onSubmit={send} noValidate>

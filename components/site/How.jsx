@@ -32,7 +32,7 @@ function Walk() {
 }
 export function How({ signedIn, free }) {
   const [more, setMore] = useState(0);
-  return <Page signedIn={signedIn} at="/how-it-works" css={CSS}>
+  return <Page signedIn={signedIn} free={free} at="/how-it-works" css={CSS}>
     <section className="rl1"><div className="ttl"><h1>You ask. It works.<br /><span className="it">You check.</span></h1></div></section>
     <Walk />
     <section className="bt"><div className="rl1"><div className="ttl"><h2>Watch every step,<br /><span className="it">or take the mouse</span></h2><p className="lead" style={{ marginTop: 20 }}>You see the worker’s screen live. Step in for a sign-in or a choice, then hand it back. Try it here.</p></div></div><Screen /></section>

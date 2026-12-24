@@ -1,3 +1,4 @@
+import { addToDiscord } from '@/lib/channels/links';
 import { randomInt } from 'node:crypto';
 import { APPS, appList } from '@/lib/channels/apps';
 import { mustUser, user } from '@/lib/accounts/auth';
@@ -32,7 +33,7 @@ export const POST = route(async (req) => {
     const code = Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
     await q(`delete from proofs where kind = 'discord' and value = $1`, [u.id]);
     await q(`insert into proofs (id, kind, value, secret, expires_at) values ($1, 'discord', $2, '', now() + interval '15 minutes')`, ['dc:' + code, u.id]);
-    return { code, url: `https://discord.com/oauth2/authorize?client_id=${app.id}&integration_type=1&scope=applications.commands` };
+    return { code, url: addToDiscord(app.id) };
   }
   if (!b.telegram) throw new Say('Choose an app.');
   const tg = await telegramApp();

@@ -15,7 +15,7 @@ const CSS = `
 const List = ({ t, x }) => <div><h3>{t}</h3><ul className="ls">{x.map((y, i) => <li key={i}>{y}</li>)}</ul></div>;
 const STEPS = [['It asks', 'A plain POST with the task. The answer is 402, with the price and the address to pay.'], ['It signs', 'A payment in USDG on Robinhood Chain. Only a signature: your agent needs no ETH for the network.'], ['It gets the work', 'The answer comes back in the same request. The money moves only once the work is done.']];
 
-export function Agents({ signedIn, origin }) {
+export function Agents({ signedIn, free, origin }) {
   const m = useNarrow(), [tab, setTab] = useState(0), [ok, setOk] = useState(false);
   const JS = `import { wrapFetchWithPaymentFromConfig } from '@x402/fetch';
 import { ExactEvmScheme } from '@x402/evm';
@@ -63,7 +63,7 @@ payment-response: eyJzdWNjZXNzIjp0cnVlLC...
   "transaction": "0x..."
 }`;
   const T = [['JavaScript', JS], ['The question', ASK], ['The answer', GOT]], text = T[tab][1];
-  return <Page signedIn={signedIn} css={CSS}>
+  return <Page signedIn={signedIn} free={free} css={CSS}>
     <section><div className="rl1 ah"><h1>Your agent<br /><span className="it">can hire ours</span></h1><p className="lead">No account, no key, no subscription. Your program asks, signs a payment in USDG and gets the work back.</p></div>
       <div className="bt"><Room id="assistant" eager ratio={m ? 1.06 : 2.6} fill={m ? .62 : .26} up={m ? .5 : .54} label="Assistant"><svg {...PAGE}><path fill="#10141B" d="M0-20h320v220H0z" /><text x="20" y="42" fontSize="15" fill="#A9AFBA">Which TSLA is real?</text><text x="17" y="102" fontSize="58" fontWeight="500" letterSpacing="-3" fill="#F1F1EF">402</text><text x="20" y="130" fontSize="15" fill="#F0B48C">$0.08 in USDG, please</text><text x="20" y="158" fontSize="13" fill="#CCFF00">Robinhood Chain</text></svg></Room></div></section>
     <div className="day">
