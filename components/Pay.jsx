@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AMOUNTS, CHAINS, COINS } from '@/lib/coins';
 import { api } from './bits';
+import { Connect, Logos } from './Connect';
 import { payWith, watchWallets } from './wallets';
 
 const NOTE = { fontSize: 15, color: 'var(--mu)' };
@@ -19,6 +20,7 @@ export function AddMoney({ load }) {
   const [tx, setTx] = useState('');
   const [copied, setCopied] = useState('');
   const [wallets, setWallets] = useState([]);
+  const [sheet, setSheet] = useState(false);
   const top = useRef(null);
   useEffect(() => { api('pay').then((r) => { setChains(r.chains); setClosed(r.closed); }, () => setChains([])); return watchWallets(setWallets); }, []);
   const coins = Object.keys(COINS).filter((c) => (chains ?? []).some((n) => COINS[c].at[n] !== undefined));
@@ -52,7 +54,7 @@ export function AddMoney({ load }) {
       {state === 'seen' ? <div role="status" style={{ marginBottom: 14 }}><div style={{ fontSize: 20, fontWeight: 500 }}>Payment found</div><p style={{ ...NOTE, fontSize: 16 }}>Waiting for {CHAINS[o.chain].name} to confirm it. You can leave this page.</p></div>
         : <div style={{ marginBottom: 14 }}><div style={{ fontSize: 20, fontWeight: 500 }}>Send ${o.usd} in {o.coin} on {CHAINS[o.chain].name}</div><p style={{ ...NOTE, fontSize: 16 }}>Send this exact amount, down to the last digit. The price holds for 30 minutes.</p></div>}
       {state !== 'seen' && <>
-        <div style={{ display: 'grid', gap: 9, marginBottom: 14 }}>{mine.map((w) => <button key={w.key} className="b btn" disabled={!!busy} onClick={() => act('wallet', async () => settle(await payWith(w, o, api)))} style={{ height: 50, fontSize: 17 }}><img src={w.icon} alt="" width="24" height="24" style={{ borderRadius: 6 }} />{busy === 'wallet' ? 'Check your wallet' : `Pay with ${w.name}`}</button>)}</div>
+        <div style={{ display: 'grid', gap: 9, marginBottom: 14 }}>{mine.map((w) => <button key={w.key} className="b btn" disabled={!!busy} onClick={() => act('wallet', async () => settle(await payWith(w, o, api)))} style={{ height: 50, fontSize: 17 }}><img src={w.icon} alt="" width="24" height="24" style={{ borderRadius: 6 }} />{busy === 'wallet' ? 'Check your wallet' : `Pay with ${w.name}`}</button>)}{o.chain !== 'solana' && <button className={'b btn' + (mine.length ? ' gh' : '')} disabled={!!busy} onClick={() => { setErr(''); setSheet(true); }} style={{ height: 50, fontSize: 17, gap: 14 }}>{mine.length ? 'Another wallet' : 'Connect a wallet'}{!mine.length && <span style={{ '--rim': 'var(--hot)' }}><Logos size={22} /></span>}</button>}</div><Connect open={sheet} close={() => setSheet(false)} evm next={`Pay ${o.amount} ${o.coin}`} text="Then you see the payment in your wallet and confirm it there." use={async (w) => settle(await payWith(w, o, api))} />
         {line('amount', 'Amount', `${o.amount} ${o.coin}`, true)}{line('to', `Address on ${CHAINS[o.chain].name}`, o.address)}
         <form onSubmit={(e) => { e.preventDefault(); act('tx', async () => settle(await api('pay/' + o.id, 'POST', { tx }))); }} style={{ borderTop: '1px solid var(--ln)', paddingTop: 14 }}><label htmlFor="tx" style={{ display: 'block' }}>Sent it by hand? Paste the transaction</label><div style={{ display: 'flex', gap: 9, marginTop: 8 }}><input id="tx" value={tx} onChange={(e) => setTx(e.target.value)} autoComplete="off" placeholder={o.chain === 'solana' ? 'Signature or link' : '0x... or link'} style={{ flex: 1, minWidth: 0, height: 44, boxSizing: 'border-box', border: '1px solid var(--bd)', borderRadius: 4, background: 'var(--bg)', color: 'var(--tx)', fontSize: 16, padding: '0 13px' }} /><button className="b btn gh" type="submit" disabled={!tx.trim() || !!busy} style={{ height: 44 }}>Check</button></div></form>
         <button className="b" onClick={() => { setO(null); setErr(''); }} style={{ border: 0, background: 'transparent', color: 'var(--tx)', fontSize: 16, padding: '14px 0 0', textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}>Choose another amount or coin</button>

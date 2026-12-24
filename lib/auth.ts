@@ -3,7 +3,7 @@ import { cookies, headers } from 'next/headers';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { base58, base64 } from '@scure/base';
 import { createPublicClient, getAddress, http, isAddress, recoverMessageAddress } from 'viem';
-import { base, mainnet } from 'viem/chains';
+import { base, mainnet, robinhood } from 'viem/chains';
 import { q, tx } from './db';
 import { ownsWorvane } from './alarm';
 import { giveFree, noFree } from './free';
@@ -165,7 +165,7 @@ export async function walletCheck(id: string, signature: string, to?: User) {
     const sig = signature as `0x${string}`;
     ok = await recoverMessageAddress({ message: p.secret, signature: sig }).then((a) => a === p.value, () => false);
     // Smart wallets sign through a contract, which only their chain can check.
-    for (const chain of ok ? [] : [base, mainnet]) {
+    for (const chain of ok ? [] : [base, mainnet, robinhood]) {
       ok ||= await createPublicClient({ chain, transport: http(undefined, { timeout: 6000, retryCount: 1 }) }).verifyMessage({ address: p.value, message: p.secret, signature: sig }).catch(() => false);
     }
   }
