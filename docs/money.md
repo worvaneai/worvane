@@ -10,6 +10,8 @@ flowchart LR
   T -.->|by hand| U
 ```
 
+The owner can also send what is in the server wallet to the treasury with a button. What people paid in and have not used, withdrawals on their way and payments that may be arriving stay, and so does a little for fees. The amount is worked out on the server, and the treasury is the only place it can go.
+
 ## Money in
 
 [`lib/money/pay.ts`](../lib/money/pay.ts) asks for an amount with random last digits, so that every payment can be told apart without a contract. The wallet, or the person, says which transaction it was. It counts once the network calls it final.

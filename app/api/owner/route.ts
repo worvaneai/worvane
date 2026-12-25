@@ -14,11 +14,14 @@ import { isOwner, mustUser } from '@/lib/accounts/auth';
 import { address, evmReady } from '@/lib/money/chain';
 import { CHAINS } from '@/lib/money/coins';
 import { q } from '@/lib/core/db';
-import { dry, moves, pots } from '@/lib/money/flow';
+import { dry, moves, pots, sendSpare, spareNow } from '@/lib/money/flow';
 import { Say, body, route, str } from '@/lib/core/http';
 import { bookState, publish } from '@/lib/onchain/receipts';
 import { emailReady } from '@/lib/channels/mail';
 import { notify } from '@/lib/channels/notify';
+
+/** Sending to the treasury waits until the network has it. */
+export const maxDuration = 300;
 
 /** Money in, money out and what is left. Only for the wallets or emails in OWNER. */
 export const GET = route(async () => {
@@ -49,7 +52,7 @@ export const GET = route(async () => {
   const asks = await q(`select 'request:' || a.id as id, a.ask as title, a.blocked, a.at, coalesce(nullif(u.name, ''), 'Without a name') as name from asks a join users u on u.id = a.user_id where a.status <> 'closed' order by exists (select 1 from reports r where r.ask_id = a.id and r.done_at is null) desc, a.at desc limit 50`);
   const reports = await q(`select id, coalesce(site_id, 'page:' || page_id, 'worker:' || offer_id, 'request:' || ask_id) as site, reason, text, key is not null as reach, at from reports where done_at is null order by at desc limit 200`);
   const told = (id: string) => reports.filter((r) => r.site === id).slice(0, 5).map((r) => ({ ...r, reason: REASONS[r.reason as keyof typeof REASONS] }));
-  return { ...s, receipts: await bookState().catch(() => ({ missing: 'Robinhood Chain did not answer.' })), sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: told(x.id) })), pages: pages.map((x) => ({ ...x, url: '/r/' + x.slug, reports: told(x.id) })), made: hires.map((x) => ({ ...x, url: '/workers/made/' + x.slug, reports: told(x.id) })), asks: asks.map((x) => ({ ...x, url: '/desk', reports: told(x.id) })), coins: await tokenBooks(), burn: token() ? await price() : null, notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet: wallet && wallet.map((x) => ({ coin: x.coin, chain: x.chain, usd: x.usd })), credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
+  return { ...s, receipts: await bookState().catch(() => ({ missing: 'Robinhood Chain did not answer.' })), sites: sites.map((x) => ({ ...x, url: publicUrl(x.slug), reports: told(x.id) })), pages: pages.map((x) => ({ ...x, url: '/r/' + x.slug, reports: told(x.id) })), made: hires.map((x) => ({ ...x, url: '/workers/made/' + x.slug, reports: told(x.id) })), asks: asks.map((x) => ({ ...x, url: '/desk', reports: told(x.id) })), coins: await tokenBooks(), burn: token() ? await price() : null, notice: n?.value ?? '', payouts, setup: items, cap, today: day.cost, closed: closedIn(), letters, faults, tick: tick?.value ?? null, mail: emailReady(), week: w, moves: m, wallet: wallet && wallet.map((x) => ({ coin: x.coin, chain: x.chain, usd: x.usd })), spare: wallet && (await spareNow(wallet)), credit: credit ?? null, treasury: { evm: process.env.TREASURY_EVM ?? null, sol: process.env.TREASURY_SOL ?? null } };
 });
 /** Answers a question, or takes a solved problem off the list. */
 export const POST = route(async (req) => {
@@ -72,6 +75,7 @@ export const POST = route(async (req) => {
     await (asked ? blockAsk : hire ? blockOffer : page ? blockShare : blockSite)(id, b.why === null ? null : str(b.why, 200) || 'It was taken down because it is against our terms.');
     return { ok: true };
   }
+  if (b.send !== undefined) return { sent: await sendSpare(Number(b.send)) };
   if (b.receipts === true) return { address: await publish() };
   if (b.notice !== undefined) {
     await q(`insert into settings (key, value) values ('notice', $1) on conflict (key) do update set value = excluded.value`, [str(b.notice, 500)]);

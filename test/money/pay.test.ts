@@ -10,7 +10,7 @@ import { base } from 'viem/chains';
 import { address, erc20, evm } from '../../lib/money/chain';
 import { COINS } from '../../lib/money/coins';
 import { q } from '../../lib/core/db';
-import { dry, flow, plan, pots } from '../../lib/money/flow';
+import { sendSpare, spare, spareNow, dry, flow, plan, pots } from '../../lib/money/flow';
 import { order, orderState, sentOrder } from '../../lib/money/pay';
 import { overview } from '../../lib/agents/tasks';
 
@@ -117,6 +117,20 @@ test('everything above the float goes to the treasury, and only there', async ()
   assert.ok(Math.abs(got + left - total) < 0.6, `${got} + ${left} of ${total}`);
   const m = await q(`select kind, status, tx from moves`); assert.ok(m.length <= 2 && m.every((x) => x.kind === 'sweep' && x.status === 'done' && /^0x/.test(x.tx)));
   await flow(); assert.equal((await q('select 1 from moves')).length, m.length, 'nothing more to send');
+});
+test('by hand, all but other people\'s money and the fees goes to the treasury, once', async () => {
+  const p = (usd: number, coin: any, chain: any) => ({ usd, coin, chain, units: BigInt(Math.round(usd * 1000)) }), of = (l: any[]) => l.map((x) => [x.pot.coin, +x.usd.toFixed(2)]);
+  assert.deepEqual(of(spare([p(2.05, 'ETH', 'robinhood')], 0)), [['ETH', 1.8]]); assert.deepEqual(spare([p(2.05, 'ETH', 'robinhood')], 1.9), []); assert.deepEqual(spare([p(9, 'USDG', 'robinhood')], 0), [], 'nothing pays the fee');
+  assert.deepEqual(of(spare([p(20, 'USDG', 'robinhood'), p(1, 'ETH', 'robinhood')], 5)), [['USDG', 15.75]]); assert.deepEqual(of(spare([p(20, 'USDG', 'robinhood'), p(1, 'ETH', 'robinhood')], 0)), [['USDG', 20], ['ETH', 0.75]]);
+  await q('delete from ledger'); await q('delete from payouts'); await q(`update orders set expires_at = now() - interval '1 day', seen_at = null`);
+  const a = await person(), b = await person(), add = (u: string, ref: string, usd: number) => q('insert into ledger (user_id, micros, ref, label) values ($1, $2, $3, $4)', [u, usd * 1e6, ref, 'x']);
+  await add(a, 'pay:1', 5); await add(a, 'run:1', -1); await add(b, 'gift', 50);
+  const all = await pots(), total = all.reduce((n, x) => n + x.usd, 0), s = await spareNow(all); assert.equal(s.held, 4, 'free credit is not money'); assert.ok(Math.abs(s.usd - (total - 4)) < 0.4, `${s.usd} of ${total}`);
+  await assert.rejects(sendSpare(s.usd + 3), /amount has changed/); await assert.rejects(sendSpare(NaN), /amount has changed/); assert.equal((await q(`select 1 from moves where what like '%by hand'`)).length, 0);
+  const both = await Promise.allSettled([sendSpare(s.usd), sendSpare(s.usd)]); assert.equal(both.filter((x) => x.status === 'fulfilled').length, 1); assert.match(String((both.find((x) => x.status === 'rejected') as any).reason), /something else|nothing to send|changed/);
+  const left = (await pots()).reduce((n, x) => n + x.usd, 0); assert.ok(left >= 3.99 && left < 4.6, 'left ' + left); // a transfer costs ten cents on this test chain, and less than one on the real ones
+  const m = await q(`select status, tx from moves where what like '%by hand'`); assert.ok(m.length > 0 && m.every((x) => x.status === 'done' && /^0x/.test(x.tx)));
+  await assert.rejects(sendSpare(0), /nothing to send/); assert.equal((await spareNow(await pots())).usd, 0);
 });
 test('the plan keeps fees behind and leaves small pots alone', () => {
   const p = (usd: number, coin: any, chain: any) => ({ usd, coin, chain, units: BigInt(Math.round(usd * 1000)) });

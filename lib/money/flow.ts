@@ -7,7 +7,7 @@ import { balance as creditLeft } from './credit';
 import { address, erc20, evm, evmAccount, evmReady, evmWallet, priceOf, ready, sol, solKey } from './chain';
 import { CHAINS, COINS, type ChainId, type Coin } from './coins';
 import { q } from '../core/db';
-import { newId } from '../core/http';
+import { Say, newId } from '../core/http';
 import { openAccount, sendToken } from './spl';
 
 /**
@@ -115,6 +115,60 @@ async function sweep(all: Pot[]) {
       await n.end('failed', String(e));
     }
   }
+}
+
+/* By hand, from the owner's page */
+
+/** What stays on each network for its fees when the owner empties the wallet, in dollars. Receipts are paid from it on Robinhood Chain. */
+const STAY: Record<ChainId, number> = { base: 0.1, robinhood: 0.25, arbitrum: 0.1, ethereum: 4, solana: 0.5 };
+/** Money in the wallet that is not ours, in dollars: what people paid in and have not used, withdrawals on their way, and payments that may be arriving. */
+async function theirs(): Promise<number> {
+  const [r] = await q(`select (select coalesce(sum(greatest(0, least(b, p))), 0) from (select sum(micros) as b, coalesce(sum(micros) filter (where ref like 'pay:%' or ref like 'out:%' or ref like 'outback:%'), 0) as p from ledger group by user_id) x)::float8
+    + (select coalesce(sum(micros), 0) from payouts where status = 'waiting')::float8 + (select coalesce(sum(usd_micros), 0) from orders where status <> 'paid' and (seen_at is not null or expires_at > now()))::float8 as micros`);
+  return r.micros / 1e6;
+}
+/** What may go to the treasury now: all of it, but for other people's money and a little for fees. */
+export function spare(all: Pot[], held: number): { pot: Pot; units: bigint; usd: number }[] {
+  const own = (p: Pot) => (COINS[p.coin].at[p.chain] === null ? Math.min(p.usd, STAY[p.chain]) : 0);
+  // Fees come out of what stays for them, never out of other people's money.
+  let over = all.reduce((n, p) => n + p.usd - own(p), 0) - held;
+  const out = [];
+  for (const p of [...all].sort((a, b) => b.usd - a.usd)) {
+    const usd = Math.min(over, p.usd - own(p));
+    if (usd < 0.5 || !fueled(all, p.chain)) continue;
+    out.push({ pot: p, units: usd >= p.usd ? p.units : (p.units * BigInt(Math.floor((usd / p.usd) * 1e9))) / 1_000_000_000n, usd });
+    over -= usd;
+  }
+  return out;
+}
+/** For the button: how much would go, from where, and what stays. */
+export async function spareNow(all: Pot[]) {
+  const held = await theirs(), list = spare(all, held);
+  return { usd: list.reduce((n, x) => n + x.usd, 0), held, list: list.map((x) => ({ coin: x.pot.coin, chain: CHAINS[x.pot.chain].name, usd: x.usd })) };
+}
+/** Sends it when the owner presses the button. `seen` is the amount that was shown: when it is no longer true, nothing is sent. */
+export async function sendSpare(seen: number) {
+  const done = await alone(async () => {
+    const all = await pots(), list = spare(all, await theirs()), usd = list.reduce((n, x) => n + x.usd, 0), out: { what: string; usd: number; link: string }[] = [];
+    if (!list.length) throw new Say('There is nothing to send right now.', 409);
+    if (!(Math.abs(usd - seen) <= Math.max(0.25, usd * 0.03))) throw new Say('The amount has changed since you opened this page. Look at the new one and press again.', 409);
+    for (const s of list) {
+      const what = `${s.pot.coin} on ${CHAINS[s.pot.chain].name}`, n = await note('sweep', s.usd, `${what} to the treasury, sent by hand`);
+      try {
+        const tx = await toTreasury(s.pot, s.units);
+        await n.tx(tx);
+        await n.end('done');
+        out.push({ what, usd: s.usd, link: CHAINS[s.pot.chain].scan + tx });
+      } catch (e) {
+        alarm('SWEEP', e);
+        await n.end('failed', String(e));
+        throw new Say(`${out.length ? `${out.map((x) => x.what).join(' and ')} arrived. ` : ''}${what} did not go through. Look at Movements below before you try again.`, 502);
+      }
+    }
+    return out;
+  });
+  if (!done) throw new Say('The wallet is sending something else. Try again in a minute.', 409);
+  return done;
 }
 
 /* Filling up the AI credit */
