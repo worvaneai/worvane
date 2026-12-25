@@ -5,6 +5,7 @@ Three things look at a token. They read the same facts, and only the last one us
 | | Where | Price | Model |
 |---|---|---|---|
 | The check at `/check` | [`lib/onchain/facts.ts`](../lib/onchain/facts.ts), [`verdict.ts`](../lib/onchain/verdict.ts) | free, no account | no |
+| The card for other sites, `/check/<address>/card.png` | [`card.png/route.jsx`](../app/check/[address]/card.png/route.jsx) | free, with a small allowance of its own | no |
 | A watch over a token | [`lib/onchain/guard.ts`](../lib/onchain/guard.ts) | $0.02 a day | no |
 | A full report | `reportPlan` in [`lib/agents/packages.ts`](../lib/agents/packages.ts) | $0.16 | yes, two workers |
 

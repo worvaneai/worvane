@@ -96,3 +96,20 @@ export async function checkToken(address: string, who: string): Promise<Facts> {
 }
 /** For the picture of a page that somebody just opened: an older answer will do, and it never asks the sources by itself. */
 export const keptCheck = async (address: string) => (await q(`select data from looks where address = $1`, [address]))[0]?.data as Facts | undefined;
+
+/** For a card on somebody else's site. Its visitors must not use up what people here may ask, so cards have a small allowance of their own, and an older reading is shown with its time until there is a new one.
+ *  `later` runs work after the answer is sent. */
+export async function cardCheck(address: string, later: (work: () => Promise<unknown>) => void): Promise<Facts | undefined> {
+  const [had] = await q(`select data, extract(epoch from now() - at)::float as age from looks where address = $1`, [address]), old = had?.data as Facts | undefined;
+  if (old && had.age < 1800) return old;
+  const read = async () => {
+    await limit('card', 10, 60);
+    // One reading at a time for a token, however many people look at its card.
+    await limit(`card:${address}`, 1, old ? 300 : 20);
+    const f = await tokenFacts(address);
+    if (f) await keep(address, f);
+    return f;
+  };
+  if (old && had.age < 86_400) { later(() => read().catch(() => {})); return old; }
+  return read().then((f) => f ?? old, () => old);
+}

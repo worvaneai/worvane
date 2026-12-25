@@ -2,6 +2,14 @@
 
 Newest first. A line says what is different for somebody who uses Worvane. The commits hold the rest.
 
+## 25 December 2026
+
+**New**
+- The free token check has a card for the token's own site or README. It reads the token again by itself, shows warnings too, and leads to the whole answer
+
+**Better**
+- The source code and the receipts contract are linked from the end of every page
+
 ## 24 December 2026
 
 **New**

@@ -5,7 +5,7 @@ import { decodeFunctionData, encodeFunctionResult, multicall3Abi, parseAbi } fro
 import '../support/parts';
 import { q, tx } from '../../lib/core/db';
 import { addMoney } from '../../lib/money/money';
-import { checkToken, findTokens, keptCheck, tidy, tokenFacts } from '../../lib/onchain/facts';
+import { cardCheck, checkToken, findTokens, keptCheck, tidy, tokenFacts } from '../../lib/onchain/facts';
 import { tokenReport } from '../../lib/onchain/chains';
 import { forgetPools, placeIn, wantsGuard } from '../../lib/onchain/guard';
 import { age, big, findings, headline, pct } from '../../lib/onchain/verdict';
@@ -130,4 +130,24 @@ test('who provides liquidity is never mistaken for who holds the token, and a sm
   const { tokenReport } = await import('../../lib/onchain/chains');
   plus.lp_holders = [{ address: W(3), percent: '0.5', is_locked: 0, value: '300000' }]; const r = await tokenReport(T); assert.match(r, /not of the token:\n- 0x3333\S+ provides 50\.0% of the liquidity, not locked/); assert.doesNotMatch(r, /0x3333\S+ holds/);
   plus.lp_holders[0].value = '1216'; assert.match(await tokenReport(T), /not known\. GoPlus lists only positions worth \$1,216 of the \$400,000/); const f = (await tokenFacts(T))!; assert.equal(f.safe, null); assert.ok(!findings(f).some((x) => /lock/i.test(x.title)));
+});
+
+test('a card shows an older reading, takes a new one afterwards, and never uses up the free check', async () => {
+  await q('delete from looks'); await q('delete from limits');
+  const work: (() => Promise<unknown>)[] = [], later = (f: () => Promise<unknown>) => void work.push(f), old = (h: number) => q(`update looks set at = now() - $1 * interval '1 hour'`, [h]);
+  const f = await cardCheck(T, later);
+  assert.equal(f?.symbol, 'FROG');
+  const had = asked;
+  await cardCheck(T, later);
+  assert.equal(asked, had, 'a fresh reading is not asked for twice'); assert.equal(work.length, 0);
+  await old(2); price = 9;
+  assert.equal((await cardCheck(T, later))?.price, 2, 'the older one is shown at once'); assert.equal(work.length, 1);
+  await q('delete from limits'); await work[0](); assert.equal((await keptCheck(T))?.price, 9);
+  await old(30); await q('delete from limits'); price = 11;
+  assert.equal((await cardCheck(T, later))?.price, 11, 'more than a day old: it waits for a new one');
+  // Many cards at once run into their own limit. The old answer stays, and people on the site can still check.
+  await old(30); await q(`insert into limits (key, n, until) values ('card', 99, now() + interval '1 minute') on conflict (key) do update set n = 99, until = excluded.until`); price = 13;
+  assert.equal((await cardCheck(T, later))?.price, 11); assert.equal(await cardCheck('0x' + '12'.repeat(20), later), undefined);
+  assert.equal((await checkToken(T, 'someone')).price, 13);
+  assert.equal((await q(`select 1 from limits where key like 'check%' and n > 1`)).length, 0);
 });
