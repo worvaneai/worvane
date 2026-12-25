@@ -1,6 +1,6 @@
 # Tokens
 
-Three things look at a token. They read the same facts, and only the last one uses a model.
+Four things look at a token. They read the same facts, and only the last one uses a model.
 
 | | Where | Price | Model |
 |---|---|---|---|
