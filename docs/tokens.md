@@ -9,6 +9,10 @@ Three things look at a token. They read the same facts, and only the last one us
 | A watch over a token | [`lib/onchain/guard.ts`](../lib/onchain/guard.ts) | $0.02 a day | no |
 | A full report | `reportPlan` in [`lib/agents/packages.ts`](../lib/agents/packages.ts) | $0.16 | yes, two workers |
 
+The card, here for a token from another project. It is a picture of the last reading with its time, it shows warnings too, and it does not mean that Worvane stands behind a token:
+
+[![What a free check of PONS on Worvane found](https://worvane.xyz/check/0x39dBED3a2bd333467115dE45665cC57F813C4571/card.png)](https://worvane.xyz/check/0x39dBED3a2bd333467115dE45665cC57F813C4571?utm_source=card)
+
 ## Where the facts come from
 
 Prices, pools and trades come from DEX Screener, holders and contract flags from GoPlus, and balances, supply and code from the network itself. When a source does not answer, the page says so. It never fills the gap.
